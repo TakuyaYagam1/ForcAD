@@ -79,6 +79,10 @@ interface DemoCaptureTotals {
   opponentFp: number;
   fpGained: number;
   scoreDelta: number;
+  attackers?: Map<string, {
+    flags: number;
+    fp: number;
+  }>;
 }
 
 type DemoCaptureTotalsByCell = Map<string, DemoCaptureTotals>;
@@ -105,6 +109,17 @@ function addCaptureTotals(
     cell.lost += 1;
     cell.opponentFp += event.delta;
     cell.scoreDelta -= event.delta;
+    const attackers = cell.attackers ??= new Map();
+    const attacker = attackers.get(event.attackerId);
+    if (attacker) {
+      attacker.flags += 1;
+      attacker.fp += event.delta;
+    } else {
+      attackers.set(event.attackerId, {
+        flags: 1,
+        fp: event.delta,
+      });
+    }
   }
   totals.set(key, cell);
 }
@@ -259,6 +274,9 @@ export function createDemoHistory(
     round,
   );
   const newerCaptureTotals: DemoCaptureTotalsByCell = new Map();
+  const teamNames = new Map(demoTeamNames.map((name, index) => {
+    return [demoUuid(index + 1), name];
+  }));
 
   return Array.from({
     length: round,
@@ -282,6 +300,17 @@ export function createDemoHistory(
         round_fp_gained: roundCaptures?.fpGained ?? 0,
         round_flags_lost: roundCaptures?.lost ?? 0,
         round_opponent_fp: roundCaptures?.opponentFp ?? 0,
+        round_attackers: roundCaptures?.attackers && [...roundCaptures.attackers.entries()]
+          .sort((first, second) => {
+            return second[1].flags - first[1].flags;
+          })
+          .map(([teamId, attacker]) => {
+            return {
+              team_id: teamId,
+              name: teamNames.get(teamId) ?? "",
+              ...attacker,
+            };
+          }),
         timestamp: `${nowSecs - offset * DEMO_ROUND_TIME}-${taskOrder.indexOf(item.task_id) + 1}`,
       }
     });

@@ -1332,8 +1332,8 @@
   font-weight: 500;
 }
 .checker-round-list thead th:nth-child(1) {
-  width: 6.5rem;
-  min-width: 6.5rem;
+  width: 7.5rem;
+  min-width: 7.5rem;
 }
 .checker-round-list thead th:nth-child(2) {
   width: 10.5rem;
@@ -1362,6 +1362,56 @@
 .checker-round-entry th,
 .checker-round-entry-status {
   font-weight: 600;
+}
+.checker-round-entry th {
+  padding-inline-end: 1.5rem;
+}
+.checker-round-toggle {
+  position: relative;
+  color: inherit;
+  border-radius: 0.2rem;
+  cursor: pointer;
+}
+.checker-round-toggle:hover {
+  text-decoration: underline;
+}
+.checker-round-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.checker-round-toggle svg {
+  position: absolute;
+  inset-inline-start: calc(100% + 0.25rem);
+  inset-block-start: calc(50% - 7px);
+}
+.checker-round-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.checker-round-breakdown > td {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  white-space: normal;
+}
+.checker-round-breakdown h3 {
+  color: var(--soft);
+  font-size: 0.75rem;
+  margin-bottom: 0.375rem;
+}
+.checker-round-breakdown ul {
+  display: grid;
+  gap: 0.25rem;
+}
+.checker-round-breakdown li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, max-content) minmax(6rem, max-content);
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.checker-round-breakdown li > :not(:first-child) {
+  text-align: end;
 }
 @media (max-width: 48rem) {
   .service-detail-grid {
@@ -1396,6 +1446,22 @@
     gap: 0.375rem;
     padding: 0.625rem;
     overflow-wrap: anywhere;
+  }
+  .checker-round-breakdown,
+  .checker-round-breakdown > td {
+    display: block;
+  }
+  .checker-round-breakdown > td {
+    height: auto;
+  }
+  .checker-round-breakdown li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .checker-round-breakdown li > :first-child {
+    grid-column: 1 / -1;
+  }
+  .checker-round-breakdown li > :nth-child(2) {
+    text-align: start;
   }
   .checker-round-entry > :is(th, td) {
     height: auto;

@@ -17,12 +17,29 @@ func PublicHistory(c domain.PublicCell) api.ParticipantTeamTaskHistory {
 		RoundFlagsCaptured: nullableInt64(c.RoundFlagsCaptured),
 		RoundOpponentFp:    nullableFloat64(c.RoundOpponentFP),
 		RoundFpGained:      nullableFloat64(c.RoundFPGained),
+		RoundAttackers:     publicRoundAttackers(c.RoundAttackers),
 		Score:              c.Score,
 		Checks:             c.Checks,
 		ChecksPassed:       c.ChecksPassed,
 		Timestamp:          c.Timestamp,
 		Message:            api.NewNilString(c.Message),
 	}
+}
+
+func publicRoundAttackers(rows []domain.RoundAttacker) []api.ParticipantRoundAttacker {
+	if len(rows) == 0 {
+		return nil
+	}
+	result := make([]api.ParticipantRoundAttacker, len(rows))
+	for i, row := range rows {
+		result[i] = api.ParticipantRoundAttacker{
+			TeamID: api.UUID(row.TeamID),
+			Name:   row.Name,
+			Flags:  row.Flags,
+			Fp:     nullableFloat64(row.FP),
+		}
+	}
+	return result
 }
 
 func nullableInt64(value *int64) api.NilInt64 {

@@ -653,8 +653,14 @@ WITH lifecycle AS (
 ), team_rounds AS (
     SELECT DISTINCT round
     FROM history
-), round_events AS (
+), round_event_groups AS (
     SELECT round_windows.round, flag.task_id,
+           CASE
+               WHEN $2::UUID IS NOT NULL
+                 AND flag.team_id = $3::UUID
+                 AND owner.kind <> 'npc'
+               THEN stolen.attacker_id
+           END AS incoming_attacker_id,
            COUNT(*) FILTER (
                WHERE flag.team_id = $3::UUID
            ) AS round_flags_lost,
@@ -716,7 +722,31 @@ WITH lifecycle AS (
           round_windows.receive_end IS NOT NULL
           OR round_windows.final_round
       )
-    GROUP BY round_windows.round, flag.task_id
+    GROUP BY round_windows.round, flag.task_id, incoming_attacker_id
+), round_events AS (
+    SELECT captures.round, captures.task_id,
+           SUM(captures.round_flags_lost)::BIGINT AS round_flags_lost,
+           CASE
+               WHEN BOOL_OR(captures.round_opponent_fp IS NULL) THEN NULL::DOUBLE PRECISION
+               ELSE SUM(captures.round_opponent_fp)
+           END AS round_opponent_fp,
+           SUM(captures.round_flags_captured)::BIGINT AS round_flags_captured,
+           CASE
+               WHEN BOOL_OR(captures.round_fp_gained IS NULL) THEN NULL::DOUBLE PRECISION
+               ELSE SUM(captures.round_fp_gained)
+           END AS round_fp_gained,
+           jsonb_agg(
+               jsonb_build_object(
+                   'team_id', attacker.id,
+                   'name', COALESCE(attacker.name, ''),
+                   'flags', captures.round_flags_lost,
+                   'fp', captures.round_opponent_fp
+               )
+               ORDER BY captures.round_flags_lost DESC, attacker.id
+           ) FILTER (WHERE attacker.kind <> 'npc') AS round_attackers
+    FROM round_event_groups AS captures
+    LEFT JOIN Teams AS attacker ON attacker.id = captures.incoming_attacker_id
+    GROUP BY captures.round, captures.task_id
 )
 SELECT history.round, history.round_start,
        (
@@ -742,7 +772,8 @@ SELECT history.round, history.round_start,
                    WHEN NOT history.receive_window_known THEN NULL::DOUBLE PRECISION
                    WHEN round_events.round_flags_captured IS NULL THEN 0::DOUBLE PRECISION
                    ELSE round_events.round_fp_gained
-               END
+               END,
+               'round_attackers', round_events.round_attackers
            )
        )::JSONB AS cell
 FROM history

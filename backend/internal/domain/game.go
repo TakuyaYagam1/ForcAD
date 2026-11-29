@@ -124,6 +124,15 @@ type PublicCell struct {
 	Message            string    `json:"message"`
 	Round              int32     `json:"round"`
 	Timestamp          string    `json:"timestamp,omitempty"`
+
+	RoundAttackers []RoundAttacker `json:"round_attackers,omitempty"`
+}
+
+type RoundAttacker struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Name   string    `json:"name"`
+	Flags  int64     `json:"flags"`
+	FP     *float64  `json:"fp"`
 }
 
 func (c Cell) Public() PublicCell {

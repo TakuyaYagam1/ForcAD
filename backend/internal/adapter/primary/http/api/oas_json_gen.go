@@ -8905,6 +8905,151 @@ func (s *OptUUID) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ParticipantRoundAttacker) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ParticipantRoundAttacker) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("team_id")
+		s.TeamID.Encode(e)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("flags")
+		e.Int64(s.Flags)
+	}
+	{
+		e.FieldStart("fp")
+		s.Fp.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfParticipantRoundAttacker = [4]string{
+	0: "team_id",
+	1: "name",
+	2: "flags",
+	3: "fp",
+}
+
+// Decode decodes ParticipantRoundAttacker from json.
+func (s *ParticipantRoundAttacker) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ParticipantRoundAttacker to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "team_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "flags":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int64()
+				s.Flags = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flags\"")
+			}
+		case "fp":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Fp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fp\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ParticipantRoundAttacker")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfParticipantRoundAttacker) {
+					name = jsonFieldsNameOfParticipantRoundAttacker[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{
+			Fields: failures,
+		}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ParticipantRoundAttacker) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ParticipantRoundAttacker) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ParticipantTask) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -9263,6 +9408,16 @@ func (s *ParticipantTeamTaskHistory) encodeFields(e *jx.Encoder) {
 		s.RoundFpGained.Encode(e)
 	}
 	{
+		if s.RoundAttackers != nil {
+			e.FieldStart("round_attackers")
+			e.ArrStart()
+			for _, elem := range s.RoundAttackers {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("score")
 		e.Float64(s.Score)
 	}
@@ -9291,7 +9446,7 @@ func (s *ParticipantTeamTaskHistory) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfParticipantTeamTaskHistory = [15]string{
+var jsonFieldsNameOfParticipantTeamTaskHistory = [16]string{
 	0:  "team_id",
 	1:  "task_id",
 	2:  "round",
@@ -9302,11 +9457,12 @@ var jsonFieldsNameOfParticipantTeamTaskHistory = [15]string{
 	7:  "round_flags_captured",
 	8:  "round_opponent_fp",
 	9:  "round_fp_gained",
-	10: "score",
-	11: "checks",
-	12: "checks_passed",
-	13: "timestamp",
-	14: "message",
+	10: "round_attackers",
+	11: "score",
+	12: "checks",
+	13: "checks_passed",
+	14: "timestamp",
+	15: "message",
 }
 
 // Decode decodes ParticipantTeamTaskHistory from json.
@@ -9427,8 +9583,25 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"round_fp_gained\"")
 			}
+		case "round_attackers":
+			if err := func() error {
+				s.RoundAttackers = make([]ParticipantRoundAttacker, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ParticipantRoundAttacker
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.RoundAttackers = append(s.RoundAttackers, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_attackers\"")
+			}
 		case "score":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Float64()
 				s.Score = float64(v)
@@ -9440,7 +9613,7 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"score\"")
 			}
 		case "checks":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int32()
 				s.Checks = int32(v)
@@ -9452,7 +9625,7 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"checks\"")
 			}
 		case "checks_passed":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int32()
 				s.ChecksPassed = int32(v)
@@ -9464,7 +9637,7 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"checks_passed\"")
 			}
 		case "timestamp":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Timestamp = string(v)
@@ -9476,7 +9649,7 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"timestamp\"")
 			}
 		case "message":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Message.Decode(d); err != nil {
 					return err
@@ -9507,7 +9680,7 @@ func (s *ParticipantTeamTaskHistory) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

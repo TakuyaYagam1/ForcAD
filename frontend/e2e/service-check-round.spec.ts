@@ -105,7 +105,18 @@ const history: ParticipantTeamTaskHistory[] = [
     round_fp_gained: 37.5,
     round_flags_captured: 3,
     round_flags_lost: 2,
-    round_opponent_fp: 17.25,
+    round_opponent_fp: null,
+    round_attackers: [{
+      team_id: "0199f7c0-0000-7000-8000-000000000002",
+      name: "Second Team",
+      flags: 1,
+      fp: 17.25,
+    }, {
+      team_id: "0199f7c0-0000-7000-8000-000000000003",
+      name: "Third Team",
+      flags: 1,
+      fp: null,
+    }],
   },
   historyEntry(2, 104, "Connection refused", "200-1"),
   historyEntry(12, 104, "Older duplicate should be hidden", "1200-1"),
@@ -144,12 +155,30 @@ test("a new capture appears on opposite sides of the two teams' service historie
   const earned = await metrics.first().innerText();
   expect(earned).toMatch(/[1-9]/);
   await expect(metrics).toHaveText([earned, "1", "0", "0"]);
+  await expect(row.getByRole("button")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", {
     name: /Northstar · Vault/,
   }).click();
   await expect(row.getByRole("rowheader")).toHaveText(round);
   await expect(metrics).toHaveText(["0", "0", earned, "1"]);
+  const toggle = row.getByRole("button", {
+    name: round,
+    exact: true,
+  });
+  const breakdown = page.getByRole("region", {
+    name: "Кто сдал флаги сервиса",
+  });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(breakdown.getByText("Byteforge", {
+    exact: true,
+  })).toBeVisible();
+  await expect(breakdown.getByText("Флаги: 1")).toBeVisible();
+  await expect(breakdown.getByText(`FP: ${earned}`)).toBeVisible();
+  await toggle.click();
+  await expect(breakdown).toHaveCount(0);
 });
 
 test("the checker message column stays aligned across service statuses", async ({ page }) => {
@@ -273,6 +302,13 @@ for (const [width, language] of [[320, "ru"], [390, "en"]] as const) {
         ratio: 1,
       });
     }
+    await list.getByRole("button", {
+      name: language === "ru" ? "Раунд 127" : "Round 127",
+      exact: true,
+    }).click();
+    await expect(list.getByText("Null Route", {
+      exact: true,
+    })).toBeVisible();
     const sizes = await list.evaluate((element) => {
       return [element.scrollWidth - element.clientWidth, document.documentElement.scrollWidth - innerWidth]
     });
@@ -463,14 +499,26 @@ test("service history shows the latest published snapshots for the selected task
     await expect(entries.nth(3)).toContainText("104");
     await expect(entries.nth(3)).toContainText("DOWN");
     await expect(summary.getByText(/^(PUT|GET|CHECK)$/)).toHaveCount(0);
-    await expect(summary.getByRole("button")).toHaveCount(0);
+    await expect(summary.getByRole("button")).toHaveCount(1);
     await expect(summary.getByRole("columnheader")).toHaveText([
       "Round", "Status", "Checker response", "+FP", "+FLAGS", "-FP", "-FLAG",
     ]);
     await expect(entries.nth(0)).toContainText("Публичный текст раунда 12");
     await expect(entries.nth(0).getByRole("cell")).toHaveText([
-      "101 UP", "Публичный текст раунда 12", "37.5", "3", "17.25", "2",
+      "101 UP", "Публичный текст раунда 12", "37.5", "3", "—", "2",
     ]);
+    const firstRound = summary.getByRole("button", {
+      name: "Round 12",
+    });
+    await firstRound.click();
+    const attackers = summary.getByRole("region", {
+      name: "Who submitted this service's flags",
+    });
+    await expect(attackers.getByRole("listitem")).toHaveText([
+      /Second Team.*Flags: 1.*FP: 17\.25/,
+      /Third Team.*Flags: 1.*FP: —/,
+    ]);
+    await firstRound.click();
     await expect(entries.nth(1).getByRole("cell")).toHaveText(["No data", "—", "—", "—", "—", "—"]);
     await expect(entries.nth(8).getByRole("cell")).toHaveText(["104 DOWN", "—", "0", "0", "0", "0"]);
     await expect(list).not.toContainText("Older duplicate should be hidden");

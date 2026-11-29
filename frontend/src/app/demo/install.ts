@@ -332,6 +332,9 @@ function recordSnapshot(
     }
   }
   const creditedDelta = capture?.delta ?? 0;
+  const attackerName = capture ? teams.find((team) => {
+    return team.id === capture.attackerId;
+  })?.name : undefined;
   const now = Math.floor(Date.now() / 1000);
   const snapshots = rawTeamTasks.map((teamTask) => {
     const key = `${teamTask.team_id}:${teamTask.task_id}`;
@@ -353,6 +356,12 @@ function recordSnapshot(
         (previous?.round_flags_lost ?? 0) + (lostFlag ? 1 : 0),
       round_opponent_fp:
         (previous?.round_opponent_fp ?? 0) + (lostFlag ? creditedDelta : 0),
+      round_attackers: lostFlag ? [{
+        team_id: capture.attackerId,
+        name: attackerName ?? "",
+        flags: 1,
+        fp: creditedDelta,
+      }] : previous?.round_attackers,
       timestamp: `${now}-${tasks.findIndex((task) => {
         return task.id === teamTask.task_id
       }) + 1}`,

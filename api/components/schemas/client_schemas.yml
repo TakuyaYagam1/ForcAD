@@ -187,6 +187,11 @@ schemas:
         type:
         - number
         - 'null'
+      round_attackers:
+        description: Opponents who submitted this service's flags during this completed round. Included for service-filtered history when captures are known.
+        type: array
+        items:
+          "$ref": "#/schemas/ParticipantRoundAttacker"
       score:
         type: number
       checks:
@@ -200,6 +205,28 @@ schemas:
       message:
         type:
         - string
+        - 'null'
+  ParticipantRoundAttacker:
+    type: object
+    additionalProperties: false
+    required:
+    - team_id
+    - name
+    - flags
+    - fp
+    properties:
+      team_id:
+        "$ref": "#/schemas/Uuid"
+      name:
+        type: string
+      flags:
+        type: integer
+        format: int64
+        minimum: 1
+      fp:
+        description: Total FP credited to this opponent, or null if an award was not recorded.
+        type:
+        - number
         - 'null'
   CheckerLog:
     type: object

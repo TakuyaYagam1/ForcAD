@@ -11,6 +11,7 @@ import (
 
 	"github.com/TakuyaYagam1/ForcAD/config"
 	"github.com/TakuyaYagam1/ForcAD/integration_test/testutil"
+	"github.com/TakuyaYagam1/ForcAD/internal/adapter/primary/http/v1/response"
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/secondary/postgres"
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 )
@@ -277,7 +278,7 @@ func TestPublicHistoryPagesMatchingCompletedRounds(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO Flags (team_id, task_id, round, flag, public_flag_data, private_flag_data)
-		VALUES ($1, $2, 300, 'history-lost', '', '')
+		VALUES ($1, $2, 299, 'history-lost', '', '')
 		RETURNING id`, teamID, taskID).Scan(&lostFlagID); err != nil {
 		t.Fatal(err)
 	}
@@ -286,6 +287,31 @@ func TestPublicHistoryPagesMatchingCompletedRounds(t *testing.T) {
 		VALUES ($1, $2, to_timestamp($3::DOUBLE PRECISION + 1), 7.5),
 		       ($4, $5, to_timestamp($3::DOUBLE PRECISION + 2), 3.25)`,
 		capturedFlagID, teamID, 1700000000+300*60, lostFlagID, otherTeamID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	var thirdTeamID uuid.UUID
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO Teams (name, ip, token) VALUES ('third', '127.0.0.3', '0000000000000003')
+		RETURNING id`).Scan(&thirdTeamID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		WITH flags AS (
+		    INSERT INTO Flags (team_id, task_id, round, flag, public_flag_data, private_flag_data)
+		    VALUES ($1, $2, 299, 'history-lost-again', '', ''),
+		           ($1, $3, 299, 'history-other-service', '', ''),
+		           ($1, $2, 300, 'history-at-boundary', '', '')
+		    RETURNING id, flag
+		)
+		INSERT INTO StolenFlags (flag_id, attacker_id, submit_time, attacker_delta)
+		SELECT id, $4::UUID, to_timestamp($6::DOUBLE PRECISION +
+		           CASE WHEN flag = 'history-at-boundary' THEN 60 ELSE 3 END),
+		       CASE WHEN flag = 'history-lost-again' THEN 4.25 ELSE 99 END
+		FROM flags
+		UNION ALL
+		SELECT $5, $7::UUID, to_timestamp($6::DOUBLE PRECISION + 4), NULL`,
+		teamID, taskID, otherTaskID, otherTeamID, lostFlagID, 1700000000+300*60, thirdTeamID,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -374,9 +400,32 @@ func TestPublicHistoryPagesMatchingCompletedRounds(t *testing.T) {
 	round300 := firstPage[(420-300)/3]
 	if round300.Round != 300 || round300.RoundFlagsCaptured == nil || *round300.RoundFlagsCaptured != 1 ||
 		round300.RoundFPGained == nil || *round300.RoundFPGained != 7.5 ||
-		round300.RoundFlagsLost == nil || *round300.RoundFlagsLost != 1 ||
-		round300.RoundOpponentFP == nil || *round300.RoundOpponentFP != 3.25 {
+		round300.RoundFlagsLost == nil || *round300.RoundFlagsLost != 3 ||
+		round300.RoundOpponentFP != nil {
 		t.Fatalf("round 300 FP projection changed: %+v", round300)
+	}
+	data, err := json.Marshal(response.PublicHistory(round300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var breakdown struct {
+		RoundAttackers []struct {
+			TeamID uuid.UUID `json:"team_id"`
+			Name   string    `json:"name"`
+			Flags  int64     `json:"flags"`
+			FP     *float64  `json:"fp"`
+		} `json:"round_attackers"`
+	}
+	if err := json.Unmarshal(data, &breakdown); err != nil {
+		t.Fatal(err)
+	}
+	attackers := breakdown.RoundAttackers
+	if len(attackers) != 2 ||
+		attackers[0].TeamID != otherTeamID || attackers[0].Name != "second" ||
+		attackers[0].Flags != 2 || attackers[0].FP == nil || *attackers[0].FP != 7.5 ||
+		attackers[1].TeamID != thirdTeamID || attackers[1].Name != "third" ||
+		attackers[1].Flags != 1 || attackers[1].FP != nil {
+		t.Fatalf("round 300 attacker breakdown = %s", data)
 	}
 }
 

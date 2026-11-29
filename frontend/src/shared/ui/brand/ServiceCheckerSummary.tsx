@@ -3,8 +3,9 @@ import type { ParticipantTeamTaskHistory } from "@/shared/api/generated/schemas/
 import { serviceHistoryQueryOptions } from "@/entities/team-scoreboard/api";
 import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { formatScore } from "@/shared/lib/formatScore";
+import { ChevronDown } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface ServiceCheckerSummaryProps {
@@ -79,6 +80,7 @@ export function ServiceCheckerSummary({
   const latestRound = snapshotRound ?? publishedRound;
   // A newly published round must not move the reader back to the first page.
   const [scrollAnchor, setScrollAnchor] = useState<number | null>(null);
+  const [openRoundKey, setOpenRoundKey] = useState<string | null>(null);
   const maxRound = Math.min(scrollAnchor ?? latestRound, latestRound);
   const historyQuery = useInfiniteQuery(serviceHistoryQueryOptions(teamId, taskId, maxRound, generation));
   const pages = historyQuery.data?.pages;
@@ -163,29 +165,72 @@ export function ServiceCheckerSummary({
                 const message = snapshot.message?.trim()
                   ? snapshot.message
                   : snapshot.status === STATUS_OK ? "OK" : "—";
+                const attackers = snapshot.round_attackers;
+                const roundLabel = t("service.round", {
+                  round: snapshot.round,
+                });
+                const key = `${generation}:${teamId}:${taskId}:${snapshot.round}`;
+                const expanded = openRoundKey === key;
 
                 return (
-                  <tr
-                    className={`checker-round-entry${statusMeta ? " checker-round-entry--colored" : ""}`}
-                    key={snapshot.round}
-                    style={statusMeta ? {
-                      backgroundColor: statusMeta.color,
-                    } : undefined}
-                  >
-                    <th scope="row">{t("service.round", {
-                      round: snapshot.round,
-                    })}</th>
-                    <td className="checker-round-entry-status">{statusLabel}</td>
-                    <td className="checker-round-entry-message" dir="auto" title={message}>{message}</td>
-                    {roundMetrics.map(([field, label]) => {
-                      const value = snapshot[field];
-                      return (
-                        <td key={field} className="checker-round-metric" data-label={label}>
-                          {value == null ? "—" : formatScore(value)}
+                  <Fragment key={key}>
+                    <tr
+                      className={`checker-round-entry${statusMeta ? " checker-round-entry--colored" : ""}`}
+                      style={statusMeta ? {
+                        backgroundColor: statusMeta.color,
+                      } : undefined}
+                    >
+                      <th scope="row">
+                        {attackers?.length ? (
+                          <button
+                            type="button"
+                            className="checker-round-toggle"
+                            aria-expanded={expanded}
+                            onClick={() => {
+                              setOpenRoundKey(expanded ? null : key);
+                            }}
+                          >
+                            {roundLabel}
+                            <ChevronDown size={14} aria-hidden="true" />
+                          </button>
+                        ) : roundLabel}
+                      </th>
+                      <td className="checker-round-entry-status">{statusLabel}</td>
+                      <td className="checker-round-entry-message" dir="auto" title={message}>{message}</td>
+                      {roundMetrics.map(([field, label]) => {
+                        const value = snapshot[field];
+                        return (
+                          <td key={field} className="checker-round-metric" data-label={label}>
+                            {value == null ? "—" : formatScore(value)}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    {expanded && !!attackers?.length && (
+                      <tr className="checker-round-breakdown">
+                        <td colSpan={3 + roundMetrics.length}>
+                          <section aria-label={t("service.roundAttackers")}>
+                            <h3>{t("service.roundAttackers")}</h3>
+                            <ul>
+                              {attackers.map((attacker) => {
+                                return (
+                                  <li key={attacker.team_id}>
+                                    <span dir="auto">{attacker.name}</span>
+                                    <span>{t("service.attackFlags", {
+                                      flags: formatScore(attacker.flags),
+                                    })}</span>
+                                    <span>{t("service.attackFp", {
+                                      fp: attacker.fp == null ? "—" : formatScore(attacker.fp),
+                                    })}</span>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </section>
                         </td>
-                      )
-                    })}
-                  </tr>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
             </tbody>

@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+
+
 export const ParticipantTeamTaskHistory = zod.looseObject({
   "team_id": zod.uuid(),
   "task_id": zod.uuid(),
@@ -18,6 +20,12 @@ export const ParticipantTeamTaskHistory = zod.looseObject({
   "round_flags_captured": zod.int().nullable(),
   "round_opponent_fp": zod.number().nullable(),
   "round_fp_gained": zod.number().nullable(),
+  "round_attackers": zod.array(zod.object({
+    "team_id": zod.uuid(),
+    "name": zod.string(),
+    "flags": zod.int().min(1),
+    "fp": zod.number().nullable().describe('Total FP credited to this opponent, or null if an award was not recorded.')
+  })).optional().describe('Opponents who submitted this service\'s flags during this completed round. Included for service-filtered history when captures are known.'),
   "score": zod.number(),
   "checks": zod.int(),
   "checks_passed": zod.int(),

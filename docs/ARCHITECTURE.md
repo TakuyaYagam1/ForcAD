@@ -44,6 +44,11 @@ If a claim, renewal or deadline update loses its commit response, the worker rer
 
 **Scoreboard.** Public cells come from completed-round snapshots; runtime status shows pending checks. Overlapping scoreboard reads share a load on each API replica and read one database snapshot. Runtime status coalesces concurrent reads without caching completed results. One caller canceling does not cancel a shared read. After a WebSocket reconnect, the browser fetches a new REST snapshot; scoring does not depend on event delivery.
 
+In a service's checker history, expand a completed round to see which teams
+submitted its flags, how many they submitted, and how much FP they earned.
+Captures are grouped by receipt round, not flag creation round. A missing
+historical award is shown as unknown, not zero.
+
 ## Concurrency and shutdown
 
 HTTP requests in flight, database connections and checker slots have separate per-process limits. Workers pull only for free slots; JetStream's `MaxAckPending` limits outstanding deliveries across all workers. Keep one ticker. See [resource limits](OPERATIONS.md#resource-limits) before adding replicas.

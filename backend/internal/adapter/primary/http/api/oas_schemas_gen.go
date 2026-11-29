@@ -3968,6 +3968,55 @@ func (o OptUUID) Or(d UUID) UUID {
 	return d
 }
 
+// Ref: #/components/schemas/ParticipantRoundAttacker
+type ParticipantRoundAttacker struct {
+	TeamID UUID   `json:"team_id"`
+	Name   string `json:"name"`
+	Flags  int64  `json:"flags"`
+	// Total FP credited to this opponent, or null if an award was not recorded.
+	Fp NilFloat64 `json:"fp"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ParticipantRoundAttacker) GetTeamID() UUID {
+	return s.TeamID
+}
+
+// GetName returns the value of Name.
+func (s *ParticipantRoundAttacker) GetName() string {
+	return s.Name
+}
+
+// GetFlags returns the value of Flags.
+func (s *ParticipantRoundAttacker) GetFlags() int64 {
+	return s.Flags
+}
+
+// GetFp returns the value of Fp.
+func (s *ParticipantRoundAttacker) GetFp() NilFloat64 {
+	return s.Fp
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ParticipantRoundAttacker) SetTeamID(val UUID) {
+	s.TeamID = val
+}
+
+// SetName sets the value of Name.
+func (s *ParticipantRoundAttacker) SetName(val string) {
+	s.Name = val
+}
+
+// SetFlags sets the value of Flags.
+func (s *ParticipantRoundAttacker) SetFlags(val int64) {
+	s.Flags = val
+}
+
+// SetFp sets the value of Fp.
+func (s *ParticipantRoundAttacker) SetFp(val NilFloat64) {
+	s.Fp = val
+}
+
 // Ref: #/components/schemas/ParticipantTask
 type ParticipantTask struct {
 	ID   UUID   `json:"id"`
@@ -4087,12 +4136,15 @@ type ParticipantTeamTaskHistory struct {
 	RoundFlagsCaptured NilInt64   `json:"round_flags_captured"`
 	RoundOpponentFp    NilFloat64 `json:"round_opponent_fp"`
 	RoundFpGained      NilFloat64 `json:"round_fp_gained"`
-	Score              float64    `json:"score"`
-	Checks             int32      `json:"checks"`
-	ChecksPassed       int32      `json:"checks_passed"`
-	Timestamp          string     `json:"timestamp"`
-	Message            NilString  `json:"message"`
-	AdditionalProps    ParticipantTeamTaskHistoryAdditional
+	// Opponents who submitted this service's flags during this completed round. Included for
+	// service-filtered history when captures are known.
+	RoundAttackers  []ParticipantRoundAttacker `json:"round_attackers"`
+	Score           float64                    `json:"score"`
+	Checks          int32                      `json:"checks"`
+	ChecksPassed    int32                      `json:"checks_passed"`
+	Timestamp       string                     `json:"timestamp"`
+	Message         NilString                  `json:"message"`
+	AdditionalProps ParticipantTeamTaskHistoryAdditional
 }
 
 // GetTeamID returns the value of TeamID.
@@ -4143,6 +4195,11 @@ func (s *ParticipantTeamTaskHistory) GetRoundOpponentFp() NilFloat64 {
 // GetRoundFpGained returns the value of RoundFpGained.
 func (s *ParticipantTeamTaskHistory) GetRoundFpGained() NilFloat64 {
 	return s.RoundFpGained
+}
+
+// GetRoundAttackers returns the value of RoundAttackers.
+func (s *ParticipantTeamTaskHistory) GetRoundAttackers() []ParticipantRoundAttacker {
+	return s.RoundAttackers
 }
 
 // GetScore returns the value of Score.
@@ -4223,6 +4280,11 @@ func (s *ParticipantTeamTaskHistory) SetRoundOpponentFp(val NilFloat64) {
 // SetRoundFpGained sets the value of RoundFpGained.
 func (s *ParticipantTeamTaskHistory) SetRoundFpGained(val NilFloat64) {
 	s.RoundFpGained = val
+}
+
+// SetRoundAttackers sets the value of RoundAttackers.
+func (s *ParticipantTeamTaskHistory) SetRoundAttackers(val []ParticipantRoundAttacker) {
+	s.RoundAttackers = val
 }
 
 // SetScore sets the value of Score.
