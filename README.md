@@ -30,6 +30,26 @@ cp -n deployment/docker/.env.example deployment/docker/.env
 
 Open the [scoreboard](http://127.0.0.1:8080/) or sign in to [admin](http://127.0.0.1:8080/admin/) with the credentials in `config/runtime/admin.env`. Starting containers does not start a game: use the admin panel for practice or a final, or let the final start on schedule.
 
+## Replay the Russian Championship final
+
+Use the [championship demo backup](backend/db/test_data/championship-demo.tar.gz)
+to browse the finished scoreboard, team standings, checker history and flag
+captures from all 240 rounds. The replay keeps the original team names,
+private bridge addresses and scores. Team tokens, flags and internal IDs
+are synthetic. Checker messages, worker logs and logos are not included.
+
+Follow the manual setup above in a fresh checkout. Set `game.start_time` in
+`config/config.yml` to a future date before `setup`, and do not start a
+practice game or final. Once the containers are up, run:
+
+```sh
+./control.sh restore-backup --confirm backend/db/test_data/championship-demo.tar.gz
+```
+
+Open the [scoreboard](http://127.0.0.1:8080/) and select a service cell to
+browse its rounds. The import requires a new board and will not overwrite
+an event that has already started.
+
 ## Documentation
 
 | Task | Guide |

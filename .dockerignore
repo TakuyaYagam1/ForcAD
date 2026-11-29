@@ -43,6 +43,7 @@
 /forcad-*.tar.gz
 /.forcad-backup-*
 /backend/db/test_data/*.dump
+/backend/db/test_data/championship-demo.tar.gz
 /config/runtime
 /.demo
 /infrastracture/settings.toml
