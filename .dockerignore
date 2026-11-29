@@ -42,6 +42,7 @@
 /config/config_backup*.yml
 /forcad-*.tar.gz
 /.forcad-backup-*
+/backend/db/test_data/*.dump
 /config/runtime
 /.demo
 /infrastracture/settings.toml

@@ -30,6 +30,7 @@ docker_volumes
 config_backup*.yml
 /forcad-*.tar.gz
 /.forcad-backup-*
+/backend/db/test_data/*.dump
 
 checkers/*
 !checkers/requirements.txt
