@@ -192,6 +192,15 @@ func (l Lifecycle) Finished() bool {
 	return !l.Config.GameRunning && (l.Config.RealRound > 0 || l.Session.PracticeStart != nil || l.Session.FinalStart != nil)
 }
 
+// RoundDuration is the current round's duration, or the configured duration
+// before the first round and for sessions restored from older backups.
+func (l Lifecycle) RoundDuration() int32 {
+	if l.Session.CurrentRoundTime != nil {
+		return *l.Session.CurrentRoundTime
+	}
+	return l.Config.RoundTime
+}
+
 func (l Lifecycle) Runtime(now time.Time) RuntimeStatus {
 	r := RuntimeStatus{
 		Phase:          "waiting",
@@ -201,7 +210,7 @@ func (l Lifecycle) Runtime(now time.Time) RuntimeStatus {
 		ScheduledStart: l.Config.StartTime,
 		Round:          l.Config.RealRound,
 		PausedSeconds:  l.Session.PausedSeconds,
-		RoundTime:      l.Config.RoundTime,
+		RoundTime:      l.RoundDuration(),
 		ResultsPending: l.Finished() && l.Pending,
 	}
 	r.CanStart = l.canStart()

@@ -11,3 +11,14 @@ SET flag_lifetime = sqlc.arg(flag_lifetime)::INTEGER,
     timezone = sqlc.arg(timezone)::TEXT,
     start_time = sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE
 WHERE id = 1;
+
+-- name: PinCurrentRoundTime :exec
+UPDATE GameSession
+SET current_round_time = sqlc.narg(current_round_time)
+WHERE id = 1 AND current_round_time IS NULL;
+
+-- name: HasIncompatibleExtraCheckTimeout :one
+SELECT EXISTS (
+    SELECT 1 FROM Tasks
+    WHERE COALESCE(checker_timeout, 10)::BIGINT + 3 >= sqlc.arg(round_time)::BIGINT
+)::BOOLEAN AS incompatible;

@@ -161,21 +161,23 @@ export const useScoreboardStore = create<ScoreboardState>()(
           playerTeams,
           activeTasks,
         );
-        set({
-          teams: recalculateTeamScores(playerTeams, teamTasks),
-          npcTeams: activeTeams.filter((team) => {
-            return team.kind === "npc"
-          }),
-          tasks: activeTasks,
-          teamTasks,
-          round: finiteNumber(state?.round),
-          roundStart: state?.round_start ?? null,
-          error: state === null ? "stateUnavailable" : null,
-          ...(config?.round_time && config.round_time > 0
-            ? {
-              roundTime: config.round_time
-            }
-            : {}),
+        set((current) => {
+          return {
+            teams: recalculateTeamScores(playerTeams, teamTasks),
+            npcTeams: activeTeams.filter((team) => {
+              return team.kind === "npc"
+            }),
+            tasks: activeTasks,
+            teamTasks,
+            round: finiteNumber(state?.round),
+            roundStart: state?.round_start ?? null,
+            error: state === null ? "stateUnavailable" : null,
+            ...(current.runtimeRound === null && !runtime && config?.round_time && config.round_time > 0
+              ? {
+                roundTime: config.round_time
+              }
+              : {}),
+          };
         });
         if (runtime) {
           get().setRuntime(runtime);

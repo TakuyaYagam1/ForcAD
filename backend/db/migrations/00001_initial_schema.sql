@@ -172,7 +172,8 @@ CREATE TABLE GameSession
     schedule_paused_seconds DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (schedule_paused_seconds >= 0),
     round_started_at        TIMESTAMP WITH TIME ZONE,
     snapshot_round          INTEGER,
-    snapshot                JSONB
+    snapshot                JSONB,
+    current_round_time      INTEGER CHECK (current_round_time > 0)
 );
 
 CREATE TABLE DispatchRuns

@@ -40,11 +40,15 @@ produces `CHECK_FAILED` without changing SLA counters unless another job
 confirmed a failure.
 
 Set `extra_checks` before initial setup; YAML does not update an initialized game.
-The demo sets it to `0`; `2` is a separate experiment, not the demo default.
-Migration 1 includes extra-CHECK columns and NPC kind/index but does not upgrade
-older schemas. Missing objects are rejected without changing data. Back up
-before upgrades: migration `Down` removes all application tables. See
-[reset details](OPERATIONS.md#reset).
+Round duration can also be changed in Game settings during play; the new value
+applies from the next round.
+The demo sets `extra_checks` to `0`; `2` is a separate experiment.
+Migration 1 includes the pinned round duration, extra-CHECK columns, and NPC
+kind/index. It does not upgrade older databases. An existing database missing
+these objects is rejected without changing data. If only the pinned duration
+column is missing, export the event with the previous version and restore it
+into a separate, freshly initialized database. Do not run migration `Down`
+on an existing event; it removes all application tables.
 
 ## Teams
 

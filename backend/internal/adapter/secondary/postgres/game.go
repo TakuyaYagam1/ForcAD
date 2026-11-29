@@ -65,6 +65,7 @@ func readLifecycle(ctx context.Context, q *sqlc.Queries, withSnapshot bool) (dom
 			PausedSeconds:         row.PausedSeconds,
 			SchedulePausedSeconds: row.SchedulePausedSeconds,
 			RoundStartedAt:        nullableTime(row.RoundStartedAt),
+			CurrentRoundTime:      row.CurrentRoundTime,
 			SnapshotRound:         row.SnapshotRound,
 			Snapshot:              row.Snapshot,
 		},

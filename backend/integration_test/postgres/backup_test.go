@@ -222,12 +222,25 @@ func TestBackupRecoversRunningJobs(t *testing.T) {
 	if _, err := repo.Claim(ctx, jobs[0].ID, "source", start, deadline); err != nil {
 		t.Fatal(err)
 	}
+	original, err := game.Lifecycle(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := gameSettingsInput(original)
+	input.RoundTime = original.Config.RoundTime + 30
+	if _, err := game.UpdateGameSettings(ctx, input); err != nil {
+		t.Fatal(err)
+	}
 	target, m := restoreBackup(t, source)
 	dest := postgres.New(target)
 	life, err := postgres.NewGameStore(target).Lifecycle(ctx)
 	if err != nil || m.Round != 1 || life.Session.PausedAt == nil || !life.Session.PausedAt.Equal(m.CreatedAt) ||
 		life.Session.RoundStartedAt == nil || !life.Session.RoundStartedAt.Equal(start) {
 		t.Fatalf("restored clock: %+v, %v", life, err)
+	}
+	if life.Config.RoundTime != input.RoundTime || life.Runtime(m.CreatedAt).RoundTime != original.Config.RoundTime {
+		t.Fatalf("restored next/current durations = %d/%d, want %d/%d",
+			life.Config.RoundTime, life.Runtime(m.CreatedAt).RoundTime, input.RoundTime, original.Config.RoundTime)
 	}
 	if jobs, err := dest.ClaimPending(ctx, "destination", m.CreatedAt, deadline, 2); err != nil || len(jobs) != 0 {
 		t.Fatalf("paused outbox: %d, %v", len(jobs), err)

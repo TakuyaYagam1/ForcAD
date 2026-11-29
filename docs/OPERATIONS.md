@@ -44,7 +44,7 @@ Admin credentials are in private `config/runtime/admin.env`. `tokens` prints all
 team tokens; give each team only its own. YAML edits do not update an initialized
 game; database state persists across restarts and `setup`.
 Only active teams/tasks get jobs; queued jobs may finish after deactivation.
-Activation/deactivation batches accept 1-100 IDs atomically. Of the game settings, only the round limit can change during play; none can change after finish.
+Activation/deactivation batches accept 1-100 IDs atomically. During practice or a final, including while paused, only the round limit and duration can change; no settings can change after finish.
 Authenticated writes need a session cookie and CSRF header. [Editing game settings](../api/routes/admin-game-config.yml) also requires the current `generation`; [lifecycle actions](../api/routes/admin-game-by-action.yml) accept it as an optional guard. After a timeout, check state before repeating a write.
 
 ## Competition backups
@@ -106,6 +106,12 @@ and ticker clocks. Pause, reset or generation changes prevent acceptance.
 
 `./control.sh set-round-limit --rounds N` changes an initialized game's limit
 without reset or resume; `--rounds 0` removes it. YAML applies only at setup.
+
+Set the duration in **Game settings**. It is saved immediately and applies
+from the next round, including after a restart. The current timer and
+already scheduled checks keep their original timing. If extra checks are
+enabled, the new duration must exceed every checker timeout by more than
+three seconds.
 
 Production defaults: 4 API, 2 receivers, 4 workers, 1 ticker; eight checker
 slots per worker. Scale only when jobs carry over and

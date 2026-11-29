@@ -2300,7 +2300,7 @@ export function useGetAdminGameSettings<TData = Awaited<ReturnType<typeof getAdm
 
 
 /**
- * Only the round limit may change once a game has started. Other settings require a waiting game that has never started. The supplied generation must match the locked session.
+ * After a game starts, only the round limit and round duration can change. A new duration is saved immediately and applies starting with the next round; the current timer is unchanged. No settings can change after finish. The supplied generation must match the locked session.
  * @summary Update game settings without restarting the competition.
  */
 export const updateAdminGameSettings = (
@@ -2380,7 +2380,7 @@ export type UpdateAdminGameSettingsMutationVariables = {
 }
 
 /**
- * Only the round limit may change once a game has started. Other settings require a waiting game that has never started. The supplied generation must match the locked session.
+ * After a game starts, only the round limit and round duration can change. A new duration is saved immediately and applies starting with the next round; the current timer is unchanged. No settings can change after finish. The supplied generation must match the locked session.
  * @summary Update game settings without restarting the competition.
  */
 export const useUpdateAdminGameSettings = <TError = ApiError,

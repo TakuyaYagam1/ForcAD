@@ -113,6 +113,7 @@ func domainSession(row sqlc.Gamesession) domain.Session {
 		PausedSeconds:         row.PausedSeconds,
 		SchedulePausedSeconds: row.SchedulePausedSeconds,
 		RoundStartedAt:        nullableTime(row.RoundStartedAt),
+		CurrentRoundTime:      row.CurrentRoundTime,
 		SnapshotRound:         row.SnapshotRound,
 		Snapshot:              rawJSON(row.Snapshot),
 	}

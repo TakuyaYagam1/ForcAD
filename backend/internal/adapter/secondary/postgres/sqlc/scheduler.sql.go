@@ -416,7 +416,7 @@ func (q *Queries) LockSchedulerGame(ctx context.Context) (LockSchedulerGameRow, 
 const lockSchedulerSession = `-- name: LockSchedulerSession :one
 SELECT practice_start, final_start, reset_pending, generation, paused_at,
        paused_seconds, schedule_paused_seconds, round_started_at,
-       snapshot_round, snapshot
+       snapshot_round, snapshot, current_round_time
 FROM GameSession
 WHERE id = 1
 FOR UPDATE
@@ -433,6 +433,7 @@ type LockSchedulerSessionRow struct {
 	RoundStartedAt        pgtype.Timestamptz `json:"round_started_at"`
 	SnapshotRound         *int32             `json:"snapshot_round"`
 	Snapshot              []byte             `json:"snapshot"`
+	CurrentRoundTime      *int32             `json:"current_round_time"`
 }
 
 func (q *Queries) LockSchedulerSession(ctx context.Context) (LockSchedulerSessionRow, error) {
@@ -449,6 +450,7 @@ func (q *Queries) LockSchedulerSession(ctx context.Context) (LockSchedulerSessio
 		&i.RoundStartedAt,
 		&i.SnapshotRound,
 		&i.Snapshot,
+		&i.CurrentRoundTime,
 	)
 	return i, err
 }
@@ -602,7 +604,7 @@ const resetPracticeSession = `-- name: ResetPracticeSession :exec
 UPDATE GameSession
 SET practice_start = NULL, reset_pending = FALSE, generation = generation + 1,
     paused_at = NULL, paused_seconds = 0, schedule_paused_seconds = 0,
-    round_started_at = NULL, snapshot_round = NULL, snapshot = NULL
+    round_started_at = NULL, current_round_time = NULL, snapshot_round = NULL, snapshot = NULL
 WHERE id = 1
 `
 
@@ -628,20 +630,27 @@ func (q *Queries) ResetPracticeTeamTasks(ctx context.Context) error {
 const saveSchedulerRoundRuntime = `-- name: SaveSchedulerRoundRuntime :execrows
 UPDATE GameSession
 SET round_started_at = $1,
+    current_round_time = $2,
     paused_seconds = 0,
-    snapshot_round = $2,
-    snapshot = $3::JSONB
+    snapshot_round = $3,
+    snapshot = $4::JSONB
 WHERE id = 1
 `
 
 type SaveSchedulerRoundRuntimeParams struct {
-	RoundStartedAt pgtype.Timestamptz `json:"round_started_at"`
-	SnapshotRound  *int32             `json:"snapshot_round"`
-	Snapshot       []byte             `json:"snapshot"`
+	RoundStartedAt   pgtype.Timestamptz `json:"round_started_at"`
+	CurrentRoundTime *int32             `json:"current_round_time"`
+	SnapshotRound    *int32             `json:"snapshot_round"`
+	Snapshot         []byte             `json:"snapshot"`
 }
 
 func (q *Queries) SaveSchedulerRoundRuntime(ctx context.Context, arg SaveSchedulerRoundRuntimeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveSchedulerRoundRuntime, arg.RoundStartedAt, arg.SnapshotRound, arg.Snapshot)
+	result, err := q.db.Exec(ctx, saveSchedulerRoundRuntime,
+		arg.RoundStartedAt,
+		arg.CurrentRoundTime,
+		arg.SnapshotRound,
+		arg.Snapshot,
+	)
 	if err != nil {
 		return 0, err
 	}

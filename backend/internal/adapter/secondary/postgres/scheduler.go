@@ -113,6 +113,13 @@ func resolveSchedule(
 		}, nil
 	}
 	logicalAt := request.At.Add(-time.Duration(session.SchedulePausedSeconds * float64(time.Second)))
+	if request.AdvancesRound {
+		roundTime := game.RoundTime
+		if session.CurrentRoundTime != nil {
+			roundTime = *session.CurrentRoundTime
+		}
+		request.Interval = time.Duration(roundTime) * time.Second
+	}
 	due, err := scheduleIsDue(ctx, queries, request, logicalAt)
 	if err != nil {
 		return scheduleResolution{}, fmt.Errorf("%s - check schedule due time: %w", location, err)
@@ -222,7 +229,7 @@ func prepareSchedulerRound(
 	if err != nil {
 		return schedulerRoundState{}, false, fmt.Errorf("%s - snapshot completed round: %w", location, err)
 	}
-	if err := advanceSchedulerRound(ctx, queries, request.At, game.RealRound, state.snapshot); err != nil {
+	if err := advanceSchedulerRound(ctx, queries, request.At, game.RealRound, game.RoundTime, state.snapshot); err != nil {
 		return schedulerRoundState{}, false, fmt.Errorf("%s - persist new round: %w", location, err)
 	}
 	state.round = game.RealRound + 1
@@ -283,7 +290,7 @@ func advanceSchedulerRound(
 	ctx context.Context,
 	queries *sqlc.Queries,
 	at time.Time,
-	currentRound int32,
+	currentRound, nextRoundTime int32,
 	snapshot *domain.RoundSnapshot,
 ) error {
 	const location = "postgres.advanceSchedulerRound"
@@ -298,9 +305,10 @@ func advanceSchedulerRound(
 		return fmt.Errorf("%s - encode completed round snapshot: %w", location, err)
 	}
 	if rows, err := queries.SaveSchedulerRoundRuntime(ctx, sqlc.SaveSchedulerRoundRuntimeParams{
-		RoundStartedAt: timestamp(at),
-		SnapshotRound:  &currentRound,
-		Snapshot:       encodedSnapshot,
+		RoundStartedAt:   timestamp(at),
+		CurrentRoundTime: &nextRoundTime,
+		SnapshotRound:    &currentRound,
+		Snapshot:         encodedSnapshot,
 	}); err != nil {
 		return fmt.Errorf("%s - save current round runtime: %w", location, err)
 	} else if rows != 1 {

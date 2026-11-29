@@ -11,6 +11,7 @@ SELECT game.id, COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
        session.practice_start, session.final_start, session.reset_pending,
        session.generation, session.paused_at, session.paused_seconds,
        session.schedule_paused_seconds, session.round_started_at, session.snapshot_round,
+       session.current_round_time,
        CASE WHEN sqlc.arg(with_snapshot)::BOOLEAN THEN session.snapshot
            ELSE NULL::JSONB END AS snapshot,
        EXISTS(SELECT 1 FROM CheckerJobs WHERE finished_at IS NULL)::BOOLEAN AS pending

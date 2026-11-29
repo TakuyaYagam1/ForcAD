@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const hasIncompatibleExtraCheckTimeout = `-- name: HasIncompatibleExtraCheckTimeout :one
+SELECT EXISTS (
+    SELECT 1 FROM Tasks
+    WHERE COALESCE(checker_timeout, 10)::BIGINT + 3 >= $1::BIGINT
+)::BOOLEAN AS incompatible
+`
+
+func (q *Queries) HasIncompatibleExtraCheckTimeout(ctx context.Context, roundTime int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasIncompatibleExtraCheckTimeout, roundTime)
+	var incompatible bool
+	err := row.Scan(&incompatible)
+	return incompatible, err
+}
+
+const pinCurrentRoundTime = `-- name: PinCurrentRoundTime :exec
+UPDATE GameSession
+SET current_round_time = $1
+WHERE id = 1 AND current_round_time IS NULL
+`
+
+func (q *Queries) PinCurrentRoundTime(ctx context.Context, currentRoundTime *int32) error {
+	_, err := q.db.Exec(ctx, pinCurrentRoundTime, currentRoundTime)
+	return err
+}
+
 const updateGameSettings = `-- name: UpdateGameSettings :execrows
 UPDATE GameConfig
 SET flag_lifetime = $1::INTEGER,

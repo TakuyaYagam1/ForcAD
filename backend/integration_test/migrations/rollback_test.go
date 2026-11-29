@@ -82,6 +82,37 @@ func TestInitialMigrationRollbackAndReapply(t *testing.T) {
 	}
 }
 
+func TestMigrateRejectsLegacySchemaWithoutCurrentRoundTime(t *testing.T) {
+	fixture := newMigrationFixture(t)
+	if err := db.Migrate(fixture.ctx, fixture.dsn); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.conn.Exec(fixture.ctx, `
+		INSERT INTO GameConfig (id, round_time, real_round, game_running) VALUES (1, 60, 42, TRUE);
+		ALTER TABLE GameSession DROP COLUMN current_round_time
+	`); err != nil {
+		t.Fatal(err)
+	}
+	before := migrationSchemaState(t, fixture)
+	err := db.Migrate(fixture.ctx, fixture.dsn)
+	if err == nil || !strings.Contains(err.Error(), "gamesession.current_round_time has type missing") {
+		t.Fatalf("migration error = %v, want missing current round duration refusal", err)
+	}
+	if after := migrationSchemaState(t, fixture); after != before {
+		t.Fatalf("refusal changed schema or ledger:\nbefore: %s\nafter: %s", before, after)
+	}
+	var round, duration int32
+	var running bool
+	if err := fixture.conn.QueryRow(fixture.ctx, `
+		SELECT real_round, round_time, game_running FROM GameConfig WHERE id = 1
+	`).Scan(&round, &duration, &running); err != nil {
+		t.Fatal(err)
+	}
+	if round != 42 || duration != 60 || !running {
+		t.Fatalf("refusal changed the game: round=%d duration=%d running=%t", round, duration, running)
+	}
+}
+
 func TestMigrateRejectsLegacyVersionOneWithoutNPCSchema(t *testing.T) {
 	fixture := newMigrationFixture(t)
 	if err := db.Migrate(fixture.ctx, fixture.dsn); err != nil {

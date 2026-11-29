@@ -172,7 +172,7 @@ export const adminRu = {
     loading: "Загружаем настройки...",
     retry: "Повторить",
     resetWarning: "Настройки сохраняются после обычного перезапуска и ./control.sh setup с существующей БД. Команды ./control.sh reset --confirm и clean очищают БД; при следующей инициализации значения снова берутся из config.yml.",
-    runtimeLocked: "Игра уже началась: сейчас можно изменить только лимит раундов.",
+    runtimeLocked: "После старта можно изменить только лимит и длительность раундов.",
     finishedLocked: "Игра завершена: менять параметры нельзя.",
     success: "Настройки сохранены.",
     cancel: "Закрыть",
@@ -184,7 +184,7 @@ export const adminRu = {
     },
     roundTime: {
       label: "Длительность раунда, с",
-      help: "Интервал запуска раундов в секундах; меняется только до старта.",
+      help: "Во время игры новая длительность действует со следующего раунда. Таймер текущего раунда не меняется.",
     },
     flagLifetime: {
       label: "Срок жизни флага, раундов",
@@ -225,8 +225,8 @@ export const adminRu = {
       updateFailed: "Не удалось сохранить настройки.",
       loadFailed: "Не удалось загрузить настройки игры.",
       invalidFields: "Исправьте значения в выделенных полях.",
-      lockedFields: "После старта можно изменить только лимит раундов.",
-      roundsLocked: "После завершения игры лимит раундов недоступен.",
+      lockedFields: "После старта можно изменить только лимит и длительность раундов.",
+      roundSettingsLocked: "После завершения игры лимит и длительность раундов не меняются.",
       unchanged: "Нет изменений для сохранения.",
     },
     validation: {
@@ -515,7 +515,7 @@ export const adminEn: typeof adminRu = {
     loading: "Loading settings...",
     retry: "Retry",
     resetWarning: "Settings survive ordinary restarts and ./control.sh setup with an initialized database. ./control.sh reset --confirm and clean erase the database; the next initialization loads initial values from config.yml.",
-    runtimeLocked: "The game has started: only the round limit can change now.",
+    runtimeLocked: "After game start, only the round limit and duration can change.",
     finishedLocked: "The game has finished: settings can no longer be changed.",
     success: "Settings saved.",
     cancel: "Close",
@@ -527,7 +527,7 @@ export const adminEn: typeof adminRu = {
     },
     roundTime: {
       label: "Round duration, seconds",
-      help: "Time between rounds; editable only before the game starts.",
+      help: "During a game, the new duration applies starting with the next round. The current timer is unchanged.",
     },
     flagLifetime: {
       label: "Flag lifetime, rounds",
@@ -568,8 +568,8 @@ export const adminEn: typeof adminRu = {
       updateFailed: "Could not save game settings.",
       loadFailed: "Could not load game settings.",
       invalidFields: "Correct the highlighted fields.",
-      lockedFields: "Only the round limit may change after game start.",
-      roundsLocked: "The round limit cannot change after the game has finished.",
+      lockedFields: "After game start, only the round limit and duration can change.",
+      roundSettingsLocked: "The round limit and duration cannot change after the game has finished.",
       unchanged: "No changes to save.",
     },
     validation: {

@@ -250,10 +250,11 @@ func scheduleRequests(
 	at, startAt time.Time,
 ) ([]domain.ScheduleRequest, error) {
 	const location = "scheduler.scheduleRequests"
-	if life.Config.RoundTime <= 0 {
-		return nil, fmt.Errorf("%s - invalid round time %d", location, life.Config.RoundTime)
+	roundTime := life.RoundDuration()
+	if roundTime <= 0 {
+		return nil, fmt.Errorf("%s - invalid round time %d", location, roundTime)
 	}
-	roundInterval := time.Duration(life.Config.RoundTime) * time.Second
+	roundInterval := time.Duration(roundTime) * time.Second
 	switch life.Config.Mode {
 	case "classic":
 		return []domain.ScheduleRequest{{

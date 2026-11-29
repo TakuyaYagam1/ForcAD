@@ -155,12 +155,15 @@ func (r taskListingRepository) Tasks(context.Context, bool) ([]domain.Task, erro
 	return r.tasks, nil
 }
 
-func TestBlitzTaskScheduleIDPreservesFullUUID(t *testing.T) {
+func TestBlitzSchedulesKeepCurrentRoundDurationAndTaskPeriod(t *testing.T) {
 	taskID := uuid.MustParse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	life := domain.Lifecycle{
 		Config: domain.GameConfig{
 			Mode:      "blitz",
-			RoundTime: 60,
+			RoundTime: 90,
+		},
+		Session: domain.Session{
+			CurrentRoundTime: new(int32(60)),
 		},
 	}
 	at := time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC)
@@ -175,6 +178,9 @@ func TestBlitzTaskScheduleIDPreservesFullUUID(t *testing.T) {
 	}
 	if len(requests) != 2 {
 		t.Fatalf("scheduleRequests() returned %d requests, want round and task schedules", len(requests))
+	}
+	if requests[0].Interval != time.Minute || requests[1].Interval != 15*time.Second {
+		t.Fatalf("round/task intervals = %s/%s, want 1m/15s", requests[0].Interval, requests[1].Interval)
 	}
 	request := requests[1]
 	wantID := "blitz_check_gets_task_" + taskID.String()

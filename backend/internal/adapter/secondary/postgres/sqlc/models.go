@@ -137,6 +137,7 @@ type Gamesession struct {
 	RoundStartedAt        pgtype.Timestamptz `json:"round_started_at"`
 	SnapshotRound         *int32             `json:"snapshot_round"`
 	Snapshot              []byte             `json:"snapshot"`
+	CurrentRoundTime      *int32             `json:"current_round_time"`
 }
 
 type Publicannouncement struct {

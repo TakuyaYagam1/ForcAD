@@ -324,6 +324,11 @@ func migrationSchemaState(t *testing.T, fixture *migrationFixture) string {
 		    'action_logs_table', to_regclass('checkeractionlogs') IS NOT NULL,
 		    'announcements_table', to_regclass('publicannouncements') IS NOT NULL,
 		    'backup_logos_table', to_regclass('backup_team_logos') IS NOT NULL,
+		    'current_round_time', EXISTS (
+		        SELECT 1 FROM information_schema.columns
+		        WHERE table_schema = current_schema()
+		          AND table_name = 'gamesession' AND column_name = 'current_round_time'
+		    ),
 		    'attacker_delta', EXISTS (
 		        SELECT 1 FROM information_schema.columns
 		        WHERE table_schema = current_schema()

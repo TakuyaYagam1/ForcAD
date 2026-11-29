@@ -73,6 +73,8 @@ let teamTaskHistory: TeamTaskStateRaw[] = [];
 const demoAdminLogIds = new Map<string, string>();
 let round = DEMO_INITIAL_ROUND;
 let roundStart = 0;
+let currentRoundStart = 0;
+let currentRoundTime = DEMO_ROUND_TIME;
 let isLoggedIn = false;
 let phase: "waiting" | "running" | "paused" | "finished" = "running";
 let practice = false;
@@ -94,9 +96,9 @@ function getRuntime(): GameRuntimeStatus {
     scheduled_start: scheduledStart,
     paused_at: pausedAt,
     paused_seconds: pausedSeconds,
-    round_time: demoGameSettings.round_time,
+    round_time: phase === "waiting" ? demoGameSettings.round_time : currentRoundTime,
     round: phase === "waiting" ? 0 : round + 1,
-    round_start: phase === "waiting" ? null : roundStart + demoGameSettings.round_time,
+    round_start: phase === "waiting" ? null : currentRoundStart,
     round_waiting: false,
     results_pending: false,
   };
@@ -204,7 +206,6 @@ function getDemoScoreboard() {
 function publishState() {
   const scoreboard = useScoreboardStore.getState();
   scoreboard.handleInitScoreboardMessage(getDemoScoreboard());
-  scoreboard.setRoundTime(demoGameSettings.round_time);
   scoreboard.setConnected(true);
   refreshGameQueries();
 }
@@ -236,7 +237,9 @@ export function resetDemoData() {
   rawTeamTasks = createDemoTeamTasks(teams, tasks);
   round = DEMO_INITIAL_ROUND;
   const now = Math.floor(Date.now() / 1000);
-  roundStart = now - demoGameSettings.round_time - 35;
+  currentRoundStart = now - 35;
+  currentRoundTime = demoGameSettings.round_time;
+  roundStart = currentRoundStart - currentRoundTime;
   teamTaskHistory = createDemoHistory(rawTeamTasks, round, now);
   demoAdminLogIds.clear();
   publishState();
@@ -294,6 +297,7 @@ export function prepareDemoGame() {
   pausedSeconds = 0;
   round = 0;
   roundStart = 0;
+  currentRoundStart = 0;
   teamTaskHistory = [];
   demoAdminLogIds.clear();
   rawTeamTasks = rawTeamTasks.map((cell) => {
@@ -414,7 +418,9 @@ export function simulateDemoCapture(promote = false) {
   round += 1;
   pausedSeconds = 0;
   refreshGameQueries();
-  roundStart = Math.floor(Date.now() / 1000) - demoGameSettings.round_time;
+  roundStart = currentRoundStart;
+  currentRoundStart = Math.floor(Date.now() / 1000);
+  currentRoundTime = demoGameSettings.round_time;
   const capture = {
     attackerId: attacker.id!,
     victimId: victim.id!,
@@ -749,13 +755,12 @@ function handleGameSettingsRequest(
     next.game_hardness !== demoGameSettings.game_hardness ||
     next.inflation !== demoGameSettings.inflation ||
     next.volga_attacks_mode !== demoGameSettings.volga_attacks_mode ||
-    next.round_time !== demoGameSettings.round_time ||
     next.extra_checks !== demoGameSettings.extra_checks ||
     next.mode !== demoGameSettings.mode ||
     next.timezone !== demoGameSettings.timezone ||
     Date.parse(next.start_time) !== Date.parse(scheduledStart);
   if (phase !== "waiting" && changedRules) {
-    fail(config, 409, "Only the round limit can change after game start");
+    fail(config, 409, "Only the round limit and duration can change after game start");
   }
   if (phase !== "waiting" && next.rounds !== null && next.rounds <= round) {
     fail(config, 409, "Round limit must exceed the current round");
@@ -887,7 +892,9 @@ function handleGameActionRequest(
     practice = gameAction !== "start_final" && scheduledStartIsFuture;
     generation += 1;
     phase = "running";
-    roundStart = Math.floor(Date.now() / 1000) - demoGameSettings.round_time;
+    currentRoundStart = Math.floor(Date.now() / 1000);
+    currentRoundTime = demoGameSettings.round_time;
+    roundStart = currentRoundStart - currentRoundTime;
     recordSnapshot();
   } else if (gameAction === "finish" && practice) {
     const originalStart = scheduledStart;

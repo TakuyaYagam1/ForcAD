@@ -689,7 +689,7 @@ func (q *Queries) GetRandomRoundFlag(ctx context.Context, arg GetRandomRoundFlag
 const getSession = `-- name: GetSession :one
 SELECT id, practice_start, final_start, reset_pending, generation,
        paused_at, paused_seconds, schedule_paused_seconds,
-       round_started_at, snapshot_round, snapshot
+       round_started_at, snapshot_round, snapshot, current_round_time
 FROM GameSession
 WHERE id = 1
 `
@@ -709,6 +709,7 @@ func (q *Queries) GetSession(ctx context.Context) (Gamesession, error) {
 		&i.RoundStartedAt,
 		&i.SnapshotRound,
 		&i.Snapshot,
+		&i.CurrentRoundTime,
 	)
 	return i, err
 }

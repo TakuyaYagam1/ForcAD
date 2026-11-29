@@ -425,6 +425,7 @@ SELECT game.id, COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
        session.practice_start, session.final_start, session.reset_pending,
        session.generation, session.paused_at, session.paused_seconds,
        session.schedule_paused_seconds, session.round_started_at, session.snapshot_round,
+       session.current_round_time,
        CASE WHEN $1::BOOLEAN THEN session.snapshot
            ELSE NULL::JSONB END AS snapshot,
        EXISTS(SELECT 1 FROM CheckerJobs WHERE finished_at IS NULL)::BOOLEAN AS pending
@@ -456,6 +457,7 @@ type ReadGameLifecycleRow struct {
 	SchedulePausedSeconds float64            `json:"schedule_paused_seconds"`
 	RoundStartedAt        pgtype.Timestamptz `json:"round_started_at"`
 	SnapshotRound         *int32             `json:"snapshot_round"`
+	CurrentRoundTime      *int32             `json:"current_round_time"`
 	Snapshot              []byte             `json:"snapshot"`
 	Pending               bool               `json:"pending"`
 }
@@ -486,6 +488,7 @@ func (q *Queries) ReadGameLifecycle(ctx context.Context, withSnapshot bool) (Rea
 		&i.SchedulePausedSeconds,
 		&i.RoundStartedAt,
 		&i.SnapshotRound,
+		&i.CurrentRoundTime,
 		&i.Snapshot,
 		&i.Pending,
 	)

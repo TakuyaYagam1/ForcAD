@@ -76,7 +76,7 @@ type BuildResult =
   | {
     body?: never;
     errors: Partial<Record<FieldName, ValidationIssue>>;
-    formError: "lockedFields" | "roundsLocked" | "unchanged";
+    formError: "lockedFields" | "roundSettingsLocked" | "unchanged";
   };
 
 const INT32_MAX = 2_147_483_647;
@@ -173,30 +173,31 @@ function buildUpdate(
   form: SettingsForm,
   permissions: {
     canEditAll: boolean;
-    canEditRounds: boolean;
+    canEditRoundSettings: boolean;
   },
 ): BuildResult {
   const initial = settingsToForm(settings);
-  const { canEditAll, canEditRounds } = permissions;
+  const { canEditAll, canEditRoundSettings } = permissions;
   const errors: Partial<Record<FieldName, ValidationIssue>> = {};
 
   if (!canEditAll && formKeys.some((key) => {
-    return key !== "rounds" && form[key] !== initial[key]
+    return key !== "rounds" && key !== "roundTime" && form[key] !== initial[key]
   })) {
     return {
       errors,
       formError: "lockedFields",
     };
   }
-  if (!canEditRounds && form.rounds !== initial.rounds) {
+  if (!canEditRoundSettings && (form.rounds !== initial.rounds || form.roundTime !== initial.roundTime)) {
     return {
       errors,
-      formError: "roundsLocked",
+      formError: "roundSettingsLocked",
     };
   }
 
   let rounds = settings.config.rounds;
-  if (canEditRounds) {
+  let roundTime = settings.config.round_time;
+  if (canEditRoundSettings) {
     if (form.rounds.trim() === "") {
       rounds = null;
     } else {
@@ -209,13 +210,18 @@ function buildUpdate(
         rounds = value;
       }
     }
+    const parsedRoundTime = parseInteger(form.roundTime, 1);
+    if (parsedRoundTime === null) {
+      errors.roundTime = "positiveInteger";
+    } else {
+      roundTime = parsedRoundTime;
+    }
   }
 
   let flagLifetime = settings.config.flag_lifetime;
   let gameHardness = settings.config.game_hardness;
   let inflation = settings.config.inflation;
   let volgaAttacksMode = settings.config.volga_attacks_mode;
-  let roundTime = settings.config.round_time;
   let extraChecks = settings.extra_checks;
   let mode = settings.config.mode;
   let timezone = settings.config.timezone;
@@ -224,7 +230,6 @@ function buildUpdate(
   if (canEditAll) {
     const parsedFlagLifetime = parseInteger(form.flagLifetime, 1);
     const parsedHardness = Number(form.gameHardness);
-    const parsedRoundTime = parseInteger(form.roundTime, 1);
     const parsedExtraChecks = parseInteger(form.extraChecks, 0, EXTRA_CHECKS_MAX);
     const trimmedTimezone = form.timezone.trim();
 
@@ -239,11 +244,6 @@ function buildUpdate(
       errors.gameHardness = "hardness";
     } else {
       gameHardness = parsedHardness;
-    }
-    if (parsedRoundTime === null) {
-      errors.roundTime = "positiveInteger";
-    } else {
-      roundTime = parsedRoundTime;
     }
     if (parsedExtraChecks === null) {
       errors.extraChecks = "extraChecks";
@@ -469,10 +469,10 @@ export function GameSettings() {
       return;
     }
     const canEditAll = settings.runtime.can_start && (livePhase === "unknown" || liveCanStart);
-    const canEditRounds = settings.runtime.phase !== "finished" && livePhase !== "finished";
+    const canEditRoundSettings = settings.runtime.phase !== "finished" && livePhase !== "finished";
     const result = buildUpdate(settings, form, {
       canEditAll,
-      canEditRounds,
+      canEditRoundSettings,
     });
     setFieldErrors(result.errors);
     if (!result.body) {
@@ -488,7 +488,7 @@ export function GameSettings() {
   const settings = settingsQuery.data;
   const canEditAll = settings?.runtime.can_start === true
     && (livePhase === "unknown" || liveCanStart);
-  const canEditRounds = settings?.runtime.phase !== "finished" && livePhase !== "finished";
+  const canEditRoundSettings = settings?.runtime.phase !== "finished" && livePhase !== "finished";
   const initialForm = settings ? settingsToForm(settings) : null;
   const form = formOverride ?? initialForm;
   const dirty = initialForm && form
@@ -569,7 +569,7 @@ export function GameSettings() {
               </div>
               {!canEditAll && (
                 <p className="text-sm text-muted-foreground">
-                  {canEditRounds ? t("gameSettings.runtimeLocked") : t("gameSettings.finishedLocked")}
+                  {canEditRoundSettings ? t("gameSettings.runtimeLocked") : t("gameSettings.finishedLocked")}
                 </p>
               )}
 
@@ -589,7 +589,7 @@ export function GameSettings() {
                     max={INT32_MAX}
                     step={1}
                     value={form.rounds}
-                    disabled={!canEditRounds || mutation.isPending}
+                    disabled={!canEditRoundSettings || mutation.isPending}
                     aria-describedby={`${fieldId("rounds")}-help`}
                     aria-invalid={fieldErrors.rounds ? true : undefined}
                     data-testid="game-settings-rounds"
@@ -611,7 +611,7 @@ export function GameSettings() {
                     max={INT32_MAX}
                     step={1}
                     value={form.roundTime}
-                    disabled={!canEditAll || mutation.isPending}
+                    disabled={!canEditRoundSettings || mutation.isPending}
                     aria-describedby={`${fieldId("roundTime")}-help`}
                     aria-invalid={fieldErrors.roundTime ? true : undefined}
                     data-testid="game-settings-round-time"
@@ -800,7 +800,7 @@ export function GameSettings() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={mutation.isPending || !dirty || (!canEditAll && !canEditRounds)}
+                  disabled={mutation.isPending || !dirty || (!canEditAll && !canEditRoundSettings)}
                   data-testid="game-settings-submit"
                 >
                   {mutation.isPending && <LoaderCircle className="animate-spin" />}

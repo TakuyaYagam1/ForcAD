@@ -23,6 +23,16 @@ func (g *GameStore) UpdateGameSettings(ctx context.Context, input domain.GameSet
 		if err := validateGameSettingsState(life, input, time.Now()); err != nil {
 			return fmt.Errorf("%s - validate settings state: %w", location, err)
 		}
+		durationChanged := input.RoundTime != life.Config.RoundTime
+		if err := validateRoundTimeForExtraChecks(ctx, q, life.Config, input); err != nil {
+			return fmt.Errorf("%s - validate extra-check timing: %w", location, err)
+		}
+		// A round restored from an older backup still uses the old config.
+		if durationChanged && life.Config.RealRound > 0 && life.Session.CurrentRoundTime == nil {
+			if err := q.PinCurrentRoundTime(ctx, &life.Config.RoundTime); err != nil {
+				return fmt.Errorf("%s - preserve current round duration: %w", location, err)
+			}
+		}
 		rows, err := q.UpdateGameSettings(ctx, sqlc.UpdateGameSettingsParams{
 			FlagLifetime:     input.FlagLifetime,
 			GameHardness:     input.GameHardness,
@@ -53,6 +63,28 @@ func (g *GameStore) UpdateGameSettings(ctx context.Context, input domain.GameSet
 	return updated, nil
 }
 
+func validateRoundTimeForExtraChecks(
+	ctx context.Context,
+	q *sqlc.Queries,
+	current domain.GameConfig,
+	input domain.GameSettingsUpdate,
+) error {
+	const location = "postgres.validateRoundTimeForExtraChecks"
+	if input.ExtraChecks <= 0 || (input.RoundTime == current.RoundTime && input.ExtraChecks == current.ExtraChecks) {
+		return nil
+	}
+	incompatible, err := q.HasIncompatibleExtraCheckTimeout(ctx, int64(input.RoundTime))
+	if err != nil {
+		return fmt.Errorf("%s - read checker timeouts: %w", location, err)
+	}
+	if incompatible {
+		return fmt.Errorf("%s - checker cannot fit in round: %w", location, &domain.ValidationError{
+			Message: "Extra checks require round_time > checker_timeout + 3",
+		})
+	}
+	return nil
+}
+
 func validateGameSettingsState(life domain.Lifecycle, input domain.GameSettingsUpdate, now time.Time) error {
 	const location = "postgres.validateGameSettingsState"
 	if input.Generation != life.Session.Generation {
@@ -65,9 +97,9 @@ func validateGameSettingsState(life domain.Lifecycle, input domain.GameSettingsU
 			Message: "Game settings cannot be changed after the game has finished",
 		})
 	}
-	if nonRoundSettingsChanged(life.Config, input) && !life.Runtime(now).CanStart {
+	if startOnlySettingsChanged(life.Config, input) && !life.Runtime(now).CanStart {
 		return fmt.Errorf("%s - validate active lifecycle: %w", location, &domain.StateError{
-			Message: "Only the round limit can be changed after the game has started",
+			Message: "Only the round limit and duration can be changed after the game has started",
 		})
 	}
 	if life.Config.GameRunning && input.Rounds != nil && *input.Rounds <= life.Config.RealRound {
@@ -78,12 +110,11 @@ func validateGameSettingsState(life domain.Lifecycle, input domain.GameSettingsU
 	return nil
 }
 
-func nonRoundSettingsChanged(current domain.GameConfig, input domain.GameSettingsUpdate) bool {
+func startOnlySettingsChanged(current domain.GameConfig, input domain.GameSettingsUpdate) bool {
 	return current.FlagLifetime != input.FlagLifetime ||
 		current.GameHardness != input.GameHardness ||
 		current.Inflation != input.Inflation ||
 		current.VolgaAttacksMode != input.VolgaAttacksMode ||
-		current.RoundTime != input.RoundTime ||
 		current.ExtraChecks != input.ExtraChecks ||
 		current.Mode != input.Mode ||
 		current.Timezone != input.Timezone ||

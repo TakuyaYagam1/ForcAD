@@ -24,7 +24,7 @@ type table struct {
 // The order ensures referenced rows exist before COPY checks foreign keys.
 var tables = [...]table{
 	{"gameconfig", "game_config", "id, game_running, real_round, flag_lifetime, game_hardness, inflation, volga_attacks_mode, round_time, rounds, mode, timezone, start_time, extra_checks"},
-	{"gamesession", "game_session", "id, practice_start, final_start, reset_pending, generation, paused_at, paused_seconds, schedule_paused_seconds, round_started_at, snapshot_round, snapshot"},
+	{"gamesession", "game_session", "id, practice_start, final_start, reset_pending, generation, paused_at, paused_seconds, schedule_paused_seconds, round_started_at, snapshot_round, snapshot, current_round_time"},
 	{"teams", "teams", "id, name, ip, token, highlighted, active, logo_path, kind"},
 	{"tasks", "tasks", "id, name, checker, env_path, gets, puts, places, checker_timeout, checker_type, get_period, default_score, active"},
 	{"flags", "flags", "id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number"},
@@ -342,12 +342,19 @@ func importTable(
 func parseRow(data []byte, fields []pgconn.FieldDescription, values []any) ([]any, error) {
 	const location = "backup.parseRow"
 	var row map[string]json.RawMessage
-	if err := json.Unmarshal(data, &row); err != nil || len(row) != len(fields) {
+	if err := json.Unmarshal(data, &row); err != nil {
 		return nil, fmt.Errorf("%s - row does not match table schema", location)
 	}
+	expectedFields := len(fields)
 	for i, field := range fields {
 		raw, ok := row[field.Name]
 		if !ok {
+			// Backups made before duration pinning use the configured time.
+			if field.Name == "current_round_time" {
+				expectedFields--
+				values[i] = nil
+				continue
+			}
 			return nil, fmt.Errorf("%s - missing column", location)
 		}
 		value, err := decodeValue(raw, field.DataTypeOID)
@@ -355,6 +362,9 @@ func parseRow(data []byte, fields []pgconn.FieldDescription, values []any) ([]an
 			return nil, fmt.Errorf("%s - invalid value for column %s", location, field.Name)
 		}
 		values[i] = value
+	}
+	if len(row) != expectedFields {
+		return nil, fmt.Errorf("%s - row does not match table schema", location)
 	}
 	return values, nil
 }

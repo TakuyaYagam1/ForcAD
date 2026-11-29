@@ -96,6 +96,7 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 				('publicannouncements', 'id', 'uuid'),
 				('stolenflags', 'attacker_delta', 'double precision'),
 				('gameconfig', 'extra_checks', 'integer'),
+				('gamesession', 'current_round_time', 'integer'),
 				('checkerjobs', 'not_before', 'timestamp with time zone'),
 				('checkerjobs', 'expires_at', 'timestamp with time zone'),
 				('checkerjobs', 'aggregate_round', 'boolean'),

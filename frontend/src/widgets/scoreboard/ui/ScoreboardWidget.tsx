@@ -62,10 +62,10 @@ export function ScoreboardWidget({
     refetchInterval: 10000,
   });
   useEffect(() => {
-    if (config.data?.round_time) {
+    if (roundTime === null && config.data?.round_time) {
       setRoundTime(config.data.round_time);
     }
-  }, [config.data, setRoundTime]);
+  }, [config.data, roundTime, setRoundTime]);
 
   return (
     <div

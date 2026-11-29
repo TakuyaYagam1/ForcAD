@@ -438,8 +438,9 @@ func (UnimplementedHandler) SubmitFlags(ctx context.Context, req []string) (r Su
 
 // UpdateAdminGameSettings implements updateAdminGameSettings operation.
 //
-// Only the round limit may change once a game has started. Other settings require a waiting game that
-// has never started. The supplied generation must match the locked session.
+// After a game starts, only the round limit and round duration can change. A new duration is saved
+// immediately and applies starting with the next round; the current timer is unchanged. No settings
+// can change after finish. The supplied generation must match the locked session.
 //
 // PUT /api/v1/admin/game/config/
 func (UnimplementedHandler) UpdateAdminGameSettings(ctx context.Context, req *AdminGameSettingsUpdate) (r UpdateAdminGameSettingsRes, _ error) {

@@ -83,6 +83,7 @@ async function handleSettingsRoute(
     const body = route.request().postDataJSON() as Record<string, unknown>;
     onUpdate(body);
     settings.config.rounds = body.rounds as number | null;
+    settings.config.round_time = body.round_time as number;
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(settings),
@@ -96,7 +97,7 @@ async function handleSettingsRoute(
   });
 }
 
-test("running game permits only a round-limit update and preserves the remaining config", async ({ browser }) => {
+test("running game saves round duration and limit while other settings stay locked", async ({ browser }) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   const credentials = env.FORCAD_E2E_DEMO === "1"
@@ -107,6 +108,13 @@ test("running game permits only a round-limit update and preserves the remaining
     : await readAdminCredentials();
   const settings = structuredClone(baseSettings);
   const updates: Array<Record<string, unknown>> = [];
+  const timerDuration = () => {
+    return page.getByRole("progressbar").evaluate((element) => {
+      return element.getAnimations({
+        subtree: true
+      })[0]?.effect?.getTiming().duration;
+    });
+  };
 
   try {
     await loginAsAdmin(page, credentials);
@@ -116,15 +124,19 @@ test("running game permits only a round-limit update and preserves the remaining
           updates.push(body);
         });
       });
+    } else {
+      await expect.poll(timerDuration).toBe(120_000);
     }
 
     await openSettings(page);
     await expect(page.getByTestId("game-settings-rounds")).toBeEnabled();
-    await expect(page.getByTestId("game-settings-round-time")).toBeDisabled();
+    await expect(page.getByTestId("game-settings-round-time")).toBeEnabled();
+    await expect(page.getByLabel("Срок жизни флага, раундов")).toBeDisabled();
     await expect(page.getByTestId("game-settings-mode")).toBeDisabled();
     await expect(page.getByTestId("game-settings-start-time")).toBeDisabled();
 
     await page.getByTestId("game-settings-rounds").fill("360");
+    await page.getByTestId("game-settings-round-time").fill("90");
     await page.getByTestId("game-settings-submit").click();
     await expect(page.getByTestId("admin-notification")).toContainText("Настройки сохранены.");
     if (env.FORCAD_E2E_DEMO === "1") {
@@ -132,7 +144,13 @@ test("running game permits only a round-limit update and preserves the remaining
       await page.getByTestId("game-settings-cancel").click();
       await openSettings(page);
       await expect(page.getByTestId("game-settings-rounds")).toHaveValue("360");
-      await expect(page.getByTestId("game-settings-round-time")).toHaveValue("120");
+      await expect(page.getByTestId("game-settings-round-time")).toHaveValue("90");
+      await page.getByTestId("game-settings-cancel").click();
+      await expect.poll(timerDuration).toBe(120_000);
+      await page.locator(".demo-panel").getByRole("button", {
+        name: "Новое событие"
+      }).click();
+      await expect.poll(timerDuration).toBe(90_000);
     } else {
       await expect.poll(() => {
         return updates.length
@@ -144,7 +162,7 @@ test("running game permits only a round-limit update and preserves the remaining
         game_hardness: 1.25,
         inflation: true,
         volga_attacks_mode: false,
-        round_time: 120,
+        round_time: 90,
         extra_checks: 2,
         mode: "classic",
         timezone: "Europe/Moscow",
@@ -224,6 +242,7 @@ test("invalid settings and finished round limits never issue an update", async (
     }
     await openSettings(page);
     await expect(page.getByTestId("game-settings-rounds")).toBeDisabled();
+    await expect(page.getByTestId("game-settings-round-time")).toBeDisabled();
     await expect(page.getByTestId("game-settings-submit")).toBeDisabled();
     expect(updates).toBe(0);
   } finally {

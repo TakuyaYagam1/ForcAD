@@ -121,7 +121,7 @@ FOR SHARE;
 -- name: GetSession :one
 SELECT id, practice_start, final_start, reset_pending, generation,
        paused_at, paused_seconds, schedule_paused_seconds,
-       round_started_at, snapshot_round, snapshot
+       round_started_at, snapshot_round, snapshot, current_round_time
 FROM GameSession
 WHERE id = 1;
 

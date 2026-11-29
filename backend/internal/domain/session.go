@@ -15,6 +15,7 @@ type Session struct {
 	PausedSeconds         float64
 	SchedulePausedSeconds float64
 	RoundStartedAt        *time.Time
+	CurrentRoundTime      *int32
 	SnapshotRound         *int32
 	Snapshot              json.RawMessage
 }

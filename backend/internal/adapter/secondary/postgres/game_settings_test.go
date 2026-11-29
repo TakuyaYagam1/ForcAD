@@ -54,14 +54,15 @@ func TestValidateGameSettingsStateRejectsStaleGeneration(t *testing.T) {
 	}
 }
 
-func TestValidateGameSettingsStateAllowsOnlyRoundLimitDuringActiveGame(t *testing.T) {
+func TestValidateGameSettingsStateAllowsRoundSettingsDuringActiveGame(t *testing.T) {
 	life, input, now := gameSettingsStateFixture()
 	life.Config.GameRunning = true
 	life.Config.RealRound = 5
 	input.Rounds = new(int32(6))
+	input.RoundTime = 90
 
 	if err := validateGameSettingsState(life, input, now); err != nil {
-		t.Fatalf("valid active round limit rejected: %v", err)
+		t.Fatalf("valid active round settings rejected: %v", err)
 	}
 
 	input.FlagLifetime++

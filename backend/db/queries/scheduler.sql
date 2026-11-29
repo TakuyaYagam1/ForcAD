@@ -48,7 +48,7 @@ FOR UPDATE;
 -- name: LockSchedulerSession :one
 SELECT practice_start, final_start, reset_pending, generation, paused_at,
        paused_seconds, schedule_paused_seconds, round_started_at,
-       snapshot_round, snapshot
+       snapshot_round, snapshot, current_round_time
 FROM GameSession
 WHERE id = 1
 FOR UPDATE;
@@ -145,6 +145,7 @@ WHERE id = 1 AND game_running;
 -- name: SaveSchedulerRoundRuntime :execrows
 UPDATE GameSession
 SET round_started_at = sqlc.arg(round_started_at),
+    current_round_time = sqlc.narg(current_round_time),
     paused_seconds = 0,
     snapshot_round = sqlc.arg(snapshot_round),
     snapshot = sqlc.arg(snapshot)::JSONB
@@ -256,5 +257,5 @@ UPDATE GameConfig SET real_round = 0, game_running = FALSE WHERE id = 1;
 UPDATE GameSession
 SET practice_start = NULL, reset_pending = FALSE, generation = generation + 1,
     paused_at = NULL, paused_seconds = 0, schedule_paused_seconds = 0,
-    round_started_at = NULL, snapshot_round = NULL, snapshot = NULL
+    round_started_at = NULL, current_round_time = NULL, snapshot_round = NULL, snapshot = NULL
 WHERE id = 1;
