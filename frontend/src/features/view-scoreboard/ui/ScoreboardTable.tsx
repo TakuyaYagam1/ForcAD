@@ -1,3 +1,4 @@
+import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
 import { RankBadge } from "@/shared/ui/brand/RankBadge";
 import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
@@ -6,6 +7,7 @@ import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import { useTranslation } from "react-i18next";
 import { useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { ScoreboardRows } from "./ScoreboardRows";
 import "./ScoreboardTable.css";
 
 export interface ScoreboardTeam {
@@ -55,6 +57,9 @@ export function ScoreboardTable({
   const { t } = useTranslation("public");
   const navigate = useNavigate();
   const { search } = useLocation();
+  const motionEpoch = useScoreboardStore((state) => {
+    return state.snapshotEpoch
+  });
   const frameRef = useRef<HTMLDivElement>(null);
   const previewLarge =
     !onCellClick &&
@@ -146,7 +151,7 @@ export function ScoreboardTable({
             </tr>
           </thead>
 
-          <tbody>
+          <ScoreboardRows teams={teams} motionEpoch={motionEpoch}>
             {teams.map((team) => {
               const rank = ranks.get(team.id) ?? 0;
               return (
@@ -180,7 +185,7 @@ export function ScoreboardTable({
                   </td>
 
                   <td className="total-column">
-                    <ScoreValue value={team.score} />
+                    <ScoreValue value={team.score} motionEpoch={motionEpoch} />
                   </td>
 
                   {tasks.map((task, taskIndex) => {
@@ -191,6 +196,7 @@ export function ScoreboardTable({
                         <ServiceCell
                           teamId={team.id}
                           taskId={task.id}
+                          motionEpoch={motionEpoch}
                           value={
                             previewLarge && rank === 1 && taskIndex === 0 && value
                               ? {
@@ -216,7 +222,7 @@ export function ScoreboardTable({
                 </tr>
               );
             })}
-          </tbody>
+          </ScoreboardRows>
         </table>
       </div>
     </div>

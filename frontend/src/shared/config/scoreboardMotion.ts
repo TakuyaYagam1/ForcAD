@@ -1,0 +1,1 @@
+export const SCOREBOARD_UPDATE_DURATION_MS = 1_000;

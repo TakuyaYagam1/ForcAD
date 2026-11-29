@@ -7,10 +7,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { STATUS_META_BY_CODE } from "@/shared/config/statuses";
+import { SCOREBOARD_UPDATE_DURATION_MS } from "@/shared/config/scoreboardMotion";
 import { ServiceCheckerSummary } from "./ServiceCheckerSummary";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { isMotionAllowed, watchMotionDisable } from "@/shared/lib/motionPreference";
+import { useAnimatedScore } from "./useAnimatedScore";
 
 interface ServiceValue {
   status: number;
@@ -27,6 +30,7 @@ export function ServiceCell({
   teamId,
   taskId,
   snapshotRound,
+  motionEpoch = null,
 }: {
   value?: ServiceValue;
   name: string;
@@ -34,6 +38,7 @@ export function ServiceCell({
   teamId?: string;
   taskId?: string;
   snapshotRound?: number;
+  motionEpoch?: number | null;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
@@ -41,6 +46,91 @@ export function ServiceCell({
   const sla = value && value.checks > 0 ? `${formatScore(value.sla)}%` : "-";
   const score = value ? formatScore(value.score) : "-";
   const flags = `+${formatScore(value?.stolen ?? 0)}/-${formatScore(value?.lost ?? 0)}`;
+  const cellRef = useRef<HTMLButtonElement>(null);
+  const slaRef = useRef<HTMLElement>(null);
+  const flagsRef = useRef<HTMLElement>(null);
+  const scoreRef = useAnimatedScore<HTMLElement>(value?.score ?? null, 100, motionEpoch);
+  const color = meta?.color;
+  const slaPoints = value && value.checks > 0 ? Math.round(value.sla * 100) : undefined;
+  const stolen = value?.stolen;
+  const lost = value?.lost;
+  const previous = useRef({
+    motionEpoch,
+    color,
+    slaPoints,
+    stolen,
+    lost,
+  });
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = {
+      motionEpoch,
+      color,
+      slaPoints,
+      stolen,
+      lost,
+    };
+    if (motionEpoch === null || before.motionEpoch !== motionEpoch) {
+      return;
+    }
+    const colorChanged = before.color !== undefined && color !== undefined && before.color !== color;
+    const slaChanged = before.slaPoints !== undefined && slaPoints !== undefined && before.slaPoints !== slaPoints;
+    const flagsChanged = before.stolen !== undefined && stolen !== undefined &&
+      (before.stolen !== stolen || before.lost !== lost);
+    if (!colorChanged && !slaChanged && !flagsChanged) {
+      return;
+    }
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!isMotionAllowed(preference) || document.documentElement.dataset.motion === "off") {
+      return;
+    }
+    const animations: Animation[] = [];
+    if (colorChanged && cellRef.current) {
+      animations.push(cellRef.current.animate(
+        [{
+          backgroundColor: before.color
+        }, {
+          backgroundColor: color
+        }],
+        {
+          duration: SCOREBOARD_UPDATE_DURATION_MS,
+          easing: "ease-out"
+        },
+      ));
+    }
+    const pulse = (element: HTMLElement | null) => {
+      if (element) {
+        animations.push(element.animate(
+          [{
+            transform: "scale(1.08)",
+          }, {
+            transform: "scale(1)"
+          }],
+          {
+            duration: SCOREBOARD_UPDATE_DURATION_MS,
+            easing: "ease-out"
+          },
+        ));
+      }
+    };
+    if (slaChanged) {
+      pulse(slaRef.current);
+    }
+    if (flagsChanged) {
+      pulse(flagsRef.current);
+    }
+    const stop = () => {
+      stopWatching();
+      for (const animation of animations) {
+        animation.cancel();
+      }
+    };
+    const stopWatching = watchMotionDisable(preference, stop);
+    void Promise.allSettled(animations.map((animation) => {
+      return animation.finished
+    })).then(stopWatching);
+    return stop;
+  }, [motionEpoch, color, slaPoints, stolen, lost]);
   const wideValues =
     (value?.score ?? 0) >= 10000 ||
     (value?.stolen ?? 0) >= 1000 ||
@@ -48,6 +138,7 @@ export function ServiceCell({
   const trigger = (
     <button
       type="button"
+      ref={cellRef}
       className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}`}
       style={meta ? {
         backgroundColor: meta.color
@@ -61,15 +152,15 @@ export function ServiceCell({
       <span className="service-metrics">
         <span className="service-metric service-metric--sla">
           <span>SLA</span>
-          <strong>{sla}</strong>
+          <strong ref={slaRef}>{sla}</strong>
         </span>
         <span className="service-metric">
           <span>FP</span>
-          <strong>{score}</strong>
+          <strong ref={scoreRef}>{score}</strong>
         </span>
         <span className="service-metric">
           <span>FLAGS</span>
-          <strong>{flags}</strong>
+          <strong ref={flagsRef}>{flags}</strong>
         </span>
       </span>
     </button>
