@@ -143,14 +143,18 @@ class RouteErrorBoundary extends Component<
   }
 }
 
-function AppRoutes() {
+interface AppProps {
+  demoControls?: ReactNode;
+}
+
+function AppRoutes({ demoControls }: AppProps) {
   const location = useLocation();
 
   return (
     <RouteErrorBoundary key={location.key}>
       <Suspense fallback={<RouteLoading />}>
         <Routes>
-          <Route path="/" element={<ScoreboardPage />} />
+          <Route path="/" element={<ScoreboardPage toolbarActions={demoControls} />} />
           <Route path="/live" element={<LiveScoreboardPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/team/:teamId" element={<TeamScoreboardPage />} />
@@ -161,7 +165,7 @@ function AppRoutes() {
             path="/admin/scoreboard"
             element={
               <RequireAdmin>
-                <AdminScoreboardPage />
+                <AdminScoreboardPage toolbarActions={demoControls} />
               </RequireAdmin>
             }
           />
@@ -239,10 +243,10 @@ function AppRoutes() {
   );
 }
 
-export default function App() {
+export default function App({ demoControls }: AppProps) {
   return (
     <AdminNotificationProvider>
-      <AppRoutes />
+      <AppRoutes demoControls={demoControls} />
     </AdminNotificationProvider>
   );
 }

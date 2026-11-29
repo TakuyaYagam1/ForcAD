@@ -24,7 +24,7 @@ import { resolveTeamLogoPath } from "../vitePublicAssets.ts";
 test("demo roster is synthetic and lets the generic avatar fallback render", () => {
   const teams = createDemoTeams();
 
-  assert.equal(teams.length, 19);
+  assert.equal(teams.length, 20);
   assert.equal(teams[0].name, "Northstar");
   assert.equal(teams[3].name, "Blue Circuit");
   assert.equal(teams.every(({ logo_path }) => {

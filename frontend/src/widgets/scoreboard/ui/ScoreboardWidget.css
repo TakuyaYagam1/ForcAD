@@ -40,6 +40,11 @@
   text-align: center !important;
 }
 
+.scoreboard-toolbar--with-actions > .demo-panel {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
 @media (max-width: 900px) {
   .scoreboard-page .banner-toggle {
     min-width: 36px;
@@ -146,6 +151,21 @@
   .scoreboard-page--compact .service-cell {
     min-width: 0;
     min-height: 82px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .scoreboard-page .scoreboard-toolbar--with-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scoreboard-toolbar--with-actions > .status-legend,
+  .scoreboard-toolbar--with-actions > .demo-panel {
+    grid-column: 1 / -1;
+  }
+
+  .scoreboard-toolbar--with-actions > .demo-panel {
+    justify-content: center;
   }
 }
 

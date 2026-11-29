@@ -9,9 +9,12 @@ import { ScoreboardWidget } from "@/widgets/scoreboard/ui/ScoreboardWidget";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
 import "./AdminScoreboardPage.css";
 
-export function AdminScoreboardPage() {
+export function AdminScoreboardPage({ toolbarActions }: {
+  toolbarActions?: ReactNode
+}) {
   const { t } = useTranslation("admin");
   const navigate = useNavigate();
   const round = useScoreboardStore((state) => {
@@ -53,6 +56,7 @@ export function AdminScoreboardPage() {
         </div>
         <ScoreboardWidget
           admin
+          toolbarActions={toolbarActions}
           onTeamClick={(teamId) => {
             return navigate(`/admin/team/${teamId}`)
           }}

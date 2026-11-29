@@ -44,6 +44,107 @@ test("a long team name fits beside score and five services on the public board",
   expect(lastService!.x + lastService!.width).toBeLessThanOrEqual(1568);
 });
 
+test("scoreboard rows slide into new ranks and respect reduced motion", async ({ page }) => {
+  await page.emulateMedia({
+    reducedMotion: "no-preference",
+  });
+  await page.setViewportSize({
+    width: 1568,
+    height: 980,
+  });
+  await page.goto("/?demo=1");
+  const rows = page.locator(".scoreboard-table tbody tr");
+  await expect(rows).toHaveCount(20);
+  const controls = page.locator(".scoreboard-toolbar .demo-panel");
+  const legend = page.locator(".scoreboard-toolbar .status-legend");
+  await expect(controls).toBeVisible();
+  const [controlsBox, legendBox] = await Promise.all([controls.boundingBox(), legend.boundingBox()]);
+  expect(Math.abs(controlsBox!.y + controlsBox!.height / 2 - legendBox!.y - legendBox!.height / 2)).toBeLessThan(2);
+  const toolbarBox = (await page.locator(".scoreboard-toolbar").boundingBox())!;
+  expect(Math.abs(legendBox!.x + legendBox!.width / 2 - toolbarBox.x - toolbarBox.width / 2)).toBeLessThan(2);
+  expect(controlsBox!.x).toBeGreaterThanOrEqual(legendBox!.x + legendBox!.width);
+
+  const readRows = () => {
+    return rows.evaluateAll((elements) => {
+      return elements.map((row) => {
+        const move = row.getAnimations().find((animation) => {
+          return animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((frame) => {
+            return "transform" in frame
+          })
+        });
+        return {
+          id: row.getAttribute("data-team-id"),
+          top: row.getBoundingClientRect().top,
+          duration: move?.effect?.getTiming().duration ?? null,
+          statuses: [...row.querySelectorAll(".service-cell")].map((cell) => {
+            return cell.getAttribute("aria-label")
+          }),
+        }
+      });
+    });
+  };
+  const shuffle = page.getByRole("button", {
+    name: "Сменить места",
+    exact: true,
+  });
+  const initial = await readRows();
+  await shuffle.click();
+  const moving = await readRows();
+  const moved = moving.filter((row, index) => {
+    return row.id !== initial[index].id
+  });
+  expect(moved).toHaveLength(initial.length);
+  for (const row of moved) {
+    expect(row.duration).toBe(1000);
+    const previous = initial.find(({ id }) => {
+      return id === row.id
+    })!;
+    expect(row.statuses).toHaveLength(5);
+    for (const [index, status] of row.statuses.entries()) {
+      expect(status).not.toBe(previous.statuses[index]);
+    }
+  }
+
+  await expect.poll(async () => {
+    return (await readRows()).some(({ duration }) => {
+      return duration !== null
+    })
+  }).toBe(false);
+  const settled = await readRows();
+  expect(moved.some((row, index) => {
+    return Math.abs(row.top - settled[index].top) > 1
+  })).toBe(true);
+
+  await page.setViewportSize({
+    width: 390,
+    height: 844,
+  });
+  const mobileControls = (await controls.boundingBox())!;
+  const mobileLegend = (await legend.boundingBox())!;
+  expect(mobileControls.y).toBeGreaterThanOrEqual(mobileLegend.y + mobileLegend.height);
+  expect(mobileControls.x + mobileControls.width).toBeLessThanOrEqual(390);
+  await page.emulateMedia({
+    reducedMotion: "reduce",
+  });
+  const before = await readRows();
+  const round = await page.locator(".header-round").innerText();
+  await shuffle.click();
+  const after = await readRows();
+  expect(after.every(({ id }, index) => {
+    return id !== before[index].id
+  })).toBe(true);
+  expect(after.every(({ duration }) => {
+    return duration === null
+  })).toBe(true);
+
+  await page.getByRole("button", {
+    name: /^Northstar · Mail:/,
+  }).click();
+  const latest = page.getByRole("dialog").locator(".checker-round-entry").first();
+  await expect(latest.getByRole("rowheader")).toHaveText(round);
+  await expect(latest.locator(".checker-round-metric")).toHaveText(["0", "0", "0", "0"]);
+});
+
 test("scoreboard shows ten and twenty teams before internal scrolling", async ({ browser }) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();

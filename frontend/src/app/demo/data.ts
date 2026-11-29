@@ -13,11 +13,14 @@ export function demoUuid(sequence: number): string {
   return `${DEMO_UUID_PREFIX}${sequence.toString(16).padStart(12, "0")}`;
 }
 
-export interface DemoCaptureSeed {
+export interface DemoCapture {
   attackerId: string;
   victimId: string;
   taskId: string;
   delta: number;
+}
+
+interface DemoCaptureSeed extends DemoCapture {
   roundOffset: number;
 }
 
@@ -85,11 +88,11 @@ interface DemoCaptureTotals {
   }>;
 }
 
-type DemoCaptureTotalsByCell = Map<string, DemoCaptureTotals>;
+export type DemoCaptureTotalsByCell = Map<string, DemoCaptureTotals>;
 
 function addCaptureTotals(
   totals: DemoCaptureTotalsByCell,
-  event: DemoCaptureSeed,
+  event: DemoCapture,
   role: "attacker" | "victim",
 ) {
   const teamId = role === "attacker" ? event.attackerId : event.victimId;
@@ -124,8 +127,8 @@ function addCaptureTotals(
   totals.set(key, cell);
 }
 
-function createDemoCaptureTotals(
-  events: readonly DemoCaptureSeed[],
+export function createDemoCaptureTotals(
+  events: readonly DemoCapture[],
 ): DemoCaptureTotalsByCell {
   const totals: DemoCaptureTotalsByCell = new Map();
   for (const event of events) {
@@ -194,6 +197,7 @@ const demoTeamNames = [
   "Wireframe",
   "Cloud Nine",
   "Loopback",
+  "Relay Point",
 ];
 
 export function createDemoTeams(): Team[] {

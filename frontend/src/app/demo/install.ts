@@ -1,6 +1,7 @@
 import { validateTeam, validateTask } from "@/shared/lib/adminValidation";
 import { refreshGameQueries } from "@/shared/lib/queryClient";
 import { randomHex, randomUuid } from "@/shared/lib/random";
+import { getSlaPercent } from "@/shared/lib/sla";
 import { AxiosError, AxiosHeaders } from "axios";
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
 import type { Team } from "@/entities/team/model/types";
@@ -13,6 +14,7 @@ import {
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import type { GameRuntimeStatus, RawTeamTask } from "@/entities/scoreboard/model/store";
 import { useLiveScoreboardStore } from "@/entities/live-scoreboard/model/store";
+import { mergeLiveEvents, type FlagLiveEvent } from "@/entities/live-scoreboard/model/events";
 import {
   AdminBulkDeactivateRequest,
   AdminGameSettingsUpdate,
@@ -22,13 +24,15 @@ import {
 import { api, http } from "@/shared/lib/axios";
 import { STATUS_OK } from "@/shared/config/statuses";
 import {
+  createDemoCaptureTotals,
   createDemoTeams,
   createDemoTasks,
   createDemoTeamTasks,
   createDemoHistory,
   DEMO_DEFAULT_SCORE,
   DEMO_INITIAL_CAPTURE_EVENTS,
-  type DemoCaptureSeed,
+  type DemoCapture,
+  type DemoCaptureTotalsByCell,
   demoUuid,
   DEMO_INITIAL_ROUND,
   DEMO_ROUND_TIME,
@@ -42,8 +46,8 @@ const DEMO_ADMIN_LOG_LIMIT = 10;
 const DEMO_ADMIN_USERNAME = "demo";
 const DEMO_ADMIN_PASSWORD = "demo";
 const DEMO_CAPTURE_DELTA = 185;
-const DEMO_PROMOTION_MARGIN = 275;
-const MIN_DEMO_CAPTURE_PASS_RATE = 0.01;
+const DEMO_RANK_SCORE_STEP = 1_000;
+const DEMO_FAILED_STATUSES = [102, 103, 104, 110];
 const GAME_ACTION_PATH =
   /^\/admin\/game\/(start|start_practice|start_final|pause|resume|finish)$/;
 const UUID_PATH = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
@@ -315,10 +319,8 @@ export function prepareDemoGame() {
 }
 
 function recordSnapshot(
-  capture?: Pick<
-    DemoCaptureSeed,
-    "attackerId" | "victimId" | "taskId" | "delta"
-  >,
+  totals?: DemoCaptureTotalsByCell,
+  teamNames?: ReadonlyMap<string, string>,
 ) {
   const snapshotRound = round > 0 ? round : getRuntime().round;
   let previousSnapshots: Map<string, TeamTaskStateRaw> | undefined;
@@ -331,37 +333,27 @@ function recordSnapshot(
       previousSnapshots.set(`${entry.team_id}:${entry.task_id}`, entry);
     }
   }
-  const creditedDelta = capture?.delta ?? 0;
-  const attackerName = capture ? teams.find((team) => {
-    return team.id === capture.attackerId;
-  })?.name : undefined;
   const now = Math.floor(Date.now() / 1000);
   const snapshots = rawTeamTasks.map((teamTask) => {
     const key = `${teamTask.team_id}:${teamTask.task_id}`;
     const previous = previousSnapshots?.get(key);
-    const capturedFlag = capture !== undefined &&
-      teamTask.team_id === capture.attackerId &&
-      teamTask.task_id === capture.taskId;
-    const lostFlag = capture !== undefined &&
-      teamTask.team_id === capture.victimId &&
-      teamTask.task_id === capture.taskId;
+    const captures = totals?.get(key);
     return {
       ...teamTask,
       round: snapshotRound,
-      round_flags_captured:
-        (previous?.round_flags_captured ?? 0) + (capturedFlag ? 1 : 0),
-      round_fp_gained:
-        (previous?.round_fp_gained ?? 0) + (capturedFlag ? creditedDelta : 0),
-      round_flags_lost:
-        (previous?.round_flags_lost ?? 0) + (lostFlag ? 1 : 0),
-      round_opponent_fp:
-        (previous?.round_opponent_fp ?? 0) + (lostFlag ? creditedDelta : 0),
-      round_attackers: lostFlag ? [{
-        team_id: capture.attackerId,
-        name: attackerName ?? "",
-        flags: 1,
-        fp: creditedDelta,
-      }] : previous?.round_attackers,
+      round_flags_captured: captures?.stolen ?? previous?.round_flags_captured ?? 0,
+      round_fp_gained: captures?.fpGained ?? previous?.round_fp_gained ?? 0,
+      round_flags_lost: captures?.lost ?? previous?.round_flags_lost ?? 0,
+      round_opponent_fp: captures?.opponentFp ?? previous?.round_opponent_fp ?? 0,
+      round_attackers: captures?.attackers
+        ? [...captures.attackers].map(([teamId, attacker]) => {
+          return {
+            team_id: teamId,
+            name: teamNames?.get(teamId) ?? "",
+            ...attacker,
+          }
+        })
+        : previous?.round_attackers,
       timestamp: `${now}-${tasks.findIndex((task) => {
         return task.id === teamTask.task_id
       }) + 1}`,
@@ -374,82 +366,138 @@ function recordSnapshot(
   }
 }
 
-export function simulateDemoCapture(promote = false) {
+function shuffleDemoScores(cells: readonly RawTeamTask[]) {
+  const ranked = useScoreboardStore.getState().teams ?? [];
+  if (ranked.length < 2) {
+    return;
+  }
+  const order = ranked.map(({ id }) => {
+    return id
+  });
+  // Sattolo's shuffle guarantees every entry leaves its old position.
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * i);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const slaWeights = new Map<string, number>();
+  for (const cell of cells) {
+    const rate = (getSlaPercent(cell.checks, cell.checks_passed) ?? 0) / 100;
+    slaWeights.set(cell.team_id, (slaWeights.get(cell.team_id) ?? 0) + rate);
+  }
+  const fpByTeam = new Map<string, number>();
+  for (const [index, teamId] of order.entries()) {
+    const weight = slaWeights.get(teamId) ?? 0;
+    if (weight > 0) {
+      fpByTeam.set(teamId, ((order.length - index) * DEMO_RANK_SCORE_STEP) / weight);
+    }
+  }
+  // The demo rebases FP to exercise the normal SLA-weighted sort without
+  // inventing flag captures or changing the score shown for earlier rounds.
+  for (const cell of cells) {
+    cell.score = fpByTeam.get(cell.team_id) ?? cell.score;
+  }
+}
+
+function demoRoundCaptures(
+  participantTeams: readonly {
+    id: string
+  }[],
+  participantTasks: readonly {
+    id: string
+  }[],
+): DemoCapture[] {
+  if (participantTeams.length < 2) {
+    return [];
+  }
+  return participantTasks.flatMap((task, serviceIndex) => {
+    const span = participantTeams.length - 1;
+    const offset = 1 + ((round - DEMO_INITIAL_ROUND + serviceIndex) % span + span) % span;
+    return participantTeams.map((victim, index) => {
+      // Rotating neighbours gives every team one capture and one loss per service.
+      const attacker = participantTeams[(index + offset) % participantTeams.length];
+      return {
+        attackerId: attacker.id,
+        victimId: victim.id,
+        taskId: task.id,
+        delta: DEMO_CAPTURE_DELTA - ((round + serviceIndex * 3 + index * 5) % 13) * 12.5,
+      }
+    })
+  });
+}
+
+export function simulateDemoCapture(reorder = false) {
   if (phase !== "running") {
     return;
   }
-  const rankedTeams = useScoreboardStore.getState().teams ?? [];
-  const activeTeams = rankedTeams.filter((team) => {
-    return team.active
+  const participantTeams = getParticipantTeams().filter((team) => {
+    return team.kind !== "npc"
   });
-  const activeTaskIds = new Set(
-    tasks.filter((task) => {
-      return task.active
-    }).map((task) => {
-      return task.id
-    }),
-  );
-  if (activeTeams.length < 2 || !activeTaskIds.size) {
+  const participantTasks = getParticipantTasks();
+  if (!participantTeams.length || !participantTasks.length) {
     return;
   }
-  const attacker = activeTeams[1];
-  const victim = activeTeams[0];
-  const attackerCell = rawTeamTasks.find(
-    (teamTask) => {
-      return teamTask.team_id === attacker.id &&
-      activeTaskIds.has(teamTask.task_id) &&
-      teamTask.checks_passed > 0
-    },
-  );
-  const victimCell = rawTeamTasks.find(
-    (teamTask) => {
-      return teamTask.team_id === victim.id &&
-      teamTask.task_id === attackerCell?.task_id
-    },
-  );
-  if (!attackerCell || !victimCell) {
-    return;
-  }
-  const delta = promote
-    ? Math.max(
-      DEMO_CAPTURE_DELTA,
-      ((victim.score ?? 0) - (attacker.score ?? 0) + DEMO_PROMOTION_MARGIN) /
-          Math.max(
-            MIN_DEMO_CAPTURE_PASS_RATE,
-            attackerCell.checks_passed / Math.max(1, attackerCell.checks),
-          ),
-    )
-    : DEMO_CAPTURE_DELTA;
-  attackerCell.score += delta;
-  attackerCell.stolen += 1;
-  victimCell.score = Math.max(0, victimCell.score - delta);
-  victimCell.lost += 1;
+  const teamNames = new Map(participantTeams.map(({ id, name }) => {
+    return [id, name]
+  }));
+  const taskNames = new Map(participantTasks.map(({ id, name }) => {
+    return [id, name]
+  }));
+  const captures = reorder ? [] : demoRoundCaptures(participantTeams, participantTasks);
+  const totals = createDemoCaptureTotals(captures);
   round += 1;
+  const activeCells = rawTeamTasks.filter(({ team_id, task_id }) => {
+    return teamNames.has(team_id) && taskNames.has(task_id)
+  });
+  for (const [index, cell] of activeCells.entries()) {
+    const capturesForCell = totals.get(`${cell.team_id}:${cell.task_id}`);
+    if (capturesForCell) {
+      cell.score = Math.max(0, cell.score - capturesForCell.opponentFp) + capturesForCell.fpGained;
+      cell.stolen += capturesForCell.stolen;
+      cell.lost += capturesForCell.lost;
+    }
+    cell.status = cell.status === STATUS_OK ? DEMO_FAILED_STATUSES[(round + index) % DEMO_FAILED_STATUSES.length] : STATUS_OK;
+    cell.checks += 1;
+    cell.checks_passed += Number(cell.status === STATUS_OK);
+  }
+  if (reorder) {
+    shuffleDemoScores(activeCells);
+  }
   pausedSeconds = 0;
   refreshGameQueries();
   roundStart = currentRoundStart;
-  currentRoundStart = Math.floor(Date.now() / 1000);
+  const now = Date.now();
+  currentRoundStart = Math.floor(now / 1000);
   currentRoundTime = demoGameSettings.round_time;
-  const capture = {
-    attackerId: attacker.id!,
-    victimId: victim.id!,
-    taskId: attackerCell.task_id,
-    delta,
-  };
-  recordSnapshot(capture);
-  useScoreboardStore.getState().setRuntime(getRuntime());
-  useScoreboardStore.getState().handleUpdateScoreboardMessage({
+  recordSnapshot(totals, teamNames);
+  const scoreboard = useScoreboardStore.getState();
+  scoreboard.setRuntime(getRuntime());
+  scoreboard.handleUpdateScoreboardMessage({
     round,
     round_start: roundStart,
     team_tasks: rawTeamTasks.map(withDemoCheckerMessage),
   });
-  useLiveScoreboardStore.getState().pushNotification({
-    generation,
-    attacker_id: capture.attackerId,
-    victim_id: capture.victimId,
-    task_id: capture.taskId,
-    attacker_delta: capture.delta,
-  });
+  if (captures.length > 0) {
+    const events = captures.map(({ attackerId, victimId, taskId, delta }, index): FlagLiveEvent => {
+      return {
+        id: `demo:${generation}:${round}:${index}`,
+        ts: now,
+        kind: "flag_stolen",
+        attackerId,
+        victimId,
+        taskId,
+        attackerName: teamNames.get(attackerId) ?? "",
+        victimName: teamNames.get(victimId) ?? "",
+        taskName: taskNames.get(taskId) ?? "",
+        delta,
+      }
+    });
+    useLiveScoreboardStore.setState((current) => {
+      return {
+        events: mergeLiveEvents(current.events, events),
+        error: null,
+      }
+    });
+  }
 }
 
 function makeResponse(

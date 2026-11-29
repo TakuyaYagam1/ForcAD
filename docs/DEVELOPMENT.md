@@ -40,6 +40,9 @@ The Go module is in `backend/`: `cmd/forcad` is the CLI entry point, `internal` 
 
 From the repository root, `make -C frontend dev` starts Vite. Its `/api` and `/api/v1/events/ws` proxies use `FORCAD_BACKEND_URL`, defaulting to `http://127.0.0.1:8080`. To use the in-memory API fixture, run `pnpm --dir frontend dev:demo`; its demo login is `demo` / `demo`. See the [frontend source](../frontend/) and [theme settings](../frontend/BRANDING.md).
 
+Use **New event** in the demo toolbar to advance one round and preview status, SLA, FP, and flag updates across the active scoreboard.
+Use **Shuffle ranks** to move every team to a new rank and change every active service status, without recording flag captures.
+
 ## Tests
 
 From the repository root:

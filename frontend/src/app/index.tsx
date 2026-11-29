@@ -29,14 +29,9 @@ async function mountApp() {
     DemoPanel = (await import("./demo/DemoControls")).DemoControls;
   }
   const content = (
-    <>
-      {DemoPanel && (
-        <DemoPanel onDataChange={() => {
-          return void queryClient.invalidateQueries()
-        }} />
-      )}
-      <App />
-    </>
+    <App demoControls={DemoPanel && <DemoPanel onDataChange={() => {
+      return void queryClient.invalidateQueries()
+    }} />} />
   );
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>

@@ -138,13 +138,40 @@ const history: ParticipantTeamTaskHistory[] = [
   historyEntry(12, 104, "Other service should be hidden", "1202-1", otherTaskId),
 ];
 
-test("a new capture appears on opposite sides of the two teams' service histories", async ({ page }) => {
+test("a demo event updates every service and records both sides of each capture", async ({ page }) => {
+  await page.emulateMedia({
+    reducedMotion: "reduce",
+  });
   await page.goto("/?demo=1");
   const round = await page.locator(".header-round").innerText();
+  const cells = page.locator(".scoreboard-table tbody .service-cell");
+  const readCells = () => {
+    return cells.evaluateAll((elements) => {
+      return elements.map((cell) => {
+        const name = cell.getAttribute("aria-label")?.split(":")[0];
+        const color = getComputedStyle(cell).backgroundColor;
+        const metrics = [...cell.querySelectorAll("strong")].map((metric) => {
+          return metric.textContent
+        });
+        return [name, [color, ...metrics]] as const;
+      });
+    });
+  };
+  const before = new Map(await readCells());
+  expect(before.size).toBe(20 * 5);
   await page.getByRole("button", {
     name: "Новое событие",
     exact: true,
   }).click();
+  await expect(page.locator(".header-round")).not.toHaveText(round);
+  const after = new Map(await readCells());
+  expect(after.size).toBe(before.size);
+  for (const [name, [color, sla, fp, flags]] of before) {
+    expect(after.get(name)?.[0]).not.toBe(color);
+    expect(after.get(name)?.[1]).not.toBe(sla);
+    expect(after.get(name)?.[2]).not.toBe(fp);
+    expect(after.get(name)?.[3]).not.toBe(flags);
+  }
   await page.getByRole("button", {
     name: /Byteforge · Vault/,
   }).click();
@@ -154,14 +181,15 @@ test("a new capture appears on opposite sides of the two teams' service historie
   await expect(metrics.nth(1)).toHaveText("1");
   const earned = await metrics.first().innerText();
   expect(earned).toMatch(/[1-9]/);
-  await expect(metrics).toHaveText([earned, "1", "0", "0"]);
-  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(metrics.nth(3)).toHaveText("1");
   await page.keyboard.press("Escape");
   await page.getByRole("button", {
     name: /Northstar · Vault/,
   }).click();
   await expect(row.getByRole("rowheader")).toHaveText(round);
-  await expect(metrics).toHaveText(["0", "0", earned, "1"]);
+  await expect(metrics.nth(1)).toHaveText("1");
+  await expect(metrics.nth(2)).toHaveText(earned);
+  await expect(metrics.nth(3)).toHaveText("1");
   const toggle = row.getByRole("button", {
     name: round,
     exact: true,

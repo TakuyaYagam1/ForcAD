@@ -10,7 +10,7 @@ import { SCOREBOARD_STATUSES } from "@/shared/config/statuses";
 import { useQuery } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useScoreboardEntrance } from "../model/useScoreboardEntrance";
 import { useScoreboardViewport } from "../model/useScoreboardViewport";
 import "./ScoreboardWidget.css";
@@ -20,6 +20,7 @@ interface ScoreboardWidgetProps {
   onTaskClick?: (taskId: string) => void;
   onCellClick?: (teamId: string, taskId: string) => void;
   admin?: boolean;
+  toolbarActions?: ReactNode;
 }
 
 export function ScoreboardWidget({
@@ -27,6 +28,7 @@ export function ScoreboardWidget({
   onTaskClick,
   onCellClick,
   admin = false,
+  toolbarActions,
 }: ScoreboardWidgetProps) {
   const { t } = useTranslation("public");
   const teams = useScoreboardStore((state) => {
@@ -87,7 +89,7 @@ export function ScoreboardWidget({
         </div>
       )}
 
-      <div className="scoreboard-toolbar">
+      <div className={`scoreboard-toolbar${toolbarActions ? " scoreboard-toolbar--with-actions" : ""}`}>
         <div
           className="status-legend"
           aria-label={t("scoreboard.serviceStates")}
@@ -106,6 +108,7 @@ export function ScoreboardWidget({
             )
           })}
         </div>
+        {toolbarActions}
       </div>
 
       <div ref={tableRef} className="scoreboard-reveal">
