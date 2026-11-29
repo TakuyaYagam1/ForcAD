@@ -167,7 +167,7 @@ test("a new capture appears on opposite sides of the two teams' service historie
     exact: true,
   });
   const breakdown = page.getByRole("region", {
-    name: "Кто сдал флаги сервиса",
+    name: "Команды, укравшие ваши флаги",
   });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.press("Enter");
@@ -512,7 +512,7 @@ test("service history shows the latest published snapshots for the selected task
     });
     await firstRound.click();
     const attackers = summary.getByRole("region", {
-      name: "Who submitted this service's flags",
+      name: "Teams that stole your flags",
     });
     await expect(attackers.getByRole("listitem")).toHaveText([
       /Second Team.*Flags: 1.*FP: 17\.25/,
@@ -554,6 +554,16 @@ test("service history shows the latest published snapshots for the selected task
         return element.scrollTop
       })
     }).toBeGreaterThan(0);
+    await expect.poll(() => {
+      return summary.getByRole("columnheader").evaluateAll((headers) => {
+        const listTop = headers[0]?.closest(".checker-round-list")?.getBoundingClientRect().top;
+        return listTop !== undefined && headers.every((header) => {
+          const { left, top, width, height } = header.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+          return Math.abs(top - listTop) <= 2 && hit !== null && header.contains(hit);
+        });
+      });
+    }).toBe(true);
 
     expect(historyRequests).toEqual([
       {

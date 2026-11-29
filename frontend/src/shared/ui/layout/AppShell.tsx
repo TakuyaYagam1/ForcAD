@@ -45,6 +45,9 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   const resultsPending = useScoreboardStore((state) => {
     return state.resultsPending
   });
+  const disconnected = Boolean(error) || (!connected && teams !== null);
+  const indicatorState = disconnected ? "disconnected" : teams ? phase : "connecting";
+  const gameStatus = phase === "finished" && resultsPending ? t("pending") : gameStatusLabel(phase);
 
   return (
     <div className="brand-app">
@@ -77,14 +80,12 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
                   round
                 })}</span>
               )}
-              <span
-                className={`connection-dot ${error || (!connected && teams) ? "connection-dot--error" : teams ? "connection-dot--ready" : ""}`}
-              />
-              <span>
-                {error || (!connected && teams)
+              <span className="connection-dot" data-state={indicatorState} aria-hidden="true" />
+              <span role="status">
+                {disconnected
                   ? t("disconnected")
                   : teams
-                    ? gameStatusLabel(phase)
+                    ? gameStatus
                     : t("connecting")}
               </span>
             </div>
@@ -101,14 +102,6 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
             role="status"
           >
             {t("paused")}
-          </div>
-        )}
-        {phase === "finished" && (
-          <div className="notice mx-auto my-3 max-w-screen-xl" role="status">
-            {t("finished")}{" "}
-            {resultsPending
-              ? t("pending")
-              : t("stopped")}
           </div>
         )}
         {children}
