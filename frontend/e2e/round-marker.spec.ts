@@ -3,12 +3,12 @@ import { loginAsAdmin } from "./support";
 
 interface RoundMarkerSample {
   elapsedMs: number;
-  x: number;
+  progress: number;
 }
 
 declare global {
   interface Window {
-    roundMarkerError?: number;
+    roundMarkerMaxGapPx?: number;
     roundMarkerSamples?: RoundMarkerSample[];
   }
 }
@@ -16,29 +16,24 @@ declare global {
 async function recordRoundMarker(page: Page) {
   await page.addInitScript(() => {
     let startedAt: number | null = null;
-    let maxError = 0;
+    let maxGapPx = 0;
     const samples: RoundMarkerSample[] = [];
     const sample = (timestamp: number) => {
       const track = document.querySelector(".header-progress [role=progressbar]");
       const marker = track?.querySelector(".round-head")?.getBoundingClientRect();
-      if (track && marker) {
+      const fill = track?.querySelector(".round-track-progress")?.getBoundingClientRect();
+      if (track && marker && fill) {
         startedAt ??= timestamp;
         const elapsedMs = timestamp - startedAt;
-        const progress = track.getAttribute("aria-valuenow");
-        if (progress !== null && Number(progress) > 0) {
-          const trackBox = track.getBoundingClientRect();
-          const expected = trackBox.left + trackBox.width * Number(progress) / 100;
-          maxError = Math.max(
-            maxError,
-            Math.abs(marker.left + marker.width / 2 - expected) / trackBox.width,
-          );
-        }
+        const trackBox = track.getBoundingClientRect();
+        const center = marker.left + marker.width / 2;
+        maxGapPx = Math.max(maxGapPx, Math.abs(center - fill.right));
         samples.push({
           elapsedMs,
-          x: marker.left + marker.width / 2,
+          progress: (center - trackBox.left) / trackBox.width,
         });
         if (elapsedMs >= 2100) {
-          window.roundMarkerError = maxError;
+          window.roundMarkerMaxGapPx = maxGapPx;
           window.roundMarkerSamples = samples;
           return;
         }
@@ -74,16 +69,18 @@ async function expectContinuousMotion(page: Page) {
     expect(start).toBeDefined();
     expect(middle).toBeDefined();
     expect(end).toBeDefined();
-    expect(middle!.x).toBeGreaterThan(start!.x);
-    expect(end!.x).toBeGreaterThan(middle!.x);
+    expect(middle!.progress).toBeGreaterThan(start!.progress);
+    expect(end!.progress).toBeGreaterThan(middle!.progress);
+    // The demo round lasts 120 seconds. Measure travel against the same
+    // frame timestamps used to observe it, not against the ARIA update tick.
+    const expectedTravel = (end!.elapsedMs - start!.elapsedMs) / 120_000;
+    expect(Math.abs(end!.progress - start!.progress - expectedTravel)).toBeLessThan(0.001);
   }
 
-  // ARIA uses whole-percent precision and can lag by one timer tick.
-  await expect.poll(() => {
-    return page.evaluate(() => {
-      return window.roundMarkerError ?? Infinity
-    });
-  }).toBeLessThan(0.02);
+  const maxGapPx = await page.evaluate(() => {
+    return window.roundMarkerMaxGapPx ?? Infinity;
+  });
+  expect(maxGapPx).toBeLessThan(1);
 }
 
 async function markerX(page: Page) {
