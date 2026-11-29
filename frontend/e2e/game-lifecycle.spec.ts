@@ -19,6 +19,13 @@ interface ScoreboardResponse {
     id: string;
     name: string
   }>;
+  state: {
+    team_tasks: Array<{
+      team_id: string;
+      task_id: string;
+      score: number;
+    }>;
+  };
   runtime: {
     phase: string;
     practice: boolean
@@ -32,6 +39,9 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
   const adminContext = await createE2EContext(browser);
   const publicPage = await publicContext.newPage();
   const adminPage = await adminContext.newPage();
+  await publicPage.emulateMedia({
+    reducedMotion: "reduce"
+  });
   const publicCSPViolations = await observeCSP(publicPage);
   const adminCSPViolations = await observeCSP(adminPage);
   const pageErrors: string[] = [];
@@ -101,6 +111,10 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
       exact: true,
     }).click();
     await expectNewPhase(observation, "running", runningBeforeStart);
+    // Keep the stale score until HTTP reconnect reconciliation. Live checker
+    // updates could otherwise overwrite it before the browser displays it.
+    observation.suppressInits(true);
+    observation.suppressUpdates(true);
     const staleScore = 9_876_543;
     observation.sendUpdate({
       round_start: 1,
@@ -191,7 +205,6 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
       times: 1
     });
     const phasesBeforeReconnect = observation.phases.length;
-    observation.suppressInits(true);
     observation.reconnect();
     await publicContext.setOffline(false);
     const [resyncResponse] = await Promise.all([
@@ -216,15 +229,22 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
     const runtimeBody = await (await resynchronizedRuntime).json() as ScoreboardResponse["runtime"];
     expect(runtimeBody.phase).toBe("paused");
     expect(runtimeBody.practice).toBe(true);
-    await expect.poll(async () => {
-      return (await firstTaskScore.textContent() ?? "").replace(/\D/g, "")
-    },
-    ).not.toBe(String(staleScore));
+    const recoveredScore = resyncBody.state.team_tasks.find((entry) => {
+      return entry.team_id === firstTeam.id && entry.task_id === firstTask.id;
+    })?.score;
+    expect(recoveredScore).toBeDefined();
+    expect(recoveredScore).not.toBe(staleScore);
+    await expect(firstTaskScore).toHaveText(
+      new Intl.NumberFormat("ru-RU", {
+        maximumFractionDigits: 2
+      }).format(recoveredScore!),
+    );
     await expect(pausedRound).toBeVisible({
       timeout: 1000
     });
     expect(observation.phases).toHaveLength(phasesBeforeReconnect);
     observation.suppressInits(false);
+    observation.suppressUpdates(false);
 
     const runningBeforeResume = observation.phases.filter((phase) => {
       return phase === "running"

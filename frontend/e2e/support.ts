@@ -27,6 +27,7 @@ export interface PublicStreamObservation {
   phases: string[];
   connections: number;
   suppressInits: (suppress: boolean) => void;
+  suppressUpdates: (suppress: boolean) => void;
   sendUpdate: (data: {
     round_start: number;
     round: number;
@@ -180,6 +181,7 @@ export async function loginAsAdmin(
 export async function observePublicStream(page: Page): Promise<PublicStreamObservation> {
   let disconnected = false;
   let suppressInit = false;
+  let suppressUpdate = false;
   let active: WebSocketRoute[] = [];
   let clientSocket: WebSocketRoute | null = null;
   const observation: PublicStreamObservation = {
@@ -187,6 +189,9 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
     connections: 0,
     suppressInits(suppress) {
       suppressInit = suppress;
+    },
+    suppressUpdates(suppress) {
+      suppressUpdate = suppress;
     },
     sendUpdate(data) {
       if (!clientSocket) {
@@ -223,8 +228,7 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
       });
       return;
     }
-    // Forward the actual server's messages unchanged. Only the transport is
-    // interrupted: Chromium's offline mode alone leaves existing sockets open.
+    // Chromium's offline mode alone leaves existing sockets open.
     const server = socket.connectToServer();
     active = [socket, server];
     clientSocket = socket;
@@ -236,6 +240,9 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
         event = JSON.parse(frame) as ScoreboardEvent;
       } catch {
         socket.send(payload);
+        return;
+      }
+      if (suppressUpdate && event.type === "update_scoreboard") {
         return;
       }
       if (event.type !== "init_scoreboard") {
