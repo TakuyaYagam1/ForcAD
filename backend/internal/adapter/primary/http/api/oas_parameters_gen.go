@@ -482,7 +482,8 @@ func decodeExportAdminBackupParams(args [0]string, argsEscaped bool, r *http.Req
 // GetAdminCheckerStatsParams is parameters of getAdminCheckerStats operation.
 type GetAdminCheckerStatsParams struct {
 	TeamID UUID
-	// A positive round, or zero for a configuration preview before play.
+	// -1 for all rounds in the current game/session, a positive round for exact-round results, or zero for
+	// the configuration preview before play.
 	Round int32
 }
 
@@ -577,7 +578,7 @@ func decodeGetAdminCheckerStatsParams(args [0]string, argsEscaped bool, r *http.
 			if err := func() error {
 				if err := (validate.Int{
 					MinSet:        true,
-					Min:           0,
+					Min:           -1,
 					MaxSet:        false,
 					Max:           0,
 					MinExclusive:  false,

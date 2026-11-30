@@ -15,6 +15,80 @@ schemas:
     properties:
       data:
         "$ref": "#/schemas/GameState"
+
+  LiveScoreboardTeamTask:
+    description: Public per-team service metrics for the active round. Checker messages are not included.
+    type: object
+    additionalProperties: false
+    required:
+    - team_id
+    - task_id
+    - score
+    - checks
+    - checks_passed
+    - stolen
+    - lost
+    - status
+    properties:
+      team_id:
+        "$ref": "#/schemas/Uuid"
+      task_id:
+        "$ref": "#/schemas/Uuid"
+      score:
+        type: number
+      checks:
+        type: integer
+        format: int32
+        minimum: 0
+      checks_passed:
+        type: integer
+        format: int32
+        minimum: 0
+      stolen:
+        type: integer
+        format: int32
+        minimum: 0
+      lost:
+        type: integer
+        format: int32
+        minimum: 0
+      status:
+        type: integer
+        format: int32
+  LiveScoreboard:
+    description: Current public active-round state. The server publishes a complete matrix for the active player and service inventories.
+    type: object
+    additionalProperties: false
+    required:
+    - generation
+    - round
+    - revision
+    - team_tasks
+    properties:
+      generation:
+        type: integer
+        format: int64
+        minimum: 0
+      round:
+        type: integer
+        format: int32
+        minimum: 1
+      revision:
+        type: integer
+        format: int64
+        minimum: 1
+      team_tasks:
+        type: array
+        items:
+          "$ref": "#/schemas/LiveScoreboardTeamTask"
+  LiveScoreboardEventPayload:
+    type: object
+    additionalProperties: false
+    required:
+    - data
+    properties:
+      data:
+        "$ref": "#/schemas/LiveScoreboard"
   FlagStolenEventPayload:
     type: object
     additionalProperties: false
@@ -63,6 +137,23 @@ schemas:
         "$ref": "#/schemas/UpdateScoreboardEventPayload"
       timestamp:
         type: string
+
+  LiveScoreboardEvent:
+    type: object
+    additionalProperties: false
+    required:
+    - type
+    - payload
+    - timestamp
+    properties:
+      type:
+        type: string
+        enum:
+        - live_scoreboard
+      payload:
+        "$ref": "#/schemas/LiveScoreboardEventPayload"
+      timestamp:
+        type: string
   FlagStolenEvent:
     type: object
     additionalProperties: false
@@ -101,6 +192,7 @@ schemas:
     oneOf:
     - "$ref": "#/schemas/InitScoreboardEvent"
     - "$ref": "#/schemas/UpdateScoreboardEvent"
+    - "$ref": "#/schemas/LiveScoreboardEvent"
     - "$ref": "#/schemas/FlagStolenEvent"
     - "$ref": "#/schemas/AdminMessageEvent"
     discriminator:
@@ -108,5 +200,6 @@ schemas:
       mapping:
         init_scoreboard: "#/schemas/InitScoreboardEvent"
         update_scoreboard: "#/schemas/UpdateScoreboardEvent"
+        live_scoreboard: "#/schemas/LiveScoreboardEvent"
         flag_stolen: "#/schemas/FlagStolenEvent"
         admin_message: "#/schemas/AdminMessageEvent"

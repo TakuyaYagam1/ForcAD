@@ -18,7 +18,7 @@ get:
       "$ref": "../components/schemas.yml#/Uuid"
   responses:
     '200':
-      description: Checker history, including fields hidden from participants.
+      description: Checker history, including private diagnostics and deltas between published round snapshots where available.
       content:
         application/json:
           schema:

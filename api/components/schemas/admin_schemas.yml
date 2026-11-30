@@ -279,6 +279,26 @@ schemas:
         type:
         - string
         - 'null'
+      round_fp_delta:
+        type: number
+        format: double
+        description: Net FP change between consecutive published snapshots; absent when the baseline is unknown.
+      round_flags_captured:
+        type: integer
+        format: int32
+        minimum: 0
+      round_flags_lost:
+        type: integer
+        format: int32
+        minimum: 0
+      round_checks:
+        type: integer
+        format: int32
+        minimum: 0
+      round_checks_passed:
+        type: integer
+        format: int32
+        minimum: 0
   AdminBulkActivateRequest:
     type: object
     additionalProperties: false

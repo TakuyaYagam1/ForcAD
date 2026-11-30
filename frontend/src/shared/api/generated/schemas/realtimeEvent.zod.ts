@@ -7,6 +7,19 @@
  */
 import * as zod from 'zod';
 
+export const realtimeEventThreePayloadDataGenerationMin = 0;
+
+
+
+export const realtimeEventThreePayloadDataTeamTasksItemChecksMin = 0;
+
+export const realtimeEventThreePayloadDataTeamTasksItemChecksPassedMin = 0;
+
+export const realtimeEventThreePayloadDataTeamTasksItemStolenMin = 0;
+
+export const realtimeEventThreePayloadDataTeamTasksItemLostMin = 0;
+
+
 export const RealtimeEvent = zod.union([zod.object({
   "type": zod.enum(['init_scoreboard']),
   "payload": zod.object({
@@ -90,6 +103,26 @@ export const RealtimeEvent = zod.union([zod.object({
         "message": zod.string().nullable()
       }))
     })
+  }),
+  "timestamp": zod.string()
+}),zod.object({
+  "type": zod.enum(['live_scoreboard']),
+  "payload": zod.object({
+    "data": zod.object({
+      "generation": zod.int().min(realtimeEventThreePayloadDataGenerationMin),
+      "round": zod.int().min(1),
+      "revision": zod.int().min(1),
+      "team_tasks": zod.array(zod.object({
+        "team_id": zod.uuid(),
+        "task_id": zod.uuid(),
+        "score": zod.number(),
+        "checks": zod.int().min(realtimeEventThreePayloadDataTeamTasksItemChecksMin),
+        "checks_passed": zod.int().min(realtimeEventThreePayloadDataTeamTasksItemChecksPassedMin),
+        "stolen": zod.int().min(realtimeEventThreePayloadDataTeamTasksItemStolenMin),
+        "lost": zod.int().min(realtimeEventThreePayloadDataTeamTasksItemLostMin),
+        "status": zod.int()
+      }).describe('Public per-team service metrics for the active round. Checker messages are not included.'))
+    }).describe('Current public active-round state. The server publishes a complete matrix for the active player and service inventories.')
   }),
   "timestamp": zod.string()
 }),zod.object({

@@ -96,7 +96,7 @@ type Handler interface {
 	DeleteAdminTeamTask(ctx context.Context, params DeleteAdminTeamTaskParams) (DeleteAdminTeamTaskRes, error)
 	// GetAdminCheckerStats implements getAdminCheckerStats operation.
 	//
-	// Count checker actions for one team and round in the current game session.
+	// Read checker counts and outcomes for one team in the current game, optionally scoped to a round.
 	//
 	// GET /api/v1/admin/checker-stats/
 	GetAdminCheckerStats(ctx context.Context, params GetAdminCheckerStatsParams) (GetAdminCheckerStatsRes, error)
@@ -185,6 +185,14 @@ type Handler interface {
 	//
 	// GET /api/v1/client/events/
 	GetClientEvents(ctx context.Context, params GetClientEventsParams) (GetClientEventsRes, error)
+	// GetClientFirstBlood implements getClientFirstBlood operation.
+	//
+	// Returns one earliest accepted player-versus-player flag event per service in the current game
+	// generation, oldest first. The response uses the public event fields and excludes NPC and self
+	// captures.
+	//
+	// GET /api/v1/client/first-blood/
+	GetClientFirstBlood(ctx context.Context) ([]PublicEvent, error)
 	// GetClientHealth implements getClientHealth operation.
 	//
 	// Check the client API service.

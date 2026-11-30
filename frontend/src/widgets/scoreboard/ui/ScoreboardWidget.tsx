@@ -1,5 +1,11 @@
 import { fetchScoreboardConfig } from "@/entities/scoreboard/api/config";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import { useFirstBlood } from "@/entities/live-scoreboard/api";
+import {
+  applyLiveScoreboardFrame,
+  selectVisibleLiveScoreboardFrame,
+  useCurrentScoreboardStore,
+} from "@/entities/live-scoreboard/model/current";
 import {
   ScoreboardTable,
   type ScoreboardTask,
@@ -10,15 +16,16 @@ import { SCOREBOARD_STATUSES } from "@/shared/config/statuses";
 import { useQuery } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useScoreboardEntrance } from "../model/useScoreboardEntrance";
 import { useScoreboardViewport } from "../model/useScoreboardViewport";
 import "./ScoreboardWidget.css";
 
+const emptyScoreboardItems: never[] = [];
+
 interface ScoreboardWidgetProps {
   onTeamClick?: (teamId: string) => void;
   onTaskClick?: (taskId: string) => void;
-  onCellClick?: (teamId: string, taskId: string) => void;
   admin?: boolean;
   toolbarActions?: ReactNode;
 }
@@ -26,20 +33,37 @@ interface ScoreboardWidgetProps {
 export function ScoreboardWidget({
   onTeamClick,
   onTaskClick,
-  onCellClick,
   admin = false,
   toolbarActions,
 }: ScoreboardWidgetProps) {
   const { t } = useTranslation("public");
   const teams = useScoreboardStore((state) => {
-    return state.teams
-  }) ?? [];
+    return state.teams ?? emptyScoreboardItems
+  });
   const tasks = useScoreboardStore((state) => {
-    return state.tasks
-  }) ?? [];
+    return state.tasks ?? emptyScoreboardItems
+  });
   const teamTasks = useScoreboardStore((state) => {
-    return state.teamTasks
-  }) ?? [];
+    return state.teamTasks ?? emptyScoreboardItems
+  });
+  const firstBlood = useFirstBlood(admin);
+  const firstBloodWinners = useMemo(() => {
+    return new Map(firstBlood?.map(({ taskId, attackerId }) => {
+      return [taskId, attackerId];
+    }));
+  }, [firstBlood]);
+
+  const liveFrame = useCurrentScoreboardStore((state) => {
+    return admin ? null : selectVisibleLiveScoreboardFrame(state)
+  });
+  const tableData = useMemo(() => {
+    return liveFrame
+      ? applyLiveScoreboardFrame(teams, teamTasks, liveFrame)
+      : {
+        teams,
+        teamTasks,
+      }
+  }, [liveFrame, teamTasks, teams]);
   const error = useScoreboardStore((state) => {
     return state.error
   });
@@ -113,12 +137,13 @@ export function ScoreboardWidget({
 
       <div ref={tableRef} className="scoreboard-reveal">
         <ScoreboardTable
-          teams={teams as ScoreboardTeam[]}
+          teams={tableData.teams as ScoreboardTeam[]}
           tasks={tasks as ScoreboardTask[]}
-          teamTasks={teamTasks as ScoreboardTeamTask[]}
+          teamTasks={tableData.teamTasks as ScoreboardTeamTask[]}
+          firstBloodWinners={firstBloodWinners}
           onTeamClick={onTeamClick}
           onTaskClick={onTaskClick}
-          onCellClick={onCellClick}
+          admin={admin}
         />
       </div>
 

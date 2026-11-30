@@ -7,6 +7,7 @@ import { shellRu, shellEn } from "./shell.ts";
 import {
   LANGUAGES,
   LANGUAGE_STORAGE_KEY,
+  DEFAULT_LANGUAGE,
   readLanguage,
   resolveLanguage,
   type Language,
@@ -57,7 +58,7 @@ export const i18nReady = i18n.use(initReactI18next).init({
   resources,
   lng: readLanguage(),
   supportedLngs: [...LANGUAGES],
-  fallbackLng: "ru",
+  fallbackLng: DEFAULT_LANGUAGE,
   load: "languageOnly",
   defaultNS: "common",
   initAsync: false,

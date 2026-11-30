@@ -49,9 +49,11 @@ type PublicTeam struct {
 
 func (t Team) Public() PublicTeam {
 	kind := t.Kind
+
 	if kind == "" {
 		kind = TeamKindPlayer
 	}
+
 	return PublicTeam{
 		ID:          t.ID,
 		Name:        t.Name,
@@ -106,6 +108,23 @@ type Cell struct {
 	Command        string    `json:"command"`
 	Round          int32     `json:"round"`
 	Timestamp      string    `json:"timestamp,omitempty"`
+}
+
+type HistoryCell struct {
+	Cell
+
+	RoundDelta RoundCellDelta
+}
+
+// RoundCellDelta compares the published end-of-round cell to its predecessor.
+type RoundCellDelta struct {
+	FP          float64
+	Captured    int32
+	Lost        int32
+	Checks      int32
+	Passed      int32
+	FPKnown     bool
+	CountsKnown bool
 }
 
 type PublicCell struct {
@@ -207,6 +226,7 @@ func (l Lifecycle) RoundDuration() int32 {
 	if l.Session.CurrentRoundTime != nil {
 		return *l.Session.CurrentRoundTime
 	}
+
 	return l.Config.RoundTime
 }
 
@@ -226,9 +246,11 @@ func (l Lifecycle) Runtime(now time.Time) RuntimeStatus {
 	r.CanStartPractice = r.CanStart && now.Before(l.Config.StartTime)
 	r.Phase = l.runtimePhase()
 	l.setRoundRuntime(&r, now)
+
 	if l.Session.PausedAt != nil {
 		r.PausedAt = new(float64(l.Session.PausedAt.UnixNano()) / 1e9)
 	}
+
 	return r
 }
 
@@ -254,11 +276,14 @@ func (l Lifecycle) setRoundRuntime(status *RuntimeStatus, now time.Time) {
 	if l.Session.RoundStartedAt == nil || status.Round <= 0 {
 		return
 	}
+
 	status.RoundStart = new(l.Session.RoundStartedAt.Unix())
 	elapsed := now.Sub(*l.Session.RoundStartedAt).Seconds() - status.PausedSeconds
+
 	if l.Session.PausedAt != nil {
 		elapsed -= max(0, now.Sub(*l.Session.PausedAt).Seconds())
 	}
+
 	status.RoundWaiting = l.Config.GameRunning && l.Pending && elapsed >= float64(status.RoundTime)
 }
 

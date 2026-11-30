@@ -6,6 +6,7 @@ import {
   type InitScoreboardPayload,
   type GameStatePayload,
 } from "@/entities/scoreboard/model/store";
+import { useCurrentScoreboardStore } from "@/entities/live-scoreboard/model/current";
 import { useScoreboardInit } from "@/entities/scoreboard/api/useScoreboardInit";
 import type { Scoreboard } from "@/shared/api/generated/schemas/client/scoreboard.zod";
 import { getClientStatus } from "@/shared/api/generated/endpoints";
@@ -65,6 +66,7 @@ export function GameEventsProvider({ children }: {
         .getState()
         .handleUpdateScoreboardMessage(latestUpdate.current);
     }
+    useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshot.runtime.generation);
   }, [queryClient, scoreboard.data]);
 
   useEffect(() => {
@@ -97,6 +99,9 @@ export function GameEventsProvider({ children }: {
         setQuerySnapshot(queryClient, ["game-runtime"], data.runtime);
       }
       useScoreboardStore.getState().handleInitScoreboardMessage(data);
+      if (data.runtime) {
+        useCurrentScoreboardStore.getState().noteSnapshotGeneration(data.runtime.generation);
+      }
       refreshGameQueries(queryClient);
     };
     const onUpdate = ({ data }: {

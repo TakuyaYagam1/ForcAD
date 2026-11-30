@@ -65,6 +65,7 @@ export function AdminTeamTaskLogPage() {
             </p>
           </div>
         </div>
+        <p className="mb-3 text-sm text-slate-400">{t("teamTaskLog.roundTotalsNote")}</p>
         {logQuery.isError && (
           <div className="notice" role="alert">
             {t("teamTaskLog.loadError")}
@@ -127,12 +128,20 @@ export function AdminTeamTaskLogPage() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap">
-                        {formatScore(entry.score)}
+                        {entry.round_fp_delta === undefined
+                          ? "-"
+                          : `${entry.round_fp_delta > 0 ? "+" : ""}${formatScore(entry.round_fp_delta)}`}
                       </td>
-                      <td className="text-[#95bca5]">+{numberFormat.format(entry.stolen)}</td>
-                      <td className="text-[#c88b82]">-{numberFormat.format(entry.lost)}</td>
+                      <td className="text-[#95bca5]">
+                        {entry.round_flags_captured === undefined ? "-" : numberFormat.format(entry.round_flags_captured)}
+                      </td>
+                      <td className="text-[#c88b82]">
+                        {entry.round_flags_lost === undefined ? "-" : numberFormat.format(entry.round_flags_lost)}
+                      </td>
                       <td>
-                        {numberFormat.format(entry.checks_passed)}/{numberFormat.format(entry.checks)}
+                        {entry.round_checks_passed === undefined || entry.round_checks === undefined
+                          ? "-"
+                          : `${numberFormat.format(entry.round_checks_passed)}/${numberFormat.format(entry.round_checks)}`}
                       </td>
                       <td>
                         <pre className="log-message">

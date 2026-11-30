@@ -23,17 +23,17 @@ export function teamHistoryQueryOptions(
   });
 }
 
-export function serviceHistoryQueryOptions(
+export function roundHistoryQueryOptions(
   teamId: string | undefined,
   taskId: string | undefined,
   throughRound: number,
   generation: number,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["service-history", teamId, taskId, generation, throughRound],
+    queryKey: ["round-history", teamId, taskId, generation, throughRound],
     initialPageParam: throughRound,
-    enabled: Boolean(teamId && taskId && throughRound > 0),
-    queryFn: teamId && taskId
+    enabled: Boolean(teamId && throughRound > 0),
+    queryFn: teamId
       ? ({ pageParam, signal }) => {
         return getClientTeamHistory(teamId, {
           task_id: taskId,
@@ -43,7 +43,10 @@ export function serviceHistoryQueryOptions(
       : skipToken,
     getNextPageParam: (page, _pages, through) => {
       const oldest = page.at(-1)?.round;
-      if (page.length < TEAM_HISTORY_PAGE_SIZE || oldest === undefined || oldest <= 1 || oldest > through) {
+      const rounds = new Set(page.map((entry) => {
+        return entry.round;
+      }));
+      if (rounds.size < TEAM_HISTORY_PAGE_SIZE || oldest === undefined || oldest <= 1 || oldest > through) {
         return undefined
       }
       return oldest - 1

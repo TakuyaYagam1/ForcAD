@@ -47,9 +47,25 @@ export interface PublicStreamObservation {
   reconnect: () => void;
 }
 
+// These fixtures use Russian locators explicitly, regardless of the app default.
+export function russianStorageState(baseURL: string) {
+  return {
+    cookies: [],
+    origins: [{
+      origin: new URL(baseURL).origin,
+      localStorage: [{
+        name: "forcad-language",
+        value: "ru",
+      }],
+    }],
+  };
+}
+
 export function createE2EContext(browser: Browser): Promise<BrowserContext> {
+  const baseURL = process.env.FORCAD_E2E_BASE_URL || "http://nginx:8080";
   return browser.newContext({
-    baseURL: process.env.FORCAD_E2E_BASE_URL || "http://nginx:8080",
+    baseURL,
+    storageState: russianStorageState(baseURL),
   });
 }
 

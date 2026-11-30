@@ -265,12 +265,73 @@ test("generated event schema accepts all public stream event envelopes", () => {
       },
       timestamp,
     },
+    {
+      type: "live_scoreboard",
+      payload: {
+        data: {
+          generation: 4,
+          round: 13,
+          revision: 1,
+          team_tasks: [{
+            team_id: teamId,
+            task_id: taskId,
+            score: 320.5,
+            checks: 6,
+            checks_passed: 3,
+            stolen: 2,
+            lost: 1,
+            status: 102,
+          }],
+        },
+      },
+      timestamp,
+    },
   ];
 
   for (const event of events) {
     assert.deepEqual(RealtimeEvent.parse(event), event);
     assert.deepEqual(parseRealtimeEvent(JSON.stringify(event)), event);
   }
+});
+test("live scoreboard events expose only the public current-round matrix", () => {
+  const event = {
+    type: "live_scoreboard",
+    payload: {
+      data: {
+        generation: 4,
+        round: 13,
+        revision: 1,
+        team_tasks: [{
+          team_id: teamId,
+          task_id: taskId,
+          score: 320.5,
+          checks: 6,
+          checks_passed: 3,
+          stolen: 2,
+          lost: 1,
+          status: 102,
+        }],
+      },
+    },
+    timestamp: "2026-10-11T12:00:00Z",
+  };
+  assert.deepEqual(parseRealtimeEvent(JSON.stringify(event)), event);
+
+  const withMessage = {
+    ...event,
+    payload: {
+      data: {
+        ...event.payload.data,
+        team_tasks: event.payload.data.team_tasks.map((cell) => {
+          return {
+            ...cell,
+            message: "checker-private text",
+          }
+        }),
+      },
+    },
+  };
+  assert.deepEqual(parseRealtimeEvent(JSON.stringify(withMessage)), event);
 });
 
 test("flag event parsing drops checker-private fields and rejects unknown events", () => {

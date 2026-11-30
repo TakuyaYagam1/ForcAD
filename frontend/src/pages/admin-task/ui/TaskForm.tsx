@@ -92,9 +92,9 @@ export function TaskForm({
   const { t } = useTranslation("admin");
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Card className="admin-form max-w-3xl !p-0">
+      <Card className="admin-form admin-form--editor !p-0">
         <CardHeader>
-          <CardTitle className="text-sm text-slate-100">
+          <CardTitle className="break-words text-lg leading-snug text-slate-100">
             {isCreate
               ? t("task.newTitle")
               : t("task.existingTitle", {
@@ -102,7 +102,7 @@ export function TaskForm({
                 id: task.id ?? "-"
               })}
           </CardTitle>
-          <CardDescription className="text-xs text-slate-400">
+          <CardDescription className="text-sm text-slate-400">
             {t("task.formDescription")}
           </CardDescription>
         </CardHeader>
@@ -187,7 +187,7 @@ export function TaskForm({
                 return onChange("env_path", event.target.value)
               }}
             />
-            <p id="env_path-help" className="text-xs text-muted-foreground">
+            <p id="env_path-help" className="text-sm text-muted-foreground">
               {t("task.environmentPathHelp")}
             </p>
           </div>
@@ -235,13 +235,12 @@ export function TaskForm({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={saving}
             onClick={onCancel}
           >
             {t("common.cancel")}
           </Button>
-          <Button type="submit" size="sm" disabled={saving || !canSave}>
+          <Button type="submit" disabled={saving || !canSave}>
             {saving ? t("common.saving") : t("common.save")}
           </Button>
         </CardFooter>

@@ -14,10 +14,10 @@ var (
 	rn24AllowedHeaders = map[string]string{
 		"GET": "If-Range,Range",
 	}
-	rn58AllowedHeaders = map[string]string{
+	rn59AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
-	rn61AllowedHeaders = map[string]string{
+	rn62AllowedHeaders = map[string]string{
 		"POST": "Content-Type,X-Forcad-Confirm",
 	}
 	rn11AllowedHeaders = map[string]string{
@@ -59,7 +59,7 @@ var (
 	rn31AllowedHeaders = map[string]string{
 		"GET": "If-None-Match",
 	}
-	rn62AllowedHeaders = map[string]string{
+	rn63AllowedHeaders = map[string]string{
 		"PUT": "Content-Type,X-Team-Token",
 	}
 )
@@ -192,7 +192,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn58AllowedHeaders,
+										allowedHeaders: rn59AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -217,7 +217,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn61AllowedHeaders,
+										allowedHeaders: rn62AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -989,6 +989,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							return
 						}
 
+					case 'f': // Prefix: "first-blood/"
+
+						if l := len("first-blood/"); len(elem) >= l && elem[0:l] == "first-blood/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetClientFirstBloodRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, notAllowedParams{
+									allowedMethods: "GET",
+									allowedHeaders: nil,
+									acceptPost:     "",
+									acceptPatch:    "",
+								})
+							}
+
+							return
+						}
+
 					case 'h': // Prefix: "health/"
 
 						if l := len("health/"); len(elem) >= l && elem[0:l] == "health/" {
@@ -1417,7 +1442,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					default:
 						s.notAllowed(w, r, notAllowedParams{
 							allowedMethods: "PUT",
-							allowedHeaders: rn62AllowedHeaders,
+							allowedHeaders: rn63AllowedHeaders,
 							acceptPost:     "",
 							acceptPatch:    "",
 						})
@@ -1681,7 +1706,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "GET":
 								r.name = GetAdminCheckerStatsOperation
-								r.summary = "Count checker actions for one team and round in the current game session."
+								r.summary = "Read checker counts and outcomes for one team in the current game, optionally scoped to a round."
 								r.operationID = "getAdminCheckerStats"
 								r.operationGroup = ""
 								r.pathPattern = "/api/v1/admin/checker-stats/"
@@ -2471,6 +2496,31 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								r.operationID = "getClientEvents"
 								r.operationGroup = ""
 								r.pathPattern = "/api/v1/client/events/"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+					case 'f': // Prefix: "first-blood/"
+
+						if l := len("first-blood/"); len(elem) >= l && elem[0:l] == "first-blood/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "GET":
+								r.name = GetClientFirstBloodOperation
+								r.summary = "Read the first accepted public flag capture for each service."
+								r.operationID = "getClientFirstBlood"
+								r.operationGroup = ""
+								r.pathPattern = "/api/v1/client/first-blood/"
 								r.args = args
 								r.count = 0
 								return r, true

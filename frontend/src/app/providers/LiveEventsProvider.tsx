@@ -10,6 +10,10 @@ import {
   type FlagNotificationPayload,
 } from "@/entities/live-scoreboard/model/store";
 import type { PublicEventRecord } from "@/entities/live-scoreboard/model/events";
+import {
+  useCurrentScoreboardStore,
+  type LiveScoreboardFrame,
+} from "@/entities/live-scoreboard/model/current";
 
 const eventPageSize = 100;
 const maximumCatchUpPages = 10;
@@ -42,6 +46,21 @@ export function LiveEventsProvider({ children }: {
     const socket = getLiveEventsSocket();
     let active = true;
     let feedRevision = 0;
+
+    const updateCurrentScoreboard = () => {
+      const state = useScoreboardStore.getState();
+      useCurrentScoreboardStore.getState().setContext({
+        phase: state.phase,
+        generation: state.generation,
+        resetPending: state.resetPending,
+        round: state.round,
+        runtimeRound: state.runtimeRound,
+        teams: state.teams,
+        tasks: state.tasks,
+        teamTasks: state.teamTasks,
+      });
+    };
+    updateCurrentScoreboard();
 
     const syncFeed = async () => {
       const revision = ++feedRevision;
@@ -111,15 +130,23 @@ export function LiveEventsProvider({ children }: {
       useLiveScoreboardStore.getState().hydrateEvents([payload.data]);
     };
 
+    const onLiveScoreboard = (payload: {
+      data: LiveScoreboardFrame
+    }) => {
+      useCurrentScoreboardStore.getState().receiveFrame(payload.data);
+    };
+
     socket.on("connect", onReady);
     socket.on("disconnect", onError);
     socket.on("connect_error", onError);
     socket.on("flag_stolen", onEvent);
+    socket.on("live_scoreboard", onLiveScoreboard);
     socket.on("admin_message", onAnnouncement);
     if (socket.connected) {
       onReady();
     }
     const unsubscribeScoreboard = useScoreboardStore.subscribe((state, previous) => {
+      updateCurrentScoreboard();
       if (state.generation !== previous.generation && socket.connected) {
         void syncFeed();
       }
@@ -132,6 +159,7 @@ export function LiveEventsProvider({ children }: {
       socket.off("disconnect", onError);
       socket.off("connect_error", onError);
       socket.off("flag_stolen", onEvent);
+      socket.off("live_scoreboard", onLiveScoreboard);
       socket.off("admin_message", onAnnouncement);
     };
   }, []);

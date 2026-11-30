@@ -132,6 +132,53 @@ FROM events AS event
 ORDER BY event.created_at, event.id
 LIMIT sqlc.arg(page_size)::INTEGER;
 
+-- name: ListFirstBloodEvents :many
+WITH first_blood AS (
+    SELECT DISTINCT ON (flag.task_id)
+           stolen.flag_id,
+           stolen.attacker_id,
+           stolen.submit_time,
+           stolen.attacker_delta,
+           flag.team_id AS victim_id,
+           flag.task_id,
+           flag.round,
+           attacker.name AS attacker_name,
+           victim.name AS victim_name,
+           COALESCE(task.name, '') AS task_name
+    FROM StolenFlags AS stolen
+    JOIN Flags AS flag ON flag.id = stolen.flag_id
+    JOIN Teams AS attacker ON attacker.id = stolen.attacker_id
+    JOIN Teams AS victim ON victim.id = flag.team_id
+    JOIN Tasks AS task ON task.id = flag.task_id
+    WHERE stolen.submit_time IS NOT NULL
+      AND attacker.kind <> 'npc'
+      AND victim.kind <> 'npc'
+      AND stolen.attacker_id <> flag.team_id
+      AND EXISTS (
+          SELECT 1
+          FROM GameSession AS session
+          WHERE session.id = 1
+            AND session.generation = sqlc.arg(generation)::BIGINT
+            AND NOT session.reset_pending
+      )
+    ORDER BY flag.task_id, stolen.submit_time, stolen.flag_id, stolen.attacker_id
+)
+SELECT jsonb_strip_nulls(jsonb_build_object(
+    'id', 'flag_stolen:' || stolen.flag_id::TEXT || ':' || stolen.attacker_id::TEXT,
+    'kind', 'flag_stolen',
+    'created_at', stolen.submit_time,
+    'attacker_id', stolen.attacker_id,
+    'attacker_name', stolen.attacker_name,
+    'attacker_delta', stolen.attacker_delta,
+    'victim_id', stolen.victim_id,
+    'victim_name', stolen.victim_name,
+    'task_id', stolen.task_id,
+    'task_name', stolen.task_name,
+    'round', stolen.round
+))::TEXT AS payload
+FROM first_blood AS stolen
+ORDER BY stolen.submit_time, stolen.flag_id, stolen.attacker_id;
+
 -- name: InsertPublicAnnouncement :one
 INSERT INTO PublicAnnouncements (title, markdown, author)
 VALUES (sqlc.arg(title), sqlc.arg(markdown), sqlc.arg(author))

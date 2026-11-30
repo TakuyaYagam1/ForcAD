@@ -1,13 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { createE2EContext, observePublicStream } from "./support";
 
-test("language switching preserves the team list, survives reload and translates validation", async ({ browser }) => {
-  const context = await createE2EContext(browser);
+test("English is the default and switching languages preserves the team list and validation", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL
+  });
   const page = await context.newPage();
   const stream = await observePublicStream(page);
 
   try {
     await page.goto("/teams");
+    await expect(page.getByRole("region", {
+      name: "Top teams"
+    })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.getByRole("button", {
+      name: "Русский",
+      exact: true
+    }).click();
     await expect(page.getByRole("region", {
       name: "Топ команд"
     })).toBeVisible();
@@ -165,7 +175,7 @@ test("demo checker messages stay fixed while labels and timestamps change langua
   await expect(englishHistoryTable).not.toContainText("Сервис недоступен");
 });
 
-test("unsupported saved language falls back to Russian", async ({ browser }) => {
+test("unsupported saved language falls back to English", async ({ browser }) => {
   const context = await createE2EContext(browser);
   await context.addInitScript(() => {
     return localStorage.setItem("forcad-language", "de")
@@ -174,10 +184,10 @@ test("unsupported saved language falls back to Russian", async ({ browser }) => 
   try {
     await page.goto("/");
     await expect(page.getByRole("heading", {
-      name: "Рейтинг команд",
+      name: "Team standings",
       exact: true
     })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
   } finally {
     await context.close();
   }

@@ -11,6 +11,7 @@ import { SCOREBOARD_UPDATE_DURATION_MS } from "@/shared/config/scoreboardMotion"
 import { ServiceCheckerSummary } from "./ServiceCheckerSummary";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useTranslation } from "react-i18next";
+import { Droplet } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { isMotionAllowed, watchMotionDisable } from "@/shared/lib/motionPreference";
 import { useAnimatedScore } from "./useAnimatedScore";
@@ -26,17 +27,17 @@ interface ServiceValue {
 export function ServiceCell({
   value,
   name,
-  onClick,
   teamId,
   taskId,
+  firstBlood = false,
   snapshotRound,
   motionEpoch = null,
 }: {
   value?: ServiceValue;
   name: string;
-  onClick?: () => void;
   teamId?: string;
   taskId?: string;
+  firstBlood?: boolean;
   snapshotRound?: number;
   motionEpoch?: number | null;
 }) {
@@ -135,6 +136,11 @@ export function ServiceCell({
     (value?.score ?? 0) >= 10000 ||
     (value?.stolen ?? 0) >= 1000 ||
     (value?.lost ?? 0) >= 1000;
+  const cellLabel = t("service.ariaLabel", {
+    name,
+    description: meta?.description ?? t("service.waitingData"),
+  });
+  const firstBloodLabel = firstBlood ? t("service.firstBlood") : null;
   const trigger = (
     <button
       type="button"
@@ -143,12 +149,13 @@ export function ServiceCell({
       style={meta ? {
         backgroundColor: meta.color
       } : undefined}
-      onClick={onClick}
-      aria-label={t("service.ariaLabel", {
-        name,
-        description: meta?.description ?? t("service.waitingData"),
-      })}
+      aria-label={firstBloodLabel ? `${cellLabel}. ${firstBloodLabel}` : cellLabel}
     >
+      {firstBloodLabel && (
+        <span className="service-first-blood" title={firstBloodLabel}>
+          <Droplet fill="currentColor" aria-hidden="true" />
+        </span>
+      )}
       <span className="service-metrics">
         <span className="service-metric service-metric--sla">
           <span>SLA</span>
@@ -165,9 +172,6 @@ export function ServiceCell({
       </span>
     </button>
   );
-  if (onClick) {
-    return trigger;
-  }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>

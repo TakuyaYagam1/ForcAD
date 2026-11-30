@@ -44,9 +44,9 @@ export function TeamForm({
   const isNpc = team.kind === "npc";
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Card className="admin-form max-w-3xl !p-0">
+      <Card className="admin-form admin-form--editor !p-0">
         <CardHeader>
-          <CardTitle className="text-sm text-slate-100">
+          <CardTitle className="break-words text-lg leading-snug text-slate-100">
             {isCreate
               ? t("team.newTitle")
               : t("team.existingTitle", {
@@ -54,7 +54,7 @@ export function TeamForm({
                 id: team.id ?? "-"
               })}
           </CardTitle>
-          <CardDescription className="text-xs text-slate-400">
+          <CardDescription className="text-sm text-slate-400">
             {t("team.formDescription")}
           </CardDescription>
         </CardHeader>
@@ -75,7 +75,7 @@ export function TeamForm({
               <option value="player">{t("team.kindPlayer")}</option>
               <option value="npc">{t("team.kindNpc")}</option>
             </select>
-            <p id="kind-help" className="text-xs text-slate-400">
+            <p id="kind-help" className="text-sm text-slate-400">
               {t("team.npcDescription")}
             </p>
           </div>
@@ -180,13 +180,12 @@ export function TeamForm({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={saving}
             onClick={onCancel}
           >
             {t("common.cancel")}
           </Button>
-          <Button type="submit" size="sm" disabled={saving || !canSave}>
+          <Button type="submit" disabled={saving || !canSave}>
             {saving ? t("common.saving") : t("common.save")}
           </Button>
         </CardFooter>

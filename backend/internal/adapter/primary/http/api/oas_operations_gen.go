@@ -37,6 +37,7 @@ const (
 	GetClientConfigOperation            OperationName = "GetClientConfig"
 	GetClientCtftimeScoreboardOperation OperationName = "GetClientCtftimeScoreboard"
 	GetClientEventsOperation            OperationName = "GetClientEvents"
+	GetClientFirstBloodOperation        OperationName = "GetClientFirstBlood"
 	GetClientHealthOperation            OperationName = "GetClientHealth"
 	GetClientMetricsOperation           OperationName = "GetClientMetrics"
 	GetClientStatusOperation            OperationName = "GetClientStatus"

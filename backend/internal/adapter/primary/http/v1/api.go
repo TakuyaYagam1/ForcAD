@@ -49,11 +49,14 @@ func NewHandler(
 		healthHandler:  &healthHandler{},
 		metricsHandler: &metricsHandler{},
 		eventsHandler: &eventsHandler{
+			game:   game,
 			events: events,
 		},
 	}
 }
 
 var _ api.Handler = (*Handler)(nil)
+
 var _ api.RawHandler = (*Handler)(nil)
+
 var _ api.SecurityHandler = (*Handler)(nil)

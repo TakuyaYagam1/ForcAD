@@ -7,7 +7,7 @@
  */
 import * as zod from 'zod';
 
-export const getAdminCheckerStatsParamsRoundMin = 0;
+export const getAdminCheckerStatsParamsRoundMin = -1;
 
 
 export const GetAdminCheckerStatsParams = zod.object({

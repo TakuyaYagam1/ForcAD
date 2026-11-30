@@ -92,6 +92,55 @@ test("event facade dispatches validated payloads and supports off", () => {
   assert.equal(socket.connected, false);
 });
 
+test("event facade dispatches live scoreboard frames", () => {
+  const sockets: FakeSocket[] = [];
+  const socket = new EventSocket({
+    url: "ws://localhost/events",
+    parseMessage: parseRealtimeEvent,
+    createSocket: (() => {
+      const fake = new FakeSocket();
+      sockets.push(fake);
+      return fake as unknown as WebSocket;
+    }),
+    random: () => {
+      return 0.5
+    },
+  });
+  const received: unknown[] = [];
+  const payload = {
+    data: {
+      generation: 4,
+      round: 13,
+      revision: 1,
+      team_tasks: [{
+        team_id: "0199f7c0-0000-7000-8000-000000000003",
+        task_id: "0199f7c0-0000-7000-8000-000000000008",
+        score: 10,
+        checks: 2,
+        checks_passed: 1,
+        stolen: 2,
+        lost: 1,
+        status: 102,
+      }],
+    },
+  };
+
+  socket.on("live_scoreboard", (event) => {
+    received.push(event)
+  }).connect();
+  sockets[0]!.fire("open");
+  sockets[0]!.fire("message", {
+    data: JSON.stringify({
+      type: "live_scoreboard",
+      payload,
+      timestamp: "2026-10-11T12:00:00Z",
+    }),
+  });
+
+  assert.deepEqual(received, [payload]);
+  socket.disconnect();
+});
+
 test("event facade dispatches public announcements", () => {
   const sockets: FakeSocket[] = [];
   const socket = new EventSocket({

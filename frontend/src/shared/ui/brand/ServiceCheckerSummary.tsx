@@ -1,6 +1,6 @@
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import type { ParticipantTeamTaskHistory } from "@/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
-import { serviceHistoryQueryOptions } from "@/entities/team-scoreboard/api";
+import { roundHistoryQueryOptions } from "@/entities/team-scoreboard/api";
 import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { formatScore } from "@/shared/lib/formatScore";
 import { ChevronDown } from "lucide-react";
@@ -82,7 +82,7 @@ export function ServiceCheckerSummary({
   const [scrollAnchor, setScrollAnchor] = useState<number | null>(null);
   const [openRoundKey, setOpenRoundKey] = useState<string | null>(null);
   const maxRound = Math.min(scrollAnchor ?? latestRound, latestRound);
-  const historyQuery = useInfiniteQuery(serviceHistoryQueryOptions(teamId, taskId, maxRound, generation));
+  const historyQuery = useInfiniteQuery(roundHistoryQueryOptions(teamId, taskId, maxRound, generation));
   const pages = historyQuery.data?.pages;
   const rounds = useMemo(() => {
     if (!pages || !teamId || !taskId || maxRound <= 0) {

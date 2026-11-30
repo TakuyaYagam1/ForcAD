@@ -267,10 +267,16 @@
   flex: 1 0 auto;
 }
 .site-footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
   flex-shrink: 0;
-  padding: 12px 24px 18px;
-  color: #687b8e;
-  font-size: 11px;
+  padding: 5px 16px calc(5px + env(safe-area-inset-bottom, 0px));
+  border-block-start: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--soft);
+  font-size: 0.75rem;
+  line-height: 1.25;
   letter-spacing: 0.04em;
   text-align: center;
 }
@@ -703,6 +709,7 @@
   display: flex;
   box-sizing: border-box;
   container-type: inline-size;
+  position: relative;
   flex-direction: column;
   justify-content: center;
   gap: 7px;
@@ -754,6 +761,28 @@
 }
 .service-cell:not(.service-cell--active) .service-metric > span {
   color: var(--soft);
+}
+.service-cell:has(> .service-first-blood) {
+  --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 48px) * 0.5), 22px);
+}
+.service-cell:has(> .service-first-blood) .service-metrics {
+  padding-inline-end: calc(var(--first-blood-size) + 2px);
+}
+.service-first-blood {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: var(--first-blood-size);
+  height: var(--first-blood-size);
+  color: #ff4554;
+}
+.service-cell--active .service-first-blood {
+  color: #a50e2c;
+}
+.service-first-blood svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .service-metric strong {
   overflow: hidden;
@@ -976,6 +1005,23 @@
   gap: 10px;
   list-style: none;
   margin-top: 18px;
+}
+.first-blood-events {
+  margin-block: 18px 22px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.first-blood-events h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #ff899c;
+  font-size: 1rem;
+}
+.first-blood-events .events-list {
+  margin-block-start: 10px;
 }
 .events-list .event-item--full,
 .events-list .event-item--announcement {
@@ -1581,6 +1627,47 @@
   border-top: 1px solid var(--line);
   padding-top: 20px;
   margin-top: 24px;
+}
+
+.admin-entity-list,
+.admin-form--editor {
+  max-width: 64rem;
+}
+
+.admin-entity-list label,
+.admin-form--editor label,
+.admin-form--editor .logo-preview p {
+  font-size: 14px;
+}
+
+.admin-entity-list [role="checkbox"],
+.admin-form--editor [role="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.admin-entity-list__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 38px;
+  min-width: 0;
+  padding-block: 3px;
+  font-size: 16px;
+}
+
+.admin-entity-list__status {
+  flex-shrink: 0;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 14px;
+}
+
+.admin-form--editor input,
+.admin-form--editor select {
+  min-height: 42px;
+  font-size: 16px;
 }
 .login-layout {
   display: grid;

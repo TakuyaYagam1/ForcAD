@@ -344,15 +344,61 @@ func (q *Queries) ListGameTeams(ctx context.Context, activeOnly bool) ([]ListGam
 }
 
 const readGameHistory = `-- name: ReadGameHistory :many
+WITH recent AS (
+    SELECT l.id, l.round, l.task_id, l.team_id, l.status, l.stolen, l.lost, l.score, l.checks, l.checks_passed, l.public_message, l.private_message, l.command, l.ts FROM TeamTasksLog AS l
+    WHERE l.team_id = $1::UUID
+      AND ($2::UUID IS NULL OR l.task_id = $2::UUID)
+    ORDER BY l.ts DESC, l.id DESC LIMIT 1000
+)
 SELECT l.id,l.team_id,l.task_id,COALESCE(l.status,-1)::INTEGER AS status,
        COALESCE(l.stolen,0)::INTEGER AS stolen,COALESCE(l.lost,0)::INTEGER AS lost,
        COALESCE(l.score,0)::DOUBLE PRECISION AS score,
        COALESCE(l.checks,0)::INTEGER AS checks,COALESCE(l.checks_passed,0)::INTEGER AS checks_passed,
-       l.public_message,l.private_message,l.command,COALESCE(l.round,0)::INTEGER AS round,l.ts
-FROM TeamTasksLog l
-WHERE l.team_id = $1::UUID
-  AND ($2::UUID IS NULL OR l.task_id = $2::UUID)
-ORDER BY l.ts DESC, l.id DESC LIMIT 1000
+       l.public_message,l.private_message,l.command,COALESCE(l.round,0)::INTEGER AS round,l.ts,
+       (end_cell.score IS NOT NULL AND start_cell.score IS NOT NULL)::BOOLEAN AS round_fp_known,
+       COALESCE(end_cell.score - start_cell.score, 0)::DOUBLE PRECISION AS round_fp_delta,
+       COALESCE(
+           (l.round = 1 OR start_cell.checks IS NOT NULL)
+           AND end_cell.stolen >= COALESCE(start_cell.stolen, 0)
+           AND end_cell.lost >= COALESCE(start_cell.lost, 0)
+           AND end_cell.checks >= COALESCE(start_cell.checks, 0)
+           AND end_cell.checks_passed >= COALESCE(start_cell.checks_passed, 0),
+           FALSE
+       )::BOOLEAN AS round_counts_known,
+       COALESCE(end_cell.stolen - COALESCE(start_cell.stolen, 0), 0)::INTEGER AS round_captured,
+       COALESCE(end_cell.lost - COALESCE(start_cell.lost, 0), 0)::INTEGER AS round_lost,
+       COALESCE(end_cell.checks - COALESCE(start_cell.checks, 0), 0)::INTEGER AS round_checks,
+       COALESCE(end_cell.checks_passed - COALESCE(start_cell.checks_passed, 0), 0)::INTEGER AS round_checks_passed
+FROM recent AS l
+LEFT JOIN GameRoundSnapshots AS end_round ON end_round.round = l.round
+LEFT JOIN GameRoundSnapshots AS start_round ON start_round.round = l.round - 1
+LEFT JOIN LATERAL (
+    SELECT (c.cell->>'score')::DOUBLE PRECISION AS score,
+           (c.cell->>'stolen')::INTEGER AS stolen,
+           (c.cell->>'lost')::INTEGER AS lost,
+           (c.cell->>'checks')::INTEGER AS checks,
+           (c.cell->>'checks_passed')::INTEGER AS checks_passed
+    FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(end_round.snapshot->'team_tasks') = 'array' THEN end_round.snapshot->'team_tasks' END
+    ) WITH ORDINALITY AS c(cell, position)
+    WHERE (c.cell->>'team_id')::UUID = l.team_id AND (c.cell->>'task_id')::UUID = l.task_id
+    ORDER BY c.position
+    LIMIT 1
+) AS end_cell ON TRUE
+LEFT JOIN LATERAL (
+    SELECT (c.cell->>'score')::DOUBLE PRECISION AS score,
+           (c.cell->>'stolen')::INTEGER AS stolen,
+           (c.cell->>'lost')::INTEGER AS lost,
+           (c.cell->>'checks')::INTEGER AS checks,
+           (c.cell->>'checks_passed')::INTEGER AS checks_passed
+    FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(start_round.snapshot->'team_tasks') = 'array' THEN start_round.snapshot->'team_tasks' END
+    ) WITH ORDINALITY AS c(cell, position)
+    WHERE (c.cell->>'team_id')::UUID = l.team_id AND (c.cell->>'task_id')::UUID = l.task_id
+    ORDER BY c.position
+    LIMIT 1
+) AS start_cell ON TRUE
+ORDER BY l.ts DESC, l.id DESC
 `
 
 type ReadGameHistoryParams struct {
@@ -361,20 +407,27 @@ type ReadGameHistoryParams struct {
 }
 
 type ReadGameHistoryRow struct {
-	ID             uuid.UUID          `json:"id"`
-	TeamID         *uuid.UUID         `json:"team_id"`
-	TaskID         *uuid.UUID         `json:"task_id"`
-	Status         int32              `json:"status"`
-	Stolen         int32              `json:"stolen"`
-	Lost           int32              `json:"lost"`
-	Score          float64            `json:"score"`
-	Checks         int32              `json:"checks"`
-	ChecksPassed   int32              `json:"checks_passed"`
-	PublicMessage  string             `json:"public_message"`
-	PrivateMessage string             `json:"private_message"`
-	Command        string             `json:"command"`
-	Round          int32              `json:"round"`
-	Ts             pgtype.Timestamptz `json:"ts"`
+	ID                uuid.UUID          `json:"id"`
+	TeamID            *uuid.UUID         `json:"team_id"`
+	TaskID            *uuid.UUID         `json:"task_id"`
+	Status            int32              `json:"status"`
+	Stolen            int32              `json:"stolen"`
+	Lost              int32              `json:"lost"`
+	Score             float64            `json:"score"`
+	Checks            int32              `json:"checks"`
+	ChecksPassed      int32              `json:"checks_passed"`
+	PublicMessage     string             `json:"public_message"`
+	PrivateMessage    string             `json:"private_message"`
+	Command           string             `json:"command"`
+	Round             int32              `json:"round"`
+	Ts                pgtype.Timestamptz `json:"ts"`
+	RoundFpKnown      bool               `json:"round_fp_known"`
+	RoundFpDelta      float64            `json:"round_fp_delta"`
+	RoundCountsKnown  bool               `json:"round_counts_known"`
+	RoundCaptured     int32              `json:"round_captured"`
+	RoundLost         int32              `json:"round_lost"`
+	RoundChecks       int32              `json:"round_checks"`
+	RoundChecksPassed int32              `json:"round_checks_passed"`
 }
 
 func (q *Queries) ReadGameHistory(ctx context.Context, arg ReadGameHistoryParams) ([]ReadGameHistoryRow, error) {
@@ -401,6 +454,13 @@ func (q *Queries) ReadGameHistory(ctx context.Context, arg ReadGameHistoryParams
 			&i.Command,
 			&i.Round,
 			&i.Ts,
+			&i.RoundFpKnown,
+			&i.RoundFpDelta,
+			&i.RoundCountsKnown,
+			&i.RoundCaptured,
+			&i.RoundLost,
+			&i.RoundChecks,
+			&i.RoundChecksPassed,
 		); err != nil {
 			return nil, err
 		}

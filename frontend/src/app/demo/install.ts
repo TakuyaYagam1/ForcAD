@@ -74,6 +74,7 @@ let teams: Team[] = [];
 let tasks: Task[] = [];
 let rawTeamTasks: RawTeamTask[] = [];
 let teamTaskHistory: TeamTaskStateRaw[] = [];
+const demoFirstBlood = new Map<string, FlagLiveEvent>();
 const demoAdminLogIds = new Map<string, string>();
 let round = DEMO_INITIAL_ROUND;
 let roundStart = 0;
@@ -228,6 +229,15 @@ function rememberSession(value: boolean) {
   }
 }
 
+function rememberDemoFirstBlood(events: FlagLiveEvent[]) {
+  for (const event of events) {
+    const previous = demoFirstBlood.get(event.taskId);
+    if (!previous || event.ts < previous.ts || (event.ts === previous.ts && event.id < previous.id)) {
+      demoFirstBlood.set(event.taskId, event);
+    }
+  }
+}
+
 export function resetDemoData() {
   practice = false;
   generation += 1;
@@ -258,7 +268,7 @@ export function resetDemoData() {
   }
   const capturePositions = new Map<number, number>();
   const seededEvents = DEMO_INITIAL_CAPTURE_EVENTS.map(
-    ({ attackerId, victimId, taskId, delta, roundOffset }, index) => {
+    ({ attackerId, victimId, taskId, delta, roundOffset }, index): FlagLiveEvent => {
       const capturePosition = capturePositions.get(roundOffset) ?? 0;
       capturePositions.set(roundOffset, capturePosition + 1);
       const captureCount = captureCounts.get(roundOffset)!;
@@ -286,6 +296,8 @@ export function resetDemoData() {
       }
     },
   );
+  demoFirstBlood.clear();
+  rememberDemoFirstBlood(seededEvents);
   useLiveScoreboardStore.setState({
     events: seededEvents,
     error: null
@@ -303,6 +315,7 @@ export function prepareDemoGame() {
   roundStart = 0;
   currentRoundStart = 0;
   teamTaskHistory = [];
+  demoFirstBlood.clear();
   demoAdminLogIds.clear();
   rawTeamTasks = rawTeamTasks.map((cell) => {
     return {
@@ -491,6 +504,7 @@ export function simulateDemoCapture(reorder = false) {
         delta,
       }
     });
+    rememberDemoFirstBlood(events);
     useLiveScoreboardStore.setState((current) => {
       return {
         events: mergeLiveEvents(current.events, events),
@@ -597,13 +611,20 @@ function demoLogs(teamId: string, taskId: string): TeamTaskLogEntry[] {
       continue;
     }
     entries.push(entry);
-    if (entries.length >= DEMO_ADMIN_LOG_LIMIT) {
+    if (entries.length > DEMO_ADMIN_LOG_LIMIT) {
       break;
     }
   }
-  return entries.map((entry) => {
+  return entries.slice(0, DEMO_ADMIN_LOG_LIMIT).map((entry, index) => {
+    const previous = entries[index + 1];
+    const baseline = previous?.round === entry.round - 1 ? previous : undefined;
     return {
       ...entry,
+      round_fp_delta: baseline && entry.score - baseline.score,
+      round_flags_captured: entry.round_flags_captured ?? undefined,
+      round_flags_lost: entry.round_flags_lost ?? undefined,
+      round_checks: baseline && entry.checks - baseline.checks,
+      round_checks_passed: baseline && entry.checks_passed - baseline.checks_passed,
       id: getDemoAdminLogId(entry),
       team_id: teamId,
       task_id: taskId,
@@ -643,6 +664,25 @@ function handleClientRequest(
   }
   if (requestPath === "/client/scoreboard") {
     return makeResponse(config, getDemoScoreboard());
+  }
+  if (requestPath === "/client/first-blood") {
+    const pinned = [...demoFirstBlood.values()].sort((a, b) => {
+      return a.ts - b.ts || a.id.localeCompare(b.id);
+    }).map((event) => {
+      return {
+        id: event.id,
+        kind: "flag_stolen",
+        created_at: new Date(event.ts).toISOString(),
+        attacker_id: event.attackerId,
+        attacker_name: event.attackerName,
+        attacker_delta: event.delta,
+        victim_id: event.victimId,
+        victim_name: event.victimName,
+        task_id: event.taskId,
+        task_name: event.taskName,
+      };
+    });
+    return makeResponse(config, pinned);
   }
   if (requestPath === "/client/teams") {
     return makeResponse(config, getParticipantTeams());
@@ -691,7 +731,7 @@ function handleClientRequest(
     const matchesTeam = entry.team_id === teamId;
     const matchesScope = matchesTeam &&
       (taskId === undefined || entry.task_id === taskId);
-    if (taskId !== undefined && !matchesScope) {
+    if ((taskId !== undefined || throughRound !== undefined) && !matchesScope) {
       continue;
     }
     if (entry.round !== previousRound) {
@@ -1074,7 +1114,7 @@ function handleAdminEntityRequest(
 function demoCheckerStats(config: InternalAxiosRequestConfig): DemoResponse {
   const parsed = GetAdminCheckerStatsParams.safeParse(config.params);
   if (!parsed.success) {
-    fail(config, 400, "Expected a team ID and a non-negative round");
+    fail(config, 400, "Expected a team ID and a round of -1 or greater");
   }
   const { team_id, round: requestedRound } = parsed.data;
   const active = teams.some((team) => {

@@ -46,15 +46,61 @@ FROM TeamTasks tt JOIN Teams tm ON tm.id=tt.team_id JOIN Tasks ts ON ts.id=tt.ta
 WHERE tm.active AND ts.active ORDER BY tt.team_id,tt.task_id;
 
 -- name: ReadGameHistory :many
+WITH recent AS (
+    SELECT l.* FROM TeamTasksLog AS l
+    WHERE l.team_id = sqlc.arg(team_id)::UUID
+      AND (sqlc.narg(task_id)::UUID IS NULL OR l.task_id = sqlc.narg(task_id)::UUID)
+    ORDER BY l.ts DESC, l.id DESC LIMIT 1000
+)
 SELECT l.id,l.team_id,l.task_id,COALESCE(l.status,-1)::INTEGER AS status,
        COALESCE(l.stolen,0)::INTEGER AS stolen,COALESCE(l.lost,0)::INTEGER AS lost,
        COALESCE(l.score,0)::DOUBLE PRECISION AS score,
        COALESCE(l.checks,0)::INTEGER AS checks,COALESCE(l.checks_passed,0)::INTEGER AS checks_passed,
-       l.public_message,l.private_message,l.command,COALESCE(l.round,0)::INTEGER AS round,l.ts
-FROM TeamTasksLog l
-WHERE l.team_id = sqlc.arg(team_id)::UUID
-  AND (sqlc.narg(task_id)::UUID IS NULL OR l.task_id = sqlc.narg(task_id)::UUID)
-ORDER BY l.ts DESC, l.id DESC LIMIT 1000;
+       l.public_message,l.private_message,l.command,COALESCE(l.round,0)::INTEGER AS round,l.ts,
+       (end_cell.score IS NOT NULL AND start_cell.score IS NOT NULL)::BOOLEAN AS round_fp_known,
+       COALESCE(end_cell.score - start_cell.score, 0)::DOUBLE PRECISION AS round_fp_delta,
+       COALESCE(
+           (l.round = 1 OR start_cell.checks IS NOT NULL)
+           AND end_cell.stolen >= COALESCE(start_cell.stolen, 0)
+           AND end_cell.lost >= COALESCE(start_cell.lost, 0)
+           AND end_cell.checks >= COALESCE(start_cell.checks, 0)
+           AND end_cell.checks_passed >= COALESCE(start_cell.checks_passed, 0),
+           FALSE
+       )::BOOLEAN AS round_counts_known,
+       COALESCE(end_cell.stolen - COALESCE(start_cell.stolen, 0), 0)::INTEGER AS round_captured,
+       COALESCE(end_cell.lost - COALESCE(start_cell.lost, 0), 0)::INTEGER AS round_lost,
+       COALESCE(end_cell.checks - COALESCE(start_cell.checks, 0), 0)::INTEGER AS round_checks,
+       COALESCE(end_cell.checks_passed - COALESCE(start_cell.checks_passed, 0), 0)::INTEGER AS round_checks_passed
+FROM recent AS l
+LEFT JOIN GameRoundSnapshots AS end_round ON end_round.round = l.round
+LEFT JOIN GameRoundSnapshots AS start_round ON start_round.round = l.round - 1
+LEFT JOIN LATERAL (
+    SELECT (c.cell->>'score')::DOUBLE PRECISION AS score,
+           (c.cell->>'stolen')::INTEGER AS stolen,
+           (c.cell->>'lost')::INTEGER AS lost,
+           (c.cell->>'checks')::INTEGER AS checks,
+           (c.cell->>'checks_passed')::INTEGER AS checks_passed
+    FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(end_round.snapshot->'team_tasks') = 'array' THEN end_round.snapshot->'team_tasks' END
+    ) WITH ORDINALITY AS c(cell, position)
+    WHERE (c.cell->>'team_id')::UUID = l.team_id AND (c.cell->>'task_id')::UUID = l.task_id
+    ORDER BY c.position
+    LIMIT 1
+) AS end_cell ON TRUE
+LEFT JOIN LATERAL (
+    SELECT (c.cell->>'score')::DOUBLE PRECISION AS score,
+           (c.cell->>'stolen')::INTEGER AS stolen,
+           (c.cell->>'lost')::INTEGER AS lost,
+           (c.cell->>'checks')::INTEGER AS checks,
+           (c.cell->>'checks_passed')::INTEGER AS checks_passed
+    FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(start_round.snapshot->'team_tasks') = 'array' THEN start_round.snapshot->'team_tasks' END
+    ) WITH ORDINALITY AS c(cell, position)
+    WHERE (c.cell->>'team_id')::UUID = l.team_id AND (c.cell->>'task_id')::UUID = l.task_id
+    ORDER BY c.position
+    LIMIT 1
+) AS start_cell ON TRUE
+ORDER BY l.ts DESC, l.id DESC;
 
 -- name: ReadPublicCheckerLogs :many
 SELECT id, round, action, stage, started_at, finished_at, duration_ms,

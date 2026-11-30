@@ -14,6 +14,7 @@ export const commonRu = {
   },
   service: {
     ariaLabel: "{{name}}: {{description}}. Подробнее",
+    firstBlood: "Первая кровь",
     waitingData: "ожидание данных",
     noData: "Данные сервиса ещё не получены",
     score: "FP",
@@ -91,6 +92,7 @@ export const commonEn: typeof commonRu = {
   },
   service: {
     ariaLabel: "{{name}}: {{description}}. More details",
+    firstBlood: "First Blood",
     waitingData: "waiting for data",
     noData: "Service data has not been received yet",
     score: "FP",

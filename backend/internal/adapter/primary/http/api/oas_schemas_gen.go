@@ -74,6 +74,7 @@ func (s *AdminBulkActivateResult) SetActivated(val int32) {
 
 func (*AdminBulkActivateResult) activateAdminTasksRes() {
 }
+
 func (*AdminBulkActivateResult) activateAdminTeamsRes() {
 }
 
@@ -109,20 +110,28 @@ func (s *AdminBulkDeactivateResult) SetDeactivated(val int32) {
 
 func (*AdminBulkDeactivateResult) deactivateAdminTasksRes() {
 }
+
 func (*AdminBulkDeactivateResult) deactivateAdminTeamsRes() {
 }
 
 // Ref: #/components/schemas/AdminCheckerActionCount
 type AdminCheckerActionCount struct {
-	// Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per
-	// workflow instead.
+	// Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the
+	// round zero preview it is the configured count per workflow.
 	Maximum int64 `json:"maximum"`
 	// Persisted action outcomes, including failures.
 	Reported int64 `json:"reported"`
 	// Reported outcomes other than UP.
 	Failed int64 `json:"failed"`
-	// Nominal invocations in finished jobs without a persisted outcome, including skipped actions.
+	// Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence
+	// of a result is not a reachability signal.
 	NoResult int64 `json:"no_result"`
+	// Persisted action outcomes that timed out; this is a subset of reported and failed.
+	TimedOut OptInt64 `json:"timed_out"`
+	// Persisted outcomes counted by known status code, when available.
+	Statuses []AdminCheckerStatusCount `json:"statuses"`
+	// Latest nonempty public error message for this action in the selected round or aggregate.
+	FailureMessage OptString `json:"failure_message"`
 }
 
 // GetMaximum returns the value of Maximum.
@@ -145,6 +154,21 @@ func (s *AdminCheckerActionCount) GetNoResult() int64 {
 	return s.NoResult
 }
 
+// GetTimedOut returns the value of TimedOut.
+func (s *AdminCheckerActionCount) GetTimedOut() OptInt64 {
+	return s.TimedOut
+}
+
+// GetStatuses returns the value of Statuses.
+func (s *AdminCheckerActionCount) GetStatuses() []AdminCheckerStatusCount {
+	return s.Statuses
+}
+
+// GetFailureMessage returns the value of FailureMessage.
+func (s *AdminCheckerActionCount) GetFailureMessage() OptString {
+	return s.FailureMessage
+}
+
 // SetMaximum sets the value of Maximum.
 func (s *AdminCheckerActionCount) SetMaximum(val int64) {
 	s.Maximum = val
@@ -165,11 +189,28 @@ func (s *AdminCheckerActionCount) SetNoResult(val int64) {
 	s.NoResult = val
 }
 
+// SetTimedOut sets the value of TimedOut.
+func (s *AdminCheckerActionCount) SetTimedOut(val OptInt64) {
+	s.TimedOut = val
+}
+
+// SetStatuses sets the value of Statuses.
+func (s *AdminCheckerActionCount) SetStatuses(val []AdminCheckerStatusCount) {
+	s.Statuses = val
+}
+
+// SetFailureMessage sets the value of FailureMessage.
+func (s *AdminCheckerActionCount) SetFailureMessage(val OptString) {
+	s.FailureMessage = val
+}
+
 // Ref: #/components/schemas/AdminCheckerStats
 type AdminCheckerStats struct {
-	TeamID UUID                    `json:"team_id"`
-	Round  int32                   `json:"round"`
-	Tasks  []AdminTaskCheckerStats `json:"tasks"`
+	TeamID UUID `json:"team_id"`
+	// -1 denotes all current-game rounds, zero is the pre-play configuration preview, and a positive value
+	// selects one exact round.
+	Round int32                   `json:"round"`
+	Tasks []AdminTaskCheckerStats `json:"tasks"`
 }
 
 // GetTeamID returns the value of TeamID.
@@ -203,6 +244,32 @@ func (s *AdminCheckerStats) SetTasks(val []AdminTaskCheckerStats) {
 }
 
 func (*AdminCheckerStats) getAdminCheckerStatsRes() {
+}
+
+// Ref: #/components/schemas/AdminCheckerStatusCount
+type AdminCheckerStatusCount struct {
+	Status int32 `json:"status"`
+	Count  int64 `json:"count"`
+}
+
+// GetStatus returns the value of Status.
+func (s *AdminCheckerStatusCount) GetStatus() int32 {
+	return s.Status
+}
+
+// GetCount returns the value of Count.
+func (s *AdminCheckerStatusCount) GetCount() int64 {
+	return s.Count
+}
+
+// SetStatus sets the value of Status.
+func (s *AdminCheckerStatusCount) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetCount sets the value of Count.
+func (s *AdminCheckerStatusCount) SetCount(val int64) {
+	s.Count = val
 }
 
 // Ref: #/components/schemas/AdminGameSettings
@@ -244,6 +311,7 @@ func (s *AdminGameSettings) SetExtraChecks(val int32) {
 
 func (*AdminGameSettings) getAdminGameSettingsRes() {
 }
+
 func (*AdminGameSettings) updateAdminGameSettingsRes() {
 }
 
@@ -696,8 +764,10 @@ func (s *AdminTask) SetActive(val bool) {
 
 func (*AdminTask) createAdminTaskRes() {
 }
+
 func (*AdminTask) getAdminTaskRes() {
 }
+
 func (*AdminTask) updateAdminTaskRes() {
 }
 
@@ -708,6 +778,8 @@ type AdminTaskCheckerStats struct {
 	Check  AdminCheckerActionCount `json:"check"`
 	Put    AdminCheckerActionCount `json:"put"`
 	Get    AdminCheckerActionCount `json:"get"`
+	// Latest recorded failed workflow diagnostic for this service, if available. Admin only.
+	Diagnostic OptString `json:"diagnostic"`
 }
 
 // GetTaskID returns the value of TaskID.
@@ -735,6 +807,11 @@ func (s *AdminTaskCheckerStats) GetGet() AdminCheckerActionCount {
 	return s.Get
 }
 
+// GetDiagnostic returns the value of Diagnostic.
+func (s *AdminTaskCheckerStats) GetDiagnostic() OptString {
+	return s.Diagnostic
+}
+
 // SetTaskID sets the value of TaskID.
 func (s *AdminTaskCheckerStats) SetTaskID(val UUID) {
 	s.TaskID = val
@@ -758,6 +835,11 @@ func (s *AdminTaskCheckerStats) SetPut(val AdminCheckerActionCount) {
 // SetGet sets the value of Get.
 func (s *AdminTaskCheckerStats) SetGet(val AdminCheckerActionCount) {
 	s.Get = val
+}
+
+// SetDiagnostic sets the value of Diagnostic.
+func (s *AdminTaskCheckerStats) SetDiagnostic(val OptString) {
+	s.Diagnostic = val
 }
 
 // Ref: #/components/schemas/AdminTaskWrite
@@ -1001,8 +1083,10 @@ func (s *AdminTeam) SetLogoPath(val string) {
 
 func (*AdminTeam) createAdminTeamRes() {
 }
+
 func (*AdminTeam) getAdminTeamRes() {
 }
+
 func (*AdminTeam) updateAdminTeamRes() {
 }
 
@@ -1112,21 +1196,27 @@ func (s *AdminTeamCreateAdditional) init() AdminTeamCreateAdditional {
 
 // Ref: #/components/schemas/AdminTeamTaskLogEntry
 type AdminTeamTaskLogEntry struct {
-	ID              UUID      `json:"id"`
-	Round           int32     `json:"round"`
-	TeamID          UUID      `json:"team_id"`
-	TaskID          UUID      `json:"task_id"`
-	Status          int32     `json:"status"`
-	Score           float64   `json:"score"`
-	Stolen          int32     `json:"stolen"`
-	Lost            int32     `json:"lost"`
-	Checks          int32     `json:"checks"`
-	ChecksPassed    int32     `json:"checks_passed"`
-	Ts              float64   `json:"ts"`
-	PublicMessage   NilString `json:"public_message"`
-	PrivateMessage  NilString `json:"private_message"`
-	Command         NilString `json:"command"`
-	AdditionalProps AdminTeamTaskLogEntryAdditional
+	ID             UUID      `json:"id"`
+	Round          int32     `json:"round"`
+	TeamID         UUID      `json:"team_id"`
+	TaskID         UUID      `json:"task_id"`
+	Status         int32     `json:"status"`
+	Score          float64   `json:"score"`
+	Stolen         int32     `json:"stolen"`
+	Lost           int32     `json:"lost"`
+	Checks         int32     `json:"checks"`
+	ChecksPassed   int32     `json:"checks_passed"`
+	Ts             float64   `json:"ts"`
+	PublicMessage  NilString `json:"public_message"`
+	PrivateMessage NilString `json:"private_message"`
+	Command        NilString `json:"command"`
+	// Net FP change between consecutive published snapshots; absent when the baseline is unknown.
+	RoundFpDelta       OptFloat64 `json:"round_fp_delta"`
+	RoundFlagsCaptured OptInt32   `json:"round_flags_captured"`
+	RoundFlagsLost     OptInt32   `json:"round_flags_lost"`
+	RoundChecks        OptInt32   `json:"round_checks"`
+	RoundChecksPassed  OptInt32   `json:"round_checks_passed"`
+	AdditionalProps    AdminTeamTaskLogEntryAdditional
 }
 
 // GetID returns the value of ID.
@@ -1197,6 +1287,31 @@ func (s *AdminTeamTaskLogEntry) GetPrivateMessage() NilString {
 // GetCommand returns the value of Command.
 func (s *AdminTeamTaskLogEntry) GetCommand() NilString {
 	return s.Command
+}
+
+// GetRoundFpDelta returns the value of RoundFpDelta.
+func (s *AdminTeamTaskLogEntry) GetRoundFpDelta() OptFloat64 {
+	return s.RoundFpDelta
+}
+
+// GetRoundFlagsCaptured returns the value of RoundFlagsCaptured.
+func (s *AdminTeamTaskLogEntry) GetRoundFlagsCaptured() OptInt32 {
+	return s.RoundFlagsCaptured
+}
+
+// GetRoundFlagsLost returns the value of RoundFlagsLost.
+func (s *AdminTeamTaskLogEntry) GetRoundFlagsLost() OptInt32 {
+	return s.RoundFlagsLost
+}
+
+// GetRoundChecks returns the value of RoundChecks.
+func (s *AdminTeamTaskLogEntry) GetRoundChecks() OptInt32 {
+	return s.RoundChecks
+}
+
+// GetRoundChecksPassed returns the value of RoundChecksPassed.
+func (s *AdminTeamTaskLogEntry) GetRoundChecksPassed() OptInt32 {
+	return s.RoundChecksPassed
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -1272,6 +1387,31 @@ func (s *AdminTeamTaskLogEntry) SetPrivateMessage(val NilString) {
 // SetCommand sets the value of Command.
 func (s *AdminTeamTaskLogEntry) SetCommand(val NilString) {
 	s.Command = val
+}
+
+// SetRoundFpDelta sets the value of RoundFpDelta.
+func (s *AdminTeamTaskLogEntry) SetRoundFpDelta(val OptFloat64) {
+	s.RoundFpDelta = val
+}
+
+// SetRoundFlagsCaptured sets the value of RoundFlagsCaptured.
+func (s *AdminTeamTaskLogEntry) SetRoundFlagsCaptured(val OptInt32) {
+	s.RoundFlagsCaptured = val
+}
+
+// SetRoundFlagsLost sets the value of RoundFlagsLost.
+func (s *AdminTeamTaskLogEntry) SetRoundFlagsLost(val OptInt32) {
+	s.RoundFlagsLost = val
+}
+
+// SetRoundChecks sets the value of RoundChecks.
+func (s *AdminTeamTaskLogEntry) SetRoundChecks(val OptInt32) {
+	s.RoundChecks = val
+}
+
+// SetRoundChecksPassed sets the value of RoundChecksPassed.
+func (s *AdminTeamTaskLogEntry) SetRoundChecksPassed(val OptInt32) {
+	s.RoundChecksPassed = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -1436,16 +1576,22 @@ func (s *ApiError) SetError(val string) {
 
 func (*ApiError) adminLogoutRes() {
 }
+
 func (*ApiError) getAdminGameSettingsRes() {
 }
+
 func (*ApiError) getAdminSessionStatusRes() {
 }
+
 func (*ApiError) getAdminTasksRes() {
 }
+
 func (*ApiError) getAdminTeamsRes() {
 }
+
 func (*ApiError) getClientCtftimeScoreboardRes() {
 }
+
 func (*ApiError) getClientEventsRes() {
 }
 
@@ -1572,6 +1718,7 @@ func (s *BackupManifest) SetFiles(val BackupManifestFiles) {
 
 func (*BackupManifest) inspectAdminBackupRes() {
 }
+
 func (*BackupManifest) restoreAdminBackupRes() {
 }
 

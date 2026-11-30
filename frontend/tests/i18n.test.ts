@@ -32,11 +32,11 @@ test("RU and EN cover the same messages and interpolation variables", () => {
   }
 });
 
-test("only RU and EN are supported, with Russian as the default", async () => {
-  assert.equal(resolveLanguage(null), "ru");
-  assert.equal(resolveLanguage("de"), "ru");
-  assert.equal(resolveLanguage("en"), "en");
-  assert.equal(getLanguage(), "ru");
+test("English is the default and Russian remains a supported preference", async () => {
+  assert.equal(resolveLanguage(null), "en");
+  assert.equal(resolveLanguage("de"), "en");
+  assert.equal(resolveLanguage("ru"), "ru");
+  assert.equal(getLanguage(), "en");
   const status = STATUS_META_BY_CODE[101];
   try {
     await setLanguage("en");
@@ -69,6 +69,6 @@ test("only RU and EN are supported, with Russian as the default", async () => {
       }), `${count} ${word}`);
     }
   } finally {
-    await setLanguage("ru");
+    await setLanguage("en");
   }
 });

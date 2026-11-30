@@ -1,0 +1,348 @@
+import { expect, test, type WebSocketRoute } from "@playwright/test";
+import type { ParticipantTeamTaskHistory } from "../src/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
+import type { Scoreboard } from "../src/shared/api/generated/schemas/client/scoreboard.zod";
+
+const firstTeamId = "0199f7c0-0000-7000-8000-000000000001";
+const secondTeamId = "0199f7c0-0000-7000-8000-000000000002";
+const taskId = "0199f7c0-0000-7000-8000-000000000010";
+
+const runtime: Scoreboard["runtime"] = {
+  phase: "running",
+  practice: false,
+  reset_pending: false,
+  generation: 4,
+  scheduled_start: "2026-01-01T00:00:00Z",
+  can_start: false,
+  can_start_practice: false,
+  round: 13,
+  round_start: 1_700,
+  paused_at: null,
+  paused_seconds: 0,
+  round_time: 60,
+  round_waiting: false,
+  results_pending: false,
+};
+
+const scoreboard: Scoreboard = {
+  state: {
+    round: 12,
+    round_start: 1_640,
+    team_tasks: [
+      {
+        team_id: firstTeamId,
+        task_id: taskId,
+        status: 101,
+        stolen: 0,
+        lost: 0,
+        score: 1_000,
+        checks: 8,
+        checks_passed: 8,
+        message: "First published cell",
+      },
+      {
+        team_id: secondTeamId,
+        task_id: taskId,
+        status: 101,
+        stolen: 0,
+        lost: 0,
+        score: 400,
+        checks: 8,
+        checks_passed: 8,
+        message: "Second published cell",
+      },
+    ],
+  },
+  teams: [
+    {
+      id: firstTeamId,
+      name: "First Team",
+      ip: "192.0.2.1",
+      kind: "player",
+      highlighted: false,
+      active: true,
+      logo_path: "",
+    },
+    {
+      id: secondTeamId,
+      name: "Second Team",
+      ip: "192.0.2.2",
+      kind: "player",
+      highlighted: false,
+      active: true,
+      logo_path: "",
+    },
+  ],
+  tasks: [{
+    id: taskId,
+    name: "Vault",
+  }],
+  config: {
+    id: 1,
+    flag_lifetime: 3,
+    game_hardness: 2,
+    inflation: false,
+    volga_attacks_mode: false,
+    round_time: 60,
+    rounds: 50,
+    mode: "classic",
+    timezone: "UTC",
+    start_time: runtime.scheduled_start,
+    real_round: 13,
+    game_running: true,
+  },
+  runtime,
+};
+
+const history: ParticipantTeamTaskHistory = {
+  team_id: secondTeamId,
+  task_id: taskId,
+  round: 12,
+  status: 101,
+  stolen: 0,
+  lost: 0,
+  round_flags_lost: null,
+  round_flags_captured: null,
+  round_opponent_fp: null,
+  round_fp_gained: null,
+  score: 500,
+  checks: 4,
+  checks_passed: 2,
+  timestamp: "1700000000-1",
+  message: "Published round history",
+};
+
+const liveEvent = {
+  type: "live_scoreboard",
+  payload: {
+    data: {
+      generation: 4,
+      round: 13,
+      revision: 2,
+      team_tasks: [
+        {
+          team_id: firstTeamId,
+          task_id: taskId,
+          score: 600,
+          checks: 2,
+          checks_passed: 1,
+          stolen: 2,
+          lost: 1,
+          status: 104,
+        },
+        {
+          team_id: secondTeamId,
+          task_id: taskId,
+          score: 2_000,
+          checks: 4,
+          checks_passed: 4,
+          stolen: 5,
+          lost: 1,
+          status: 103,
+        },
+      ],
+    },
+  },
+  timestamp: "2026-10-11T12:00:00Z",
+};
+
+test("live frames update only the public current table and survive a cached reconnect replay", async ({ page }) => {
+  await page.emulateMedia({
+    reducedMotion: "no-preference",
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "en");
+  });
+
+  const sockets: WebSocketRoute[] = [];
+  let cachedEvent: object | null = null;
+  let connections = 0;
+  const historyRequests: string[] = [];
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+    connections += 1;
+    if (cachedEvent) {
+      socket.send(JSON.stringify(cachedEvent));
+    }
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/v1/client/scoreboard/") {
+      return route.fulfill({
+        json: scoreboard,
+      });
+    }
+    if (url.pathname === "/api/v1/client/status/") {
+      return route.fulfill({
+        json: runtime,
+      });
+    }
+    if (url.pathname === "/api/v1/client/config/") {
+      return route.fulfill({
+        json: scoreboard.config,
+      });
+    }
+    if (url.pathname === "/api/v1/client/events/") {
+      return route.fulfill({
+        json: [],
+      });
+    }
+    if (url.pathname === `/api/v1/client/teams/${secondTeamId}/`) {
+      historyRequests.push(url.pathname);
+      return route.fulfill({
+        json: [history],
+      });
+    }
+    return route.abort();
+  });
+
+  await page.goto("/?demo=0");
+  await expect(page.locator(".scoreboard-table tbody tr")).toHaveCount(2);
+  await expect(page.locator(".team-name").filter({
+    hasText: "First Team",
+  })).toBeVisible();
+  await expect.poll(() => {
+    return connections
+  }).toBeGreaterThan(0);
+
+  cachedEvent = liveEvent;
+  const socket = sockets.at(-1);
+  if (!socket) {
+    throw new Error("The public WebSocket is not connected.");
+  }
+  socket.send(JSON.stringify(liveEvent));
+
+  const rows = page.locator(".scoreboard-table tbody tr");
+  await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
+  await expect.poll(() => {
+    return rows.first().evaluate((row) => {
+      return row.getAnimations().some((animation) => {
+        return animation.effect instanceof KeyframeEffect &&
+          animation.effect.getKeyframes().some((frame) => {
+            return "transform" in frame
+          })
+      });
+    });
+  }).toBe(true);
+  await expect(rows.first().locator(".place-column")).toHaveText("1");
+  await expect(rows.first().locator(".total-column")).toContainText("2,000");
+  await expect(rows.nth(1).locator(".place-column")).toHaveText("2");
+  await expect(rows.nth(1).locator(".total-column")).toContainText("300");
+  const secondCell = rows.first().locator(".service-cell");
+  await expect(secondCell.locator(".service-metric--sla strong")).toHaveText("100%");
+  await expect(secondCell.locator(".service-metric").nth(1).locator("strong")).toHaveText("2,000");
+  await expect(secondCell.locator(".service-metric").nth(2).locator("strong")).toHaveText("+5/-1");
+  await expect(secondCell).toHaveAttribute("aria-label", /MUMBLE/);
+
+  const firstCell = rows.nth(1).locator(".service-cell");
+  await expect(firstCell.locator(".service-metric--sla strong")).toHaveText("50%");
+  await expect(firstCell.locator(".service-metric").nth(1).locator("strong")).toHaveText("600");
+  await expect(firstCell.locator(".service-metric").nth(2).locator("strong")).toHaveText("+2/-1");
+  await expect(firstCell).toHaveAttribute("aria-label", /DOWN/);
+
+  const staleEvent = {
+    ...liveEvent,
+    payload: {
+      data: {
+        ...liveEvent.payload.data,
+        revision: 1,
+        team_tasks: liveEvent.payload.data.team_tasks.map((cell) => {
+          return {
+            ...cell,
+            score: 99_999,
+          }
+        }),
+      },
+    },
+  };
+  socket.send(JSON.stringify(staleEvent));
+  await expect(rows.first().locator(".service-metric").nth(1).locator("strong")).toHaveText("2,000");
+
+  const disconnectedSocket = socket;
+  await disconnectedSocket.close({
+    code: 4001,
+    reason: "Reconnect coverage",
+  });
+  await expect.poll(() => {
+    return connections
+  }).toBeGreaterThan(1);
+  await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
+  await expect(rows.first().locator(".service-metric").nth(1).locator("strong")).toHaveText("2,000");
+
+  await rows.first().locator(".team-identity").click();
+  await expect(page.getByRole("heading", {
+    name: "Second Team",
+    exact: true,
+  })).toBeVisible();
+  await expect(page.locator(".history-table tbody tr").first().locator(".total-column")).toHaveText("250");
+  expect(historyRequests).toEqual([`/api/v1/client/teams/${secondTeamId}/`]);
+});
+
+test("live frames leave the admin scoreboard on its published snapshot", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "en");
+  });
+  const sockets: WebSocketRoute[] = [];
+
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/v1/client/scoreboard/") {
+      return route.fulfill({
+        json: scoreboard
+      });
+    }
+    if (url.pathname === "/api/v1/client/status/") {
+      return route.fulfill({
+        json: runtime
+      });
+    }
+    if (url.pathname === "/api/v1/client/config/") {
+      return route.fulfill({
+        json: scoreboard.config
+      });
+    }
+    if (url.pathname === "/api/v1/client/events/") {
+      return route.fulfill({
+        json: []
+      });
+    }
+    if (url.pathname === "/api/v1/admin/status/") {
+      return route.fulfill({
+        json: {
+          status: "ok",
+          username: "organizer",
+          csrf_token: "local-fixture",
+        },
+      });
+    }
+    return route.abort();
+  });
+
+  await page.goto("/admin/scoreboard?demo=0");
+  const rows = page.locator(".scoreboard-table tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect.poll(() => {
+    return sockets.length
+  }).toBeGreaterThan(0);
+
+  const socket = sockets.at(-1);
+  if (!socket) {
+    throw new Error("The admin WebSocket is not connected.");
+  }
+  socket.send(JSON.stringify(liveEvent));
+  await page.evaluate(async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await new Promise(requestAnimationFrame);
+    }
+  });
+
+  await expect(rows.first().locator(".team-name")).toHaveText("First Team");
+  await expect(rows.first().locator(".total-column")).toContainText("1,000");
+  await expect(rows.first().locator(".service-cell .service-metric--sla strong")).toHaveText("100%");
+  await expect(rows.first().locator(".service-cell .service-metric").nth(1).locator("strong")).toHaveText("1,000");
+  await expect(rows.first().locator(".service-cell .service-metric").nth(2).locator("strong")).toHaveText("+0/-0");
+  await expect(rows.nth(1).locator(".team-name")).toHaveText("Second Team");
+  await expect(rows.nth(1).locator(".total-column")).toContainText("400");
+});

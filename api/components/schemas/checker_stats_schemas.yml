@@ -9,6 +9,7 @@ schemas:
       round:
         type: integer
         format: int32
+        description: -1 denotes all current-game rounds, zero is the pre-play configuration preview, and a positive value selects one exact round.
       tasks:
         type: array
         items:
@@ -28,6 +29,9 @@ schemas:
         "$ref": "#/schemas/AdminCheckerActionCount"
       get:
         "$ref": "#/schemas/AdminCheckerActionCount"
+      diagnostic:
+        type: string
+        description: Latest recorded failed workflow diagnostic for this service, if available. Admin only.
   AdminCheckerActionCount:
     type: object
     additionalProperties: false
@@ -37,7 +41,7 @@ schemas:
         type: integer
         format: int64
         minimum: 0
-        description: Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per workflow instead.
+        description: Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the round zero preview it is the configured count per workflow.
       reported:
         type: integer
         format: int64
@@ -52,4 +56,29 @@ schemas:
         type: integer
         format: int64
         minimum: 0
-        description: Nominal invocations in finished jobs without a persisted outcome, including skipped actions.
+        description: Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence of a result is not a reachability signal.
+      timed_out:
+        type: integer
+        format: int64
+        minimum: 0
+        description: Persisted action outcomes that timed out; this is a subset of reported and failed.
+      statuses:
+        type: array
+        description: Persisted outcomes counted by known status code, when available.
+        items:
+          "$ref": "#/schemas/AdminCheckerStatusCount"
+      failure_message:
+        type: string
+        description: Latest nonempty public error message for this action in the selected round or aggregate.
+  AdminCheckerStatusCount:
+    type: object
+    additionalProperties: false
+    required: [status, count]
+    properties:
+      status:
+        type: integer
+        format: int32
+      count:
+        type: integer
+        format: int64
+        minimum: 1

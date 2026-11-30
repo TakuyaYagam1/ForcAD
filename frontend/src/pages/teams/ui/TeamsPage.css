@@ -17,8 +17,18 @@
   margin: 16px 0 28px;
 }
 
+.teams-page .teams-test-target .section-heading {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.teams-page .teams-test-target .section-heading p {
+  margin: 4px 0 0;
+}
+
 .teams-page .teams-test-target .teams-grid {
   grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
 }
 
 .teams-page .teams-test-target .team-card {
@@ -104,9 +114,9 @@
   font-weight: 400;
 }
 
-.teams-page .team-podium-copy .team-ip {
+.teams-page .team-card .team-ip {
   color: #a8b8c9;
-  font-size: 12px;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 

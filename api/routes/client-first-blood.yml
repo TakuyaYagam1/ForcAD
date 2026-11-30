@@ -1,0 +1,16 @@
+get:
+  operationId: getClientFirstBlood
+  tags:
+  - client
+  summary: Read the first accepted public flag capture for each service.
+  description: Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+  security: []
+  responses:
+    '200':
+      description: First Blood events, oldest first, with at most one event per service.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              "$ref": "../components/schemas.yml#/PublicEvent"

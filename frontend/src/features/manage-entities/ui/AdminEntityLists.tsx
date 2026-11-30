@@ -308,8 +308,8 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
   };
 
   return (
-    <section className="admin-form">
-      <p className="text-xs text-slate-400 mb-3">
+    <section className="admin-form admin-entity-list">
+      <p className="mb-4 text-sm text-slate-400">
         {t("entities.disabledDescription")}
       </p>
       <div
@@ -426,49 +426,45 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
             && selectedAction === action
             && selectedIds.has(id);
           return (
-            <li key={id} className="flex justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                {id !== null && (
-                  <Checkbox
-                    aria-label={t("entities.selectItem", {
-                      name: item.name,
-                    })}
-                    checked={checked}
-                    disabled={
-                      pending
-                      || (
-                        !checked
-                        && selectedAction === action
-                        && selectionCount >= MAX_BATCH_SIZE
-                      )
-                    }
-                    onCheckedChange={(nextChecked) => {
-                      toggleItem(id, nextChecked === true, action);
-                    }}
-                  />
-                )}
-                <Link
-                  to={`${config.editPath}${id}`}
-                  className={
+            <li key={id} className="admin-entity-list__row">
+              {id !== null && (
+                <Checkbox
+                  aria-label={t("entities.selectItem", {
+                    name: item.name,
+                  })}
+                  checked={checked}
+                  disabled={
                     pending
-                      ? "pointer-events-none truncate opacity-50"
-                      : "truncate hover:underline"
+                    || (
+                      !checked
+                      && selectedAction === action
+                      && selectionCount >= MAX_BATCH_SIZE
+                    )
                   }
-                  aria-disabled={pending}
-                  tabIndex={pending ? -1 : undefined}
-                  onClick={(event) => {
-                    if (pending) {
-                      event.preventDefault();
-                    }
+                  onCheckedChange={(nextChecked) => {
+                    toggleItem(id, nextChecked === true, action);
                   }}
-                >
-                  {item.name}
-                </Link>
-              </div>
-              <span
+                />
+              )}
+              <Link
+                to={`${config.editPath}${id}`}
                 className={
-                  item.active ? "text-emerald-300" : "text-slate-400"
+                  pending
+                    ? "pointer-events-none truncate opacity-50"
+                    : "truncate hover:underline"
                 }
+                aria-disabled={pending}
+                tabIndex={pending ? -1 : undefined}
+                onClick={(event) => {
+                  if (pending) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                {item.name}
+              </Link>
+              <span
+                className={`admin-entity-list__status ${item.active ? "bg-emerald-400/10 text-emerald-300" : "bg-slate-400/10 text-slate-400"}`}
               >
                 {item.active ? t("common.active") : t("common.inactive")}
               </span>

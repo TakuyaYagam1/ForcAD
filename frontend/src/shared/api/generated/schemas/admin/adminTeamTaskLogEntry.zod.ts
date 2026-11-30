@@ -7,6 +7,15 @@
  */
 import * as zod from 'zod';
 
+export const adminTeamTaskLogEntryRoundFlagsCapturedMin = 0;
+
+export const adminTeamTaskLogEntryRoundFlagsLostMin = 0;
+
+export const adminTeamTaskLogEntryRoundChecksMin = 0;
+
+export const adminTeamTaskLogEntryRoundChecksPassedMin = 0;
+
+
 export const AdminTeamTaskLogEntry = zod.looseObject({
   "id": zod.uuid(),
   "round": zod.int(),
@@ -21,7 +30,12 @@ export const AdminTeamTaskLogEntry = zod.looseObject({
   "ts": zod.number(),
   "public_message": zod.string().nullable(),
   "private_message": zod.string().nullable(),
-  "command": zod.string().nullable()
+  "command": zod.string().nullable(),
+  "round_fp_delta": zod.number().optional().describe('Net FP change between consecutive published snapshots; absent when the baseline is unknown.'),
+  "round_flags_captured": zod.int().min(adminTeamTaskLogEntryRoundFlagsCapturedMin).optional(),
+  "round_flags_lost": zod.int().min(adminTeamTaskLogEntryRoundFlagsLostMin).optional(),
+  "round_checks": zod.int().min(adminTeamTaskLogEntryRoundChecksMin).optional(),
+  "round_checks_passed": zod.int().min(adminTeamTaskLogEntryRoundChecksPassedMin).optional()
 })
 
 export type AdminTeamTaskLogEntry = zod.input<typeof AdminTeamTaskLogEntry>;

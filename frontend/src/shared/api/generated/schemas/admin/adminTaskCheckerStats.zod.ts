@@ -15,6 +15,9 @@ export const adminTaskCheckerStatsCheckFailedMin = 0;
 
 export const adminTaskCheckerStatsCheckNoResultMin = 0;
 
+export const adminTaskCheckerStatsCheckTimedOutMin = 0;
+
+
 export const adminTaskCheckerStatsPutMaximumMin = 0;
 
 export const adminTaskCheckerStatsPutReportedMin = 0;
@@ -22,6 +25,9 @@ export const adminTaskCheckerStatsPutReportedMin = 0;
 export const adminTaskCheckerStatsPutFailedMin = 0;
 
 export const adminTaskCheckerStatsPutNoResultMin = 0;
+
+export const adminTaskCheckerStatsPutTimedOutMin = 0;
+
 
 export const adminTaskCheckerStatsGetMaximumMin = 0;
 
@@ -31,28 +37,50 @@ export const adminTaskCheckerStatsGetFailedMin = 0;
 
 export const adminTaskCheckerStatsGetNoResultMin = 0;
 
+export const adminTaskCheckerStatsGetTimedOutMin = 0;
+
+
 
 export const AdminTaskCheckerStats = zod.object({
   "task_id": zod.uuid(),
   "name": zod.string(),
   "check": zod.object({
-    "maximum": zod.int().min(adminTaskCheckerStatsCheckMaximumMin).describe('Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per workflow instead.'),
+    "maximum": zod.int().min(adminTaskCheckerStatsCheckMaximumMin).describe('Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the round zero preview it is the configured count per workflow.'),
     "reported": zod.int().min(adminTaskCheckerStatsCheckReportedMin).describe('Persisted action outcomes, including failures.'),
     "failed": zod.int().min(adminTaskCheckerStatsCheckFailedMin).describe('Reported outcomes other than UP.'),
-    "no_result": zod.int().min(adminTaskCheckerStatsCheckNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions.')
+    "no_result": zod.int().min(adminTaskCheckerStatsCheckNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence of a result is not a reachability signal.'),
+    "timed_out": zod.int().min(adminTaskCheckerStatsCheckTimedOutMin).optional().describe('Persisted action outcomes that timed out; this is a subset of reported and failed.'),
+    "statuses": zod.array(zod.object({
+      "status": zod.int(),
+      "count": zod.int().min(1)
+    })).optional().describe('Persisted outcomes counted by known status code, when available.'),
+    "failure_message": zod.string().optional().describe('Latest nonempty public error message for this action in the selected round or aggregate.')
   }),
   "put": zod.object({
-    "maximum": zod.int().min(adminTaskCheckerStatsPutMaximumMin).describe('Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per workflow instead.'),
+    "maximum": zod.int().min(adminTaskCheckerStatsPutMaximumMin).describe('Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the round zero preview it is the configured count per workflow.'),
     "reported": zod.int().min(adminTaskCheckerStatsPutReportedMin).describe('Persisted action outcomes, including failures.'),
     "failed": zod.int().min(adminTaskCheckerStatsPutFailedMin).describe('Reported outcomes other than UP.'),
-    "no_result": zod.int().min(adminTaskCheckerStatsPutNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions.')
+    "no_result": zod.int().min(adminTaskCheckerStatsPutNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence of a result is not a reachability signal.'),
+    "timed_out": zod.int().min(adminTaskCheckerStatsPutTimedOutMin).optional().describe('Persisted action outcomes that timed out; this is a subset of reported and failed.'),
+    "statuses": zod.array(zod.object({
+      "status": zod.int(),
+      "count": zod.int().min(1)
+    })).optional().describe('Persisted outcomes counted by known status code, when available.'),
+    "failure_message": zod.string().optional().describe('Latest nonempty public error message for this action in the selected round or aggregate.')
   }),
   "get": zod.object({
-    "maximum": zod.int().min(adminTaskCheckerStatsGetMaximumMin).describe('Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per workflow instead.'),
+    "maximum": zod.int().min(adminTaskCheckerStatsGetMaximumMin).describe('Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the round zero preview it is the configured count per workflow.'),
     "reported": zod.int().min(adminTaskCheckerStatsGetReportedMin).describe('Persisted action outcomes, including failures.'),
     "failed": zod.int().min(adminTaskCheckerStatsGetFailedMin).describe('Reported outcomes other than UP.'),
-    "no_result": zod.int().min(adminTaskCheckerStatsGetNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions.')
-  })
+    "no_result": zod.int().min(adminTaskCheckerStatsGetNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence of a result is not a reachability signal.'),
+    "timed_out": zod.int().min(adminTaskCheckerStatsGetTimedOutMin).optional().describe('Persisted action outcomes that timed out; this is a subset of reported and failed.'),
+    "statuses": zod.array(zod.object({
+      "status": zod.int(),
+      "count": zod.int().min(1)
+    })).optional().describe('Persisted outcomes counted by known status code, when available.'),
+    "failure_message": zod.string().optional().describe('Latest nonempty public error message for this action in the selected round or aggregate.')
+  }),
+  "diagnostic": zod.string().optional().describe('Latest recorded failed workflow diagnostic for this service, if available. Admin only.')
 })
 
 export type AdminTaskCheckerStats = zod.input<typeof AdminTaskCheckerStats>;

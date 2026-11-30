@@ -15,12 +15,21 @@ export const adminCheckerActionCountFailedMin = 0;
 
 export const adminCheckerActionCountNoResultMin = 0;
 
+export const adminCheckerActionCountTimedOutMin = 0;
+
+
 
 export const AdminCheckerActionCount = zod.object({
-  "maximum": zod.int().min(adminCheckerActionCountMaximumMin).describe('Maximum invocations from jobs scheduled so far. In the round zero preview, the configured count per workflow instead.'),
+  "maximum": zod.int().min(adminCheckerActionCountMaximumMin).describe('Maximum invocations in scheduled jobs. For -1 this is summed across current-game rounds; in the round zero preview it is the configured count per workflow.'),
   "reported": zod.int().min(adminCheckerActionCountReportedMin).describe('Persisted action outcomes, including failures.'),
   "failed": zod.int().min(adminCheckerActionCountFailedMin).describe('Reported outcomes other than UP.'),
-  "no_result": zod.int().min(adminCheckerActionCountNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions.')
+  "no_result": zod.int().min(adminCheckerActionCountNoResultMin).describe('Nominal invocations in finished jobs without a persisted outcome, including skipped actions. Absence of a result is not a reachability signal.'),
+  "timed_out": zod.int().min(adminCheckerActionCountTimedOutMin).optional().describe('Persisted action outcomes that timed out; this is a subset of reported and failed.'),
+  "statuses": zod.array(zod.object({
+    "status": zod.int(),
+    "count": zod.int().min(1)
+  })).optional().describe('Persisted outcomes counted by known status code, when available.'),
+  "failure_message": zod.string().optional().describe('Latest nonempty public error message for this action in the selected round or aggregate.')
 })
 
 export type AdminCheckerActionCount = zod.input<typeof AdminCheckerActionCount>;

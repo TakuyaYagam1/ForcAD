@@ -90,6 +90,46 @@ and owner credentials; verify health before resuming. Do not reset or rotate
 credentials, or leave old workers running with new credentials. See the
 [worker-host example](CONTROL.md#examples).
 
+## Inspect checker results
+
+In admin **Services**, select a team and a service under **Statistics**. The
+default covers all rounds in the current game session. Enter a round number
+to inspect only that round; clear the field to return to all rounds. Counts
+separate scheduled actions, reported verdicts, timeouts and settled actions
+without a result. Imported replays may have none of these execution logs.
+Select a service to see the published round history instead; a published
+status alone does not establish that a checker ran.
+
+In admin **Teams**, **Statistics** shows published SLA, FP and flags by
+team and service. Select one team to see completed-round deltas; filter by
+service and expand a round to see who submitted its flags. `−FP` is what
+opponents earned, not necessarily what the team lost. **Events** shows the
+recent feed for all teams or for the selected team as attacker or victim.
+
+The **Game** scoreboard opens the same completed-round history when you
+select a service cell. In **Teams**, scroll down to load older rounds.
+
+The checker log shows net FP and flag/check count changes between published
+round snapshots, not cumulative totals. Unpublished rounds and missing
+baselines show a dash where the change cannot be calculated.
+
+## Live scoreboard
+
+During a round, the public scoreboard displays confirmed FP, flag counts and
+checker results in the same WebSocket frame. The browser recalculates ranks
+from that frame; the score formula is unchanged. Completed-round history and
+admin views still use their existing data.
+
+The ticker samples PostgreSQL at most once per second across replicas and
+sends a frame only when its contents change. Redis holds the latest frame
+for reconnects; viewers do not trigger live database reads. A missed frame
+does not need replay because the next one contains the entire current table.
+
+**First Blood** marks the earliest accepted player-vs-player flag for each
+service in the current game session. It grants no bonus. The event stays
+pinned above the Events feed, and a drop marks the winning team and service
+on the public scoreboard. NPC captures never count.
+
 ## Flag submissions
 
 See the [flag submission contract](../api/routes/flag-submissions.yml) for

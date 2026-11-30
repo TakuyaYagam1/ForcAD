@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { russianStorageState } from "./e2e/support";
 
 const project = process.env.FORCAD_E2E_PROJECT;
 if (!project || !/^forcad-deployment-[a-z0-9][a-z0-9_-]*$/.test(project)) {
@@ -37,6 +38,7 @@ export default defineConfig({
   outputDir: process.env.FORCAD_E2E_OUTPUT_DIR || "./test-results",
   use: {
     baseURL,
+    storageState: russianStorageState(baseURL),
     browserName: "chromium",
     screenshot: "off",
     trace: "off",

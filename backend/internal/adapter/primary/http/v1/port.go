@@ -15,7 +15,7 @@ type GameService interface {
 	Runtime(ctx context.Context) (domain.RuntimeStatus, error)
 	Teams(ctx context.Context, public bool) ([]domain.Team, error)
 	Tasks(ctx context.Context, public bool) ([]domain.Task, error)
-	History(ctx context.Context, teamID uuid.UUID, taskID *uuid.UUID) ([]domain.Cell, error)
+	History(ctx context.Context, teamID uuid.UUID, taskID *uuid.UUID) ([]domain.HistoryCell, error)
 	PublicHistory(
 		ctx context.Context,
 		teamID uuid.UUID,

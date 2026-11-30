@@ -855,6 +855,142 @@ export function useGetClientCheckerLogs<TData = Awaited<ReturnType<typeof getCli
 
 
 /**
+ * Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+ * @summary Read the first accepted public flag capture for each service.
+ */
+export const getClientFirstBlood = (
+
+  signal?: AbortSignal
+) => {
+
+
+  return axiosMutator<PublicEvent[]>(
+    {
+      url: `/api/v1/client/first-blood/`,
+      method: 'GET',
+      signal
+    },
+  );
+}
+
+
+
+
+export const getGetClientFirstBloodQueryKey = () => {
+  return [
+    `/api/v1/client/first-blood/`
+  ] as const;
+}
+
+
+export const getGetClientFirstBloodQueryOptions = <TData = Awaited<ReturnType<typeof getClientFirstBlood>>, TError = unknown>( options?: {
+  query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData>>,
+}
+) => {
+
+  const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientFirstBloodQueryKey();
+
+
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientFirstBlood>>> = ({ signal }) => {
+    return getClientFirstBlood(signal)
+  };
+
+
+
+
+
+  return  {
+    queryKey,
+    queryFn,
+    ...queryOptions
+  } as UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetClientFirstBloodQueryResult = NonNullable<Awaited<ReturnType<typeof getClientFirstBlood>>>
+export type GetClientFirstBloodQueryError = unknown
+
+
+/**
+ * Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+ * @summary Read the first accepted public flag capture for each service.
+ */
+export function useGetClientFirstBlood<TData = Awaited<ReturnType<typeof getClientFirstBlood>>, TError = unknown>(
+  options: {
+    query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientFirstBlood>>,
+          TError,
+          Awaited<ReturnType<typeof getClientFirstBlood>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+ * @summary Read the first accepted public flag capture for each service.
+ */
+export function useGetClientFirstBlood<TData = Awaited<ReturnType<typeof getClientFirstBlood>>, TError = unknown>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientFirstBlood>>,
+          TError,
+          Awaited<ReturnType<typeof getClientFirstBlood>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+ * @summary Read the first accepted public flag capture for each service.
+ */
+export function useGetClientFirstBlood<TData = Awaited<ReturnType<typeof getClientFirstBlood>>, TError = unknown>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData>>,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns one earliest accepted player-versus-player flag event per service in the current game generation, oldest first. The response uses the public event fields and excludes NPC and self captures.
+ * @summary Read the first accepted public flag capture for each service.
+ */
+export function useGetClientFirstBlood<TData = Awaited<ReturnType<typeof getClientFirstBlood>>, TError = unknown>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFirstBlood>>, TError, TData>>,
+  }
+  , queryClient?: QueryClient
+):  UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+
+  const queryOptions = getGetClientFirstBloodQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Read recent public events or events after a cursor.
  */
 export const getClientEvents = (

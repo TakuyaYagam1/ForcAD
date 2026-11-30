@@ -678,13 +678,38 @@ func (s *AdminCheckerActionCount) encodeFields(e *jx.Encoder) {
 		e.FieldStart("no_result")
 		e.Int64(s.NoResult)
 	}
+	{
+		if s.TimedOut.Set {
+			e.FieldStart("timed_out")
+			s.TimedOut.Encode(e)
+		}
+	}
+	{
+		if s.Statuses != nil {
+			e.FieldStart("statuses")
+			e.ArrStart()
+			for _, elem := range s.Statuses {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.FailureMessage.Set {
+			e.FieldStart("failure_message")
+			s.FailureMessage.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfAdminCheckerActionCount = [4]string{
+var jsonFieldsNameOfAdminCheckerActionCount = [7]string{
 	0: "maximum",
 	1: "reported",
 	2: "failed",
 	3: "no_result",
+	4: "timed_out",
+	5: "statuses",
+	6: "failure_message",
 }
 
 // Decode decodes AdminCheckerActionCount from json.
@@ -743,6 +768,43 @@ func (s *AdminCheckerActionCount) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"no_result\"")
+			}
+		case "timed_out":
+			if err := func() error {
+				s.TimedOut.Reset()
+				if err := s.TimedOut.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"timed_out\"")
+			}
+		case "statuses":
+			if err := func() error {
+				s.Statuses = make([]AdminCheckerStatusCount, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AdminCheckerStatusCount
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Statuses = append(s.Statuses, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"statuses\"")
+			}
+		case "failure_message":
+			if err := func() error {
+				s.FailureMessage.Reset()
+				if err := s.FailureMessage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"failure_message\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -938,6 +1000,121 @@ func (s *AdminCheckerStats) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AdminCheckerStats) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AdminCheckerStatusCount) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AdminCheckerStatusCount) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("status")
+		e.Int32(s.Status)
+	}
+	{
+		e.FieldStart("count")
+		e.Int64(s.Count)
+	}
+}
+
+var jsonFieldsNameOfAdminCheckerStatusCount = [2]string{
+	0: "status",
+	1: "count",
+}
+
+// Decode decodes AdminCheckerStatusCount from json.
+func (s *AdminCheckerStatusCount) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AdminCheckerStatusCount to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "status":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.Status = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int64()
+				s.Count = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AdminCheckerStatusCount")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAdminCheckerStatusCount) {
+					name = jsonFieldsNameOfAdminCheckerStatusCount[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{
+			Fields: failures,
+		}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AdminCheckerStatusCount) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AdminCheckerStatusCount) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -2085,14 +2262,21 @@ func (s *AdminTaskCheckerStats) encodeFields(e *jx.Encoder) {
 		e.FieldStart("get")
 		s.Get.Encode(e)
 	}
+	{
+		if s.Diagnostic.Set {
+			e.FieldStart("diagnostic")
+			s.Diagnostic.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfAdminTaskCheckerStats = [5]string{
+var jsonFieldsNameOfAdminTaskCheckerStats = [6]string{
 	0: "task_id",
 	1: "name",
 	2: "check",
 	3: "put",
 	4: "get",
+	5: "diagnostic",
 }
 
 // Decode decodes AdminTaskCheckerStats from json.
@@ -2155,6 +2339,16 @@ func (s *AdminTaskCheckerStats) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"get\"")
+			}
+		case "diagnostic":
+			if err := func() error {
+				s.Diagnostic.Reset()
+				if err := s.Diagnostic.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"diagnostic\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -3117,6 +3311,36 @@ func (s *AdminTeamTaskLogEntry) encodeFields(e *jx.Encoder) {
 		e.FieldStart("command")
 		s.Command.Encode(e)
 	}
+	{
+		if s.RoundFpDelta.Set {
+			e.FieldStart("round_fp_delta")
+			s.RoundFpDelta.Encode(e)
+		}
+	}
+	{
+		if s.RoundFlagsCaptured.Set {
+			e.FieldStart("round_flags_captured")
+			s.RoundFlagsCaptured.Encode(e)
+		}
+	}
+	{
+		if s.RoundFlagsLost.Set {
+			e.FieldStart("round_flags_lost")
+			s.RoundFlagsLost.Encode(e)
+		}
+	}
+	{
+		if s.RoundChecks.Set {
+			e.FieldStart("round_checks")
+			s.RoundChecks.Encode(e)
+		}
+	}
+	{
+		if s.RoundChecksPassed.Set {
+			e.FieldStart("round_checks_passed")
+			s.RoundChecksPassed.Encode(e)
+		}
+	}
 	for k, elem := range s.AdditionalProps {
 		e.FieldStart(k)
 
@@ -3126,7 +3350,7 @@ func (s *AdminTeamTaskLogEntry) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminTeamTaskLogEntry = [14]string{
+var jsonFieldsNameOfAdminTeamTaskLogEntry = [19]string{
 	0:  "id",
 	1:  "round",
 	2:  "team_id",
@@ -3141,6 +3365,11 @@ var jsonFieldsNameOfAdminTeamTaskLogEntry = [14]string{
 	11: "public_message",
 	12: "private_message",
 	13: "command",
+	14: "round_fp_delta",
+	15: "round_flags_captured",
+	16: "round_flags_lost",
+	17: "round_checks",
+	18: "round_checks_passed",
 }
 
 // Decode decodes AdminTeamTaskLogEntry from json.
@@ -3148,7 +3377,7 @@ func (s *AdminTeamTaskLogEntry) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode AdminTeamTaskLogEntry to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 	s.AdditionalProps = map[string]jx.Raw{}
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
@@ -3309,6 +3538,56 @@ func (s *AdminTeamTaskLogEntry) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"command\"")
 			}
+		case "round_fp_delta":
+			if err := func() error {
+				s.RoundFpDelta.Reset()
+				if err := s.RoundFpDelta.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_fp_delta\"")
+			}
+		case "round_flags_captured":
+			if err := func() error {
+				s.RoundFlagsCaptured.Reset()
+				if err := s.RoundFlagsCaptured.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_flags_captured\"")
+			}
+		case "round_flags_lost":
+			if err := func() error {
+				s.RoundFlagsLost.Reset()
+				if err := s.RoundFlagsLost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_flags_lost\"")
+			}
+		case "round_checks":
+			if err := func() error {
+				s.RoundChecks.Reset()
+				if err := s.RoundChecks.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_checks\"")
+			}
+		case "round_checks_passed":
+			if err := func() error {
+				s.RoundChecksPassed.Reset()
+				if err := s.RoundChecksPassed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"round_checks_passed\"")
+			}
 		default:
 			var elem jx.Raw
 			if err := func() error {
@@ -3329,9 +3608,10 @@ func (s *AdminTeamTaskLogEntry) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
 		0b00111111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

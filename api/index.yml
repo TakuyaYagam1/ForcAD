@@ -19,6 +19,8 @@ paths:
     "$ref": "./routes/client-teams-by-team-id.yml"
   "/api/v1/client/teams/{team_id}/tasks/{task_id}/logs/":
     "$ref": "./routes/client-checker-logs.yml"
+  "/api/v1/client/first-blood/":
+    "$ref": "./routes/client-first-blood.yml"
   "/api/v1/client/events/":
     "$ref": "./routes/client-events.yml"
   "/api/v1/client/ctftime/":

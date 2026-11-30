@@ -1,0 +1,231 @@
+.admin-entities-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.admin-statistics {
+  min-width: 0;
+  font-size: 1rem;
+}
+
+.admin-statistics h2 {
+  margin: 0 0 16px;
+  color: var(--ivory);
+  font: 400 1.75rem/1.2 "Spectral", serif;
+}
+
+.admin-statistics__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-statistics .admin-statistics__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+
+.admin-statistics__toolbar select,
+.admin-statistics__toolbar input,
+.admin-statistics__toolbar button {
+  max-width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101f2e;
+  color: var(--ivory);
+  font-size: 1rem;
+}
+
+.admin-statistics__toolbar select {
+  inline-size: min(100%, 17rem);
+  color-scheme: dark;
+}
+
+.admin-statistics__toolbar select option {
+  background-color: #101f2e;
+  color: var(--ivory);
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .admin-statistics__toolbar select,
+  .admin-statistics__toolbar select::picker(select) {
+    appearance: base-select;
+  }
+
+  .admin-statistics__toolbar select::picker(select) {
+    max-block-size: 20rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background-color: #101f2e;
+    color: var(--ivory);
+  }
+
+  .admin-statistics__toolbar select option {
+    padding: 7px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-statistics__toolbar select option:is(:checked, :focus-visible, :hover) {
+    background-color: #1e3650;
+  }
+}
+
+.admin-statistics__toolbar button:hover {
+  border-color: var(--brand-primary);
+}
+
+.admin-statistics__hint {
+  margin: 0 0 12px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.admin-statistics__history {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.admin-statistics__history table {
+  width: 100%;
+  min-width: 20rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-statistics__history :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-statistics__history th:first-child {
+  text-align: left;
+}
+
+.admin-statistics__history thead th {
+  position: sticky;
+  top: 0;
+  background: #101f2e;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.admin-statistics--teams {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-statistics--teams .admin-statistics__tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: 0;
+}
+
+.admin-statistics__tabs .admin-statistics__toolbar {
+  margin-block-end: 0;
+}
+
+.admin-statistics__tab-list {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+}
+
+.admin-statistics__tab-list [data-state="active"] {
+  background: #1e3650;
+  color: var(--ivory);
+}
+
+.admin-statistics--teams .admin-statistics__tab-panel {
+  margin-block-start: 0;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.admin-statistics--teams .admin-statistics__history {
+  max-height: none;
+  overflow: visible;
+}
+
+.admin-statistics__team-services th:nth-child(2),
+.admin-statistics__team-services td:nth-child(2) {
+  text-align: left;
+}
+
+.admin-statistics__metrics th[scope="row"] {
+  max-inline-size: 17rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-statistics__recent-captures {
+  margin-block-end: 12px;
+}
+
+.admin-statistics__recent-captures summary {
+  margin-block-end: 6px;
+  color: var(--ivory);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.admin-statistics__events .events-list {
+  gap: 6px;
+  margin-block-start: 0;
+}
+
+.admin-statistics__events .event-item,
+.admin-statistics__recent-captures .event-item {
+  min-height: auto;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  gap: 12px;
+}
+
+.admin-statistics__events .event-sentence,
+.admin-statistics__recent-captures .event-sentence {
+  font-size: 1rem;
+}
+
+@media (min-width: 801px) {
+  .admin-entities-layout--teams {
+    align-items: stretch;
+  }
+
+  .admin-statistics--teams {
+    contain: size;
+    min-block-size: 22rem;
+  }
+
+  .admin-statistics__tab-panel:not([hidden]):has(> .checker-round-summary),
+  .admin-statistics__tab-panel > .checker-round-summary {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .admin-statistics__tab-panel > .checker-round-summary,
+  .admin-statistics__tab-panel > .checker-round-summary .checker-round-list {
+    flex: 1;
+    min-block-size: 0;
+    max-block-size: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .admin-entities-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

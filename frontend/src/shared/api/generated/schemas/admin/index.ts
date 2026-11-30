@@ -14,6 +14,7 @@ export * from './adminBulkDeactivateRequest.zod';
 export * from './adminBulkDeactivateResult.zod';
 export * from './adminCheckerActionCount.zod';
 export * from './adminCheckerStats.zod';
+export * from './adminCheckerStatusCount.zod';
 export * from './adminGameSettings.zod';
 export * from './adminGameSettingsUpdate.zod';
 export * from './adminLoginBody.zod';

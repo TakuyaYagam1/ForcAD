@@ -13,6 +13,7 @@ import (
 type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
+
 var _ RawHandler = UnimplementedHandler{}
 
 // ActivateAdminTasks implements activateAdminTasks operation.
@@ -153,7 +154,7 @@ func (UnimplementedHandler) ExportAdminBackup(ctx context.Context, params Export
 
 // GetAdminCheckerStats implements getAdminCheckerStats operation.
 //
-// Count checker actions for one team and round in the current game session.
+// Read checker counts and outcomes for one team in the current game, optionally scoped to a round.
 //
 // GET /api/v1/admin/checker-stats/
 func (UnimplementedHandler) GetAdminCheckerStats(ctx context.Context, params GetAdminCheckerStatsParams) (r GetAdminCheckerStatsRes, _ error) {
@@ -293,6 +294,17 @@ func (UnimplementedHandler) GetClientCtftimeScoreboard(ctx context.Context) (r G
 //
 // GET /api/v1/client/events/
 func (UnimplementedHandler) GetClientEvents(ctx context.Context, params GetClientEventsParams) (r GetClientEventsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetClientFirstBlood implements getClientFirstBlood operation.
+//
+// Returns one earliest accepted player-versus-player flag event per service in the current game
+// generation, oldest first. The response uses the public event fields and excludes NPC and self
+// captures.
+//
+// GET /api/v1/client/first-blood/
+func (UnimplementedHandler) GetClientFirstBlood(ctx context.Context) (r []PublicEvent, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

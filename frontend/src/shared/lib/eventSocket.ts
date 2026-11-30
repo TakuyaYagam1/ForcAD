@@ -12,6 +12,7 @@ interface SocketEventMap {
   connect_error: Error;
   init_scoreboard: EventData<"init_scoreboard">;
   update_scoreboard: EventData<"update_scoreboard">;
+  live_scoreboard: EventData<"live_scoreboard">;
   flag_stolen: EventData<"flag_stolen">;
   admin_message: EventData<"admin_message">;
 }

@@ -41,18 +41,20 @@ interface ScoreboardTableProps {
   teams: ScoreboardTeam[];
   tasks: ScoreboardTask[];
   teamTasks: ScoreboardTeamTask[];
+  firstBloodWinners: ReadonlyMap<string, string>;
   onTeamClick?: (teamId: string) => void;
   onTaskClick?: (taskId: string) => void;
-  onCellClick?: (teamId: string, taskId: string) => void;
+  admin: boolean;
 }
 
 export function ScoreboardTable({
   teams,
   tasks,
   teamTasks,
+  firstBloodWinners,
   onTeamClick,
   onTaskClick,
-  onCellClick,
+  admin,
 }: ScoreboardTableProps) {
   const { t } = useTranslation("public");
   const navigate = useNavigate();
@@ -62,7 +64,7 @@ export function ScoreboardTable({
   });
   const frameRef = useRef<HTMLDivElement>(null);
   const previewLarge =
-    !onCellClick &&
+    !admin &&
     ["127.0.0.1", "localhost"].includes(window.location.hostname) &&
     new URLSearchParams(search).get("preview") === "large";
 
@@ -107,7 +109,7 @@ export function ScoreboardTable({
           <caption className="sr-only">
             {t("scoreboard.table.caption")}
           </caption>
-          {onCellClick && (
+          {admin && (
             <colgroup>
               <col style={{
                 width: "74px"
@@ -196,6 +198,7 @@ export function ScoreboardTable({
                         <ServiceCell
                           teamId={team.id}
                           taskId={task.id}
+                          firstBlood={firstBloodWinners.get(task.id) === team.id}
                           motionEpoch={motionEpoch}
                           value={
                             previewLarge && rank === 1 && taskIndex === 0 && value
@@ -208,13 +211,6 @@ export function ScoreboardTable({
                               : value
                           }
                           name={`${team.name} · ${task.name}`}
-                          onClick={
-                            onCellClick
-                              ? () => {
-                                return onCellClick(team.id, task.id)
-                              }
-                              : undefined
-                          }
                         />
                       </td>
                     );

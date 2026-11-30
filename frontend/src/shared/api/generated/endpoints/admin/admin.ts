@@ -1518,7 +1518,7 @@ export const useDeleteAdminTask = <TError = ApiError,
   return useMutation(getDeleteAdminTaskMutationOptions(options), queryClient);
 }
 /**
- * @summary Count checker actions for one team and round in the current game session.
+ * @summary Read checker counts and outcomes for one team in the current game, optionally scoped to a round.
  */
 export const getAdminCheckerStats = (
   params: GetAdminCheckerStatsParams,
@@ -1578,7 +1578,7 @@ export type GetAdminCheckerStatsQueryResult = NonNullable<Awaited<ReturnType<typ
 export type GetAdminCheckerStatsQueryError = ApiError
 
 
-/** @summary Count checker actions for one team and round in the current game session. */
+/** @summary Read checker counts and outcomes for one team in the current game, optionally scoped to a round. */
 export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdminCheckerStats>>, TError = ApiError>(
  params: GetAdminCheckerStatsParams, options: {
    query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerStats>>, TError, TData>> & Pick<
@@ -1593,7 +1593,7 @@ export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdm
   ):  DefinedUseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>
   }
-/** @summary Count checker actions for one team and round in the current game session. */
+/** @summary Read checker counts and outcomes for one team in the current game, optionally scoped to a round. */
 export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdminCheckerStats>>, TError = ApiError>(
  params: GetAdminCheckerStatsParams, options?: {
    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerStats>>, TError, TData>> & Pick<
@@ -1608,7 +1608,7 @@ export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdm
   ):  UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>
   }
-/** @summary Count checker actions for one team and round in the current game session. */
+/** @summary Read checker counts and outcomes for one team in the current game, optionally scoped to a round. */
 export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdminCheckerStats>>, TError = ApiError>(
  params: GetAdminCheckerStatsParams, options?: {
    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerStats>>, TError, TData>>,
@@ -1617,7 +1617,7 @@ export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdm
   ):  UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>
   }
-/** @summary Count checker actions for one team and round in the current game session. */
+/** @summary Read checker counts and outcomes for one team in the current game, optionally scoped to a round. */
 export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdminCheckerStats>>, TError = ApiError>(
   params: GetAdminCheckerStatsParams, options?: {
     query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerStats>>, TError, TData>>,
