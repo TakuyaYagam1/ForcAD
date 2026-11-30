@@ -18,15 +18,19 @@ const (
 // NewMetricsHandler creates a bounded handler for the network counters.
 func NewMetricsHandler(ctx context.Context, inventory Inventory, lister CounterLister) (http.Handler, error) {
 	const location = "nftables.NewMetricsHandler"
+
 	if ctx == nil {
 		return nil, fmt.Errorf("%s - parent context is required", location)
 	}
+
 	if lister == nil {
 		return nil, fmt.Errorf("%s - counter lister is required", location)
 	}
+
 	if err := validateInventory(inventory); err != nil {
 		return nil, fmt.Errorf("%s - validate inventory: %w", location, err)
 	}
+
 	return &metricsHandler{
 		parent:    ctx,
 		inventory: inventory,
@@ -65,12 +69,15 @@ func (handler *metricsHandler) ServeHTTP(writer http.ResponseWriter, request *ht
 		http.Error(writer, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+
 	started := time.Now()
+
 	select {
 	case handler.inFlight <- struct{}{}:
 		defer func() {
 			<-handler.inFlight
 		}()
+
 		handler.writeMetrics(writer, request, handler.scrape(request.Context(), started))
 	default:
 		handler.writeMetrics(writer, request, scrapeSnapshot{
@@ -83,23 +90,30 @@ func (handler *metricsHandler) scrape(requestContext context.Context, started ti
 	snapshot := scrapeSnapshot{
 		teams: make([]teamSample, len(handler.inventory.Teams)),
 	}
+
 	for index, team := range handler.inventory.Teams {
 		snapshot.teams[index].teamIP = team.TeamIP
 	}
+
 	ctx, cancel := context.WithTimeout(requestContext, scrapeTimeout)
 	stopParent := context.AfterFunc(handler.parent, cancel) //nolint:contextcheck // Both the server lifetime and request context must cancel this scrape.
+
 	defer func() {
 		stopParent()
 		cancel()
 	}()
 
 	data, err := handler.lister.ListCounters(ctx)
+
 	if err == nil {
 		var values map[counterLabel]counterValue
+
 		values, snapshot.success, err = parseNftCounters(data, handler.inventory)
+
 		if err == nil {
 			for index := range snapshot.teams {
 				teamIP := snapshot.teams[index].teamIP
+
 				if value, ok := values[counterLabel{
 					teamIP:    teamIP,
 					direction: "rx",
@@ -107,6 +121,7 @@ func (handler *metricsHandler) scrape(requestContext context.Context, started ti
 					snapshot.teams[index].receive = value
 					snapshot.teams[index].hasReceive = true
 				}
+
 				if value, ok := values[counterLabel{
 					teamIP:    teamIP,
 					direction: "tx",
@@ -117,25 +132,31 @@ func (handler *metricsHandler) scrape(requestContext context.Context, started ti
 			}
 		}
 	}
+
 	if snapshot.success {
 		if sourceData, sourceErr := handler.lister.ListSources(ctx); sourceErr == nil {
 			snapshot.sources, snapshot.sourceSuccess, _ = parseNftSources(sourceData, handler.inventory)
 		}
 	}
+
 	relayData, relayErr := handler.lister.ListRelayAttempts(ctx)
+
 	if relayErr == nil {
 		snapshot.relayAttempts, snapshot.relaySuccess, _ = parseNftRelayAttempts(relayData, handler.inventory)
 	}
+
 	snapshot.duration = time.Since(started).Seconds()
 	return snapshot
 }
 
 func (handler *metricsHandler) writeMetrics(writer http.ResponseWriter, request *http.Request, snapshot scrapeSnapshot) {
 	registry := prometheus.NewRegistry()
+
 	if err := registry.Register(newSnapshotCollector(snapshot)); err != nil {
 		http.Error(writer, "could not register network metrics", http.StatusInternalServerError)
 		return
 	}
+
 	promhttp.HandlerFor(registry, promhttp.HandlerOpts{}).ServeHTTP(writer, request)
 }
 
@@ -187,37 +208,47 @@ func (collector *snapshotCollector) Describe(ch chan<- *prometheus.Desc) {
 
 func (collector *snapshotCollector) Collect(ch chan<- prometheus.Metric) {
 	success := 0.0
+
 	if collector.snapshot.success {
 		success = 1
 	}
+
 	ch <- prometheus.MustNewConstMetric(collector.success, prometheus.GaugeValue, success)
 	sourceSuccess := 0.0
+
 	if collector.snapshot.sourceSuccess {
 		sourceSuccess = 1
 	}
+
 	ch <- prometheus.MustNewConstMetric(collector.sourceSuccess, prometheus.GaugeValue, sourceSuccess)
 	relaySuccess := 0.0
+
 	if collector.snapshot.relaySuccess {
 		relaySuccess = 1
 	}
+
 	ch <- prometheus.MustNewConstMetric(collector.relaySuccess, prometheus.GaugeValue, relaySuccess)
 	ch <- prometheus.MustNewConstMetric(collector.duration, prometheus.GaugeValue, collector.snapshot.duration)
+
 	for _, team := range collector.snapshot.teams {
 		if team.hasReceive {
 			ch <- prometheus.MustNewConstMetric(collector.receiveBytes, prometheus.CounterValue, float64(team.receive.bytes), team.teamIP)
 			ch <- prometheus.MustNewConstMetric(collector.receivePackets, prometheus.CounterValue, float64(team.receive.packets), team.teamIP)
 		}
+
 		if team.hasTransmit {
 			ch <- prometheus.MustNewConstMetric(collector.transmitBytes, prometheus.CounterValue, float64(team.transmit.bytes), team.teamIP)
 			ch <- prometheus.MustNewConstMetric(collector.transmitPackets, prometheus.CounterValue, float64(team.transmit.packets), team.teamIP)
 		}
 	}
+
 	if collector.snapshot.sourceSuccess {
 		for _, source := range collector.snapshot.sources {
 			ch <- prometheus.MustNewConstMetric(collector.sourceBytes, prometheus.CounterValue, float64(source.value.bytes), source.sourceIP, source.teamIP)
 			ch <- prometheus.MustNewConstMetric(collector.sourcePackets, prometheus.CounterValue, float64(source.value.packets), source.sourceIP, source.teamIP)
 		}
 	}
+
 	if collector.snapshot.relaySuccess {
 		for _, attempt := range collector.snapshot.relayAttempts {
 			ch <- prometheus.MustNewConstMetric(collector.relayPackets, prometheus.CounterValue, float64(attempt.packets), attempt.sourceTeamIP, attempt.teamIP)

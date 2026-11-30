@@ -13,14 +13,18 @@ func handleControlHelp(args []string, out io.Writer) (bool, error) {
 		if err := writeControlHelp(out, args); err != nil {
 			return true, fmt.Errorf("%s - write help: %w", location, err)
 		}
+
 		return true, nil
 	}
+
 	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
 		if err := writeControlHelp(out, []string{"help", args[0]}); err != nil {
 			return true, fmt.Errorf("%s - %w", location, err)
 		}
+
 		return true, flag.ErrHelp
 	}
+
 	return false, nil
 }
 
@@ -77,17 +81,23 @@ func canonicalControlCommand(command string) string {
 
 func writeControlHelp(out io.Writer, args []string) error {
 	const location = "bootstrap.writeControlHelp"
+
 	text := controlHelp
+
 	if len(args) > 1 {
 		usage, ok := controlUsage(canonicalControlCommand(args[1]))
+
 		if !ok || args[0] != "help" || len(args) != 2 {
 			return fmt.Errorf("%s - use help [COMMAND] with a known command", location)
 		}
+
 		text = "Usage: ./control.sh " + usage + "\nSee docs/CONTROL.md for behavior and examples.\n"
 	}
+
 	if _, err := io.WriteString(out, text); err != nil {
 		return fmt.Errorf("%s - write command help: %w", location, err)
 	}
+
 	return nil
 }
 

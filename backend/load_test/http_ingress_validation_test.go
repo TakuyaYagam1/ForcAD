@@ -26,9 +26,11 @@ func TestHTTPIngressModeAndOriginGuards(t *testing.T) {
 			t.Fatalf("default transport changed: %s %v", got, err)
 		}
 	}
+
 	if mode, err := parseHTTPIngressTransport("direct", "linux", "unix:///var/run/docker.sock", ""); mode != "direct" || err != nil {
 		t.Fatal("valid native direct transport rejected")
 	}
+
 	for _, setting := range [][4]string{
 		{"bad", "linux", "unix:///var/run/docker.sock", ""},
 		{"direct", "windows", "unix:///var/run/docker.sock", ""},
@@ -40,6 +42,7 @@ func TestHTTPIngressModeAndOriginGuards(t *testing.T) {
 			t.Fatalf("unsafe ingress settings accepted: %v", setting)
 		}
 	}
+
 	for _, origin := range []string{
 		"http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:65536", "http://127.0.0.1:08080",
 		"http://localhost:8080", "http://[::1]:8080", "http://[127.0.0.1]:8080", "http://172.20.0.2:8080",
@@ -50,7 +53,9 @@ func TestHTTPIngressModeAndOriginGuards(t *testing.T) {
 			t.Fatalf("unsafe logical origin accepted: %s", origin)
 		}
 	}
+
 	t.Setenv("LOAD_HTTP_INGRESS_TRANSPORT", "bad")
+
 	if _, err := prepareHTTPIngress(t.Context(), nil, t.TempDir()); err == nil {
 		t.Fatal("unknown mode did not fail before Docker or deployment access")
 	}
@@ -59,9 +64,11 @@ func TestHTTPIngressModeAndOriginGuards(t *testing.T) {
 func httpIngressFixture(tb testing.TB) (*url.URL, httpIngressContainer) {
 	tb.Helper()
 	origin, err := httpIngressOrigin("http://127.0.0.1:45678")
+
 	if err != nil {
 		tb.Fatal(err)
 	}
+
 	return origin, httpIngressContainer{
 		ID:      strings.Repeat("a", 64),
 		Project: "forcad-deployment-test",
@@ -81,18 +88,22 @@ func httpIngressFixture(tb testing.TB) (*url.URL, httpIngressContainer) {
 func encodeHTTPIngress(tb testing.TB, container httpIngressContainer) []byte {
 	tb.Helper()
 	data, err := json.Marshal(container)
+
 	if err != nil {
 		tb.Fatal(err)
 	}
+
 	return data
 }
 
 func TestHTTPIngressRequiresExactOwnedNginxAndPublishedPort(t *testing.T) {
 	origin, container := httpIngressFixture(t)
 	route, err := decodeHTTPIngress(container.Project, container.ID, origin, encodeHTTPIngress(t, container))
+
 	if err != nil || route.metadata.NginxEndpoint != "172.21.0.2:8080" || route.logicalHost != origin.Host || route.metadata.PublishedEndpoint != origin.Host {
 		t.Fatalf("valid owned route rejected: %+v %v", route, err)
 	}
+
 	for _, mutate := range []func(c *httpIngressContainer){
 		func(c *httpIngressContainer) {
 			c.Project = "production"
@@ -142,10 +153,12 @@ func TestHTTPIngressRequiresExactOwnedNginxAndPublishedPort(t *testing.T) {
 	} {
 		origin, bad := httpIngressFixture(t)
 		mutate(&bad)
+
 		if _, err := decodeHTTPIngress(container.Project, container.ID, origin, encodeHTTPIngress(t, bad)); err == nil {
 			t.Fatalf("unsafe Nginx route admitted: %+v", bad)
 		}
 	}
+
 	for _, data := range [][]byte{[]byte("bad"), []byte("null"), append(encodeHTTPIngress(t, container), encodeHTTPIngress(t, container)...)} {
 		if _, err := decodeHTTPIngress(container.Project, container.ID, origin, data); err == nil {
 			t.Fatal("malformed or extra Nginx inspect admitted")
@@ -186,33 +199,46 @@ func TestHTTPIngressInspectTemplateAndMetadataContainNoEnvironment(t *testing.T)
 			return string(data), err
 		},
 	}).Parse(httpIngressInspectFormat))
+
 	var output bytes.Buffer
+
 	if err := inspect.Execute(&output, fixture); err != nil {
 		t.Fatal(err)
 	}
+
 	route, err := decodeHTTPIngress(container.Project, container.ID, origin, output.Bytes())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	metadata, err := json.Marshal(route.metadata)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if strings.Contains(output.String()+string(metadata), "SECRET") || strings.Contains(output.String()+string(metadata), "must-not-appear") {
 		t.Fatal("projected Nginx ownership leaked environment")
 	}
+
 	t.Setenv("LOAD_HTTP_INGRESS_TRANSPORT", "published")
 	directory := t.TempDir()
+
 	if _, err := prepareHTTPIngress(t.Context(), &deployment{
 		origin: origin.String(),
 	}, directory); err != nil {
 		t.Fatal(err)
 	}
+
 	data, err := os.ReadFile(filepath.Join(directory, "http-ingress.json"))
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var saved httpIngressMetadata
+
 	if err := json.Unmarshal(data, &saved); err != nil || saved.Transport != "published" || saved.LogicalOrigin != origin.String() || saved.ContainerID != "" {
 		t.Fatalf("published metadata changed or invented ownership: %+v %v", saved, err)
 	}
@@ -220,19 +246,25 @@ func TestHTTPIngressInspectTemplateAndMetadataContainNoEnvironment(t *testing.T)
 
 func TestHTTPIngressDirectDialPreservesHTTPRequests(t *testing.T) {
 	const logicalOrigin = "http://127.0.0.1:45678"
+
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method, func(t *testing.T) {
 			var received atomic.Int64
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, err := io.ReadAll(r.Body)
+
 				if err != nil || r.Method != method || r.Host != "127.0.0.1:45678" || r.URL.RequestURI() != "/flags?load_request=7" ||
 					r.Header.Get("Authorization") != "test-token" || r.Header.Get("Origin") != logicalOrigin || string(body) != `["test-flag"]` {
 					t.Error("direct dial changed the logical HTTP request")
 				}
+
 				received.Add(1)
 				_, _ = io.WriteString(w, "{}")
 			}))
+
 			defer server.Close()
+
 			route := &httpIngressRoute{
 				logicalHost: "127.0.0.1:45678",
 				metadata: httpIngressMetadata{
@@ -257,16 +289,20 @@ func TestHTTPIngressDirectDialPreservesHTTPRequests(t *testing.T) {
 				}),
 				validate: validateRead(false),
 			})
+
 			if received.Load() == 0 || report.Failures != 0 || report.HTTPIngressTransport != "direct" {
 				t.Fatalf("direct HTTP attack failed: received=%d report=%+v", received.Load(), report)
 			}
+
 			for _, target := range [][2]string{{"udp", route.logicalHost}, {"tcp4", route.logicalHost}, {"tcp", "127.0.0.1:45679"}, {"tcp", "example.test:80"}} {
 				if conn, err := route.dialContext(t.Context(), target[0], target[1]); conn != nil || err == nil {
 					t.Fatal("direct dial accepted an unexpected logical target")
 				}
 			}
+
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
+
 			if _, err := route.dialContext(ctx, "tcp", route.logicalHost); !errors.Is(err, context.Canceled) {
 				t.Fatalf("direct dial lost cancellation: %v", err)
 			}
@@ -276,15 +312,20 @@ func TestHTTPIngressDirectDialPreservesHTTPRequests(t *testing.T) {
 
 func TestHTTPIngressDirectKeepsRedirectsDisabled(t *testing.T) {
 	var followed atomic.Int64
+
 	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		followed.Add(1)
 		_, _ = io.WriteString(w, "{}")
 	}))
+
 	defer destination.Close()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, destination.URL, http.StatusFound)
 	}))
+
 	defer server.Close()
+
 	route := &httpIngressRoute{
 		logicalHost: "127.0.0.1:45678",
 		metadata: httpIngressMetadata{
@@ -305,6 +346,7 @@ func TestHTTPIngressDirectKeepsRedirectsDisabled(t *testing.T) {
 			return nil
 		},
 	})
+
 	if followed.Load() != 0 || report.Statuses["302"] == 0 || report.TransportErrorsTotal != 0 {
 		t.Fatalf("direct transport changed redirect policy: followed=%d report=%+v", followed.Load(), report)
 	}

@@ -22,24 +22,31 @@ func errorHandler(logger *slog.Logger) api.ErrorHandler {
 		err error,
 	) {
 		status, message, mapped := commonRequestError(err)
+
 		if !mapped {
 			status, message, mapped = flagRequestError(err, w)
 		}
+
 		if !mapped {
 			status, message, mapped = requestLimitError(err)
 		}
+
 		if !mapped {
 			status, message, mapped = ogenRequestError(err, r.URL.Path)
 		}
+
 		if !mapped {
 			status, message = http.StatusServiceUnavailable, "Service temporarily unavailable"
 		}
+
 		if status >= 500 && ctx.Err() == nil {
 			logger.Error("request failed", "path", r.URL.Path, "error", err)
 		}
+
 		if status == http.StatusServiceUnavailable {
 			w.Header().Set("Retry-After", "1")
 		}
+
 		middleware.WriteError(w, status, api.ApiError{
 			Error: message,
 		})
@@ -49,6 +56,7 @@ func errorHandler(logger *slog.Logger) api.ErrorHandler {
 func commonRequestError(err error) (int, string, bool) {
 	var validation *domain.ValidationError
 	var state *domain.StateError
+
 	switch {
 	case errors.Is(err, usecase.ErrInvalidCSRF):
 		return http.StatusForbidden, "Invalid CSRF token", true
@@ -99,6 +107,7 @@ func flagRequestError(err error, w http.ResponseWriter) (int, string, bool) {
 
 func requestLimitError(err error) (int, string, bool) {
 	var large *http.MaxBytesError
+
 	switch {
 	case errors.As(err, &large):
 		return http.StatusRequestEntityTooLarge, "Request body too large", true
@@ -111,14 +120,18 @@ func requestLimitError(err error) (int, string, bool) {
 
 func ogenRequestError(err error, path string) (int, string, bool) {
 	code := ogenerrors.ErrorCode(err)
+
 	if code == http.StatusUnauthorized && errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
 		if path == "/flags/" {
 			return http.StatusBadRequest, "Invalid team token", true
 		}
+
 		return http.StatusForbidden, "Invalid credentials or session", true
 	}
+
 	if code >= 400 && code < 500 && code != http.StatusUnauthorized {
 		return code, "Invalid request", true
 	}
+
 	return 0, "", false
 }

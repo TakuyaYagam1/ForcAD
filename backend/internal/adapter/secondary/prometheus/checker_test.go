@@ -27,9 +27,11 @@ func TestCheckerMetricsRecordCompletedActions(t *testing.T) {
 	metrics.WorkflowEnded()
 
 	families, err := registry.Gather()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, test := range []struct {
 		name   string
 		labels map[string]string
@@ -122,10 +124,13 @@ func TestCheckerMetricsRecordCompletedActions(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			metric := findCheckerMetric(families, test.name, test.labels)
+
 			if metric == nil {
 				t.Fatalf("missing metric %s with labels %v", test.name, test.labels)
 			}
+
 			var got float64
+
 			switch {
 			case metric.Counter != nil:
 				got = metric.Counter.GetValue()
@@ -134,6 +139,7 @@ func TestCheckerMetricsRecordCompletedActions(t *testing.T) {
 			case metric.Histogram != nil:
 				got = float64(metric.Histogram.GetSampleCount())
 			}
+
 			if got != test.want {
 				t.Fatalf("metric value = %g, want %g", got, test.want)
 			}
@@ -146,17 +152,21 @@ func findCheckerMetric(families []*dto.MetricFamily, name string, labels map[str
 		if family.GetName() != name {
 			continue
 		}
+
 		for _, metric := range family.Metric {
 			matched := len(metric.Label) == len(labels)
+
 			for _, label := range metric.Label {
 				if labels[label.GetName()] != label.GetValue() {
 					matched = false
 				}
 			}
+
 			if matched {
 				return metric
 			}
 		}
 	}
+
 	return nil
 }

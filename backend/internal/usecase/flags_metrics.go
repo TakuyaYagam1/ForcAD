@@ -16,14 +16,18 @@ func (f *Flags) observeSubmission(
 	if f.observer == nil {
 		return
 	}
+
 	if err != nil {
 		f.observer.ObserveFlags(team, submissionVerdict(err), count)
 		return
 	}
+
 	counts := make(map[string]int)
+
 	for _, response := range responses {
 		counts[response.Verdict]++
 	}
+
 	for verdict, count := range counts {
 		f.observer.ObserveFlags(team, verdict, count)
 	}

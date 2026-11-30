@@ -9,11 +9,14 @@ import (
 
 func TestCompletedCheckerOutputDrainHonorsContextCancellation(t *testing.T) {
 	output, err := newCheckerOutput()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer output.closeReaders()
 	defer output.closeWriters()
+
 	capture := &outputCapture{
 		limit: 4096,
 	}
@@ -29,12 +32,16 @@ func TestCompletedCheckerOutputDrainHonorsContextCancellation(t *testing.T) {
 		waited:      exited,
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+
 	defer cancel()
+
 	type completion struct {
 		result Result
 		err    error
 	}
+
 	completed := make(chan completion, 1)
+
 	go func() {
 		result := Result{
 			Action:   ActionPut,
@@ -50,6 +57,7 @@ func TestCompletedCheckerOutputDrainHonorsContextCancellation(t *testing.T) {
 			err:    err,
 		}
 	}()
+
 	select {
 	case exited <- checkerExit{
 		exitCode: 101,
@@ -60,10 +68,13 @@ func TestCompletedCheckerOutputDrainHonorsContextCancellation(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("checker exit was not observed")
 	}
+
 	cancel()
+
 	select {
 	case done := <-completed:
 		result := done.result
+
 		if !errors.Is(done.err, context.Canceled) || !errors.Is(done.err, errCheckerOutputDrain) ||
 			!result.Canceled || result.TimedOut || !result.Killed || !result.ProcessReaped || result.OutputComplete ||
 			result.ExitCode != 101 || result.Status != StatusDown {
@@ -76,16 +87,20 @@ func TestCompletedCheckerOutputDrainHonorsContextCancellation(t *testing.T) {
 
 func TestCompletedCheckerWaitsForDelayedOutputWithinActionBudget(t *testing.T) {
 	output, err := newCheckerOutput()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer output.closeReaders()
 	defer output.closeWriters()
+
 	for i, value := range []string{"public data", "private data"} {
 		if _, err := output.writers[i].WriteString(value); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	// No writer remains: the checker has exited and all bytes are available.
 	// Only scheduling of the output-copy goroutines is delayed. A cleanup
 	// budget after SIGKILL must not shorten the normal action deadline.
@@ -100,14 +115,17 @@ func TestCompletedCheckerWaitsForDelayedOutputWithinActionBudget(t *testing.T) {
 		reaped:   true,
 	}
 	readersStarted := make(chan struct{})
+
 	go func() {
 		time.Sleep(2 * checkerKillDrainTimeout)
 		output.start(capture, limit)
 		close(readersStarted)
 	}()
+
 	defer func() {
 		<-readersStarted
 	}()
+
 	process := startedChecker{
 		output:      output,
 		capture:     capture,
@@ -123,9 +141,11 @@ func TestCompletedCheckerWaitsForDelayedOutputWithinActionBudget(t *testing.T) {
 	result, err = finishCheckerResult(Request{
 		Action: ActionPut,
 	}, result, wait)
+
 	if err != nil || result.Status != StatusUp || !result.ProcessReaped || !result.OutputComplete || result.Killed || result.TimedOut {
 		t.Fatalf("healthy completed output rejected: result=%+v err=%v", result, err)
 	}
+
 	if result.PublicMessage != "public data" || result.PrivateMessage != "private data" {
 		t.Fatalf("completed output was lost: %+v", result)
 	}

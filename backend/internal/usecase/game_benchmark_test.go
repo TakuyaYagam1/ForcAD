@@ -20,7 +20,9 @@ type runtimeBenchmarkRepository struct {
 func (r *runtimeBenchmarkRepository) Lifecycle(ctx context.Context) (domain.Lifecycle, error) {
 	r.calls.Add(1)
 	timer := time.NewTimer(100 * time.Microsecond)
+
 	defer timer.Stop()
+
 	select {
 	case <-ctx.Done():
 		return domain.Lifecycle{}, ctx.Err()

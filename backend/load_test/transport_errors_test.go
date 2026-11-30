@@ -26,11 +26,14 @@ func (r *attackReport) recordTransportError(result *vegeta.Result) {
 	if result.Error == "" || isHTTPStatusError(result) {
 		return
 	}
+
 	r.TransportErrorsTotal++
+
 	if len(r.TransportErrorSamples) >= transportErrorSampleLimit {
 		r.TransportErrorSamplesTruncated++
 		return
 	}
+
 	r.TransportErrorSamples = append(r.TransportErrorSamples, transportErrorSample{
 		Sequence:      result.Seq,
 		Timestamp:     result.Timestamp,
@@ -47,6 +50,7 @@ func isHTTPStatusError(result *vegeta.Result) bool {
 	if result.Code == 0 || (result.Code >= 200 && result.Code < 400) {
 		return false
 	}
+
 	code := strconv.Itoa(int(result.Code))
 	return result.Error == code || strings.HasPrefix(result.Error, code+" ")
 }
@@ -56,11 +60,14 @@ func isHTTPStatusError(result *vegeta.Result) bool {
 func transportErrorCategory(message string) string {
 	if quote := strings.IndexByte(message, '"'); quote >= 0 {
 		quoted := message[quote:]
+
 		if prefix, err := strconv.QuotedPrefix(quoted); err == nil && strings.HasPrefix(quoted[len(prefix):], ": ") {
 			message = quoted[len(prefix)+2:]
 		}
 	}
+
 	message = strings.ToLower(strings.TrimSpace(message))
+
 	switch {
 	case message == "eof" || strings.HasSuffix(message, ": eof") || strings.HasSuffix(message, "unexpected eof"):
 		return "eof"
@@ -75,25 +82,34 @@ func transportErrorCategory(message string) string {
 
 func transportLoadRequestID(rawURL string) *uint64 {
 	parsed, err := url.Parse(rawURL)
+
 	if err != nil {
 		return nil
 	}
+
 	query, err := url.ParseQuery(parsed.RawQuery)
+
 	if err != nil || len(query["load_request"]) != 1 {
 		return nil
 	}
+
 	value := query["load_request"][0]
+
 	if value == "" {
 		return nil
 	}
+
 	for _, character := range value {
 		if character < '0' || character > '9' {
 			return nil
 		}
 	}
+
 	identifier, err := strconv.ParseUint(value, 10, 64)
+
 	if err != nil {
 		return nil
 	}
+
 	return &identifier
 }

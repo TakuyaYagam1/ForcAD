@@ -31,12 +31,15 @@ func newBroker(cfg config.Config, logger *slog.Logger) *natsbroker.Broker {
 		MaxAckPending: cfg.NATSMaxAckPending,
 	}, logger)
 }
+
 func newEvents(cache *redisadapter.Store, logger *slog.Logger) *websocket.Events {
 	return websocket.New(cache.Client, logger)
 }
+
 func newAuth(cfg config.Config, cache *redisadapter.Store) *usecase.Auth {
 	return usecase.NewAuth(cache, cfg.AdminUsername, cfg.AdminPassword)
 }
+
 func newGame(
 	repo *postgres.GameStore,
 	storage *postgres.Repository,
@@ -46,6 +49,7 @@ func newGame(
 	service := usecase.NewGame(repo, storage, events, logger)
 	return service, service.Close
 }
+
 func newFlags(
 	cfg config.Config,
 	storage *postgres.Repository,
@@ -56,9 +60,11 @@ func newFlags(
 ) *usecase.Flags {
 	return usecase.NewFlags(storage, storage, game, cache, events, logger, cfg.FlagRate, cfg.FlagBurst)
 }
+
 func newEventFeed(storage *postgres.Repository, events *websocket.Events, logger *slog.Logger) *usecase.Events {
 	return usecase.NewEvents(storage, events, logger)
 }
+
 func newHandler(
 	game *usecase.Game,
 	auth *usecase.Auth,
@@ -70,6 +76,7 @@ func newHandler(
 	handler.BackupHandler = httpv1.NewBackupHandler(backup.New(pool, teamLogosDirectory))
 	return handler
 }
+
 func newRouter(
 	cfg config.Config,
 	handler *httpv1.Handler,
@@ -80,6 +87,7 @@ func newRouter(
 	traffic *prometheus.TeamTraffic,
 ) (apiHandler, error) {
 	const location = "bootstrap.newRouter"
+
 	metrics.Registry.MustRegister(
 		promclient.NewGaugeFunc(promclient.GaugeOpts{
 			Name: "forcad_websocket_connections",
@@ -107,11 +115,14 @@ func newRouter(
 		}),
 	)
 	router, err := httpv1.NewRouter(cfg, handler, events, metrics.Export, metrics.Registry, cache, logger, traffic)
+
 	if err != nil {
 		return apiHandler{}, fmt.Errorf("%s - create HTTP router: %w", location, err)
 	}
+
 	return apiHandler{router}, nil
 }
+
 func newChecker(
 	cfg config.Config,
 	repo *postgres.Repository,

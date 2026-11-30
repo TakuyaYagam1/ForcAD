@@ -12,6 +12,7 @@ import (
 )
 
 type trafficKey struct{}
+
 type requestTraffic struct {
 	team     atomic.Value
 	upgraded atomic.Bool
@@ -26,18 +27,23 @@ func (t *TeamTraffic) Middleware(route func(*http.Request) string) func(http.Han
 			r = r.WithContext(context.WithValue(r.Context(), trafficKey{}, scope))
 			start := time.Now()
 			response := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+
 			defer func() {
 				status := response.Status()
+
 				if scope.upgraded.Load() || status == http.StatusSwitchingProtocols {
 					return
 				}
+
 				if status == 0 {
 					status = http.StatusOK
 				}
+
 				id, path := scope.team.Load().(string), route(r)
 				t.requests.WithLabelValues(id, path, strconv.Itoa(status)).Inc()
 				t.duration.WithLabelValues(id, path).Observe(time.Since(start).Seconds())
 			}()
+
 			next.ServeHTTP(response, r)
 		})
 	}

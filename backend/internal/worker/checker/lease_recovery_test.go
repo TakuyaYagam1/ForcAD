@@ -29,9 +29,11 @@ func (r *recoveredRepository) Claim(
 	at, deadline time.Time,
 ) (domain.CheckerJob, error) {
 	job, err := r.fakeRepository.Claim(ctx, id, owner, at, deadline)
+
 	if err == nil && r.afterClaim != nil {
 		r.afterClaim(&job)
 	}
+
 	return job, err
 }
 
@@ -44,6 +46,7 @@ func (r *recoveredRepository) SetDeadline(
 	if r.deadline != nil {
 		return r.deadline(ctx)
 	}
+
 	return r.fakeRepository.SetDeadline(ctx, id, owner, at, deadline)
 }
 
@@ -56,6 +59,7 @@ func (r *recoveredRepository) Renew(
 	if r.renew != nil {
 		return r.renew(ctx)
 	}
+
 	return r.fakeRepository.Renew(ctx, id, owner, at, deadline)
 }
 
@@ -64,10 +68,13 @@ func TestConfirmedClaimCannotReviveCanceledOrExpiredOwner(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
+
 				defer cancel()
+
 				repo := &recoveredRepository{
 					fakeRepository: newFakeRepository(nil, domain.JobActionCheckOnly),
 				}
+
 				repo.afterClaim = func(job *domain.CheckerJob) {
 					switch scenario {
 					case "canceled":
@@ -79,14 +86,17 @@ func TestConfirmedClaimCannotReviveCanceledOrExpiredOwner(t *testing.T) {
 						job.ClaimDeadlineAt = &expired
 					}
 				}
+
 				worker := New(repo, nil, nil, nil, Options{
 					LeaseDuration: time.Second,
 				}, nil)
 				_, accepted, err := worker.claimJob(ctx, testJobID)
 				want := ErrLeaseLost
+
 				if scenario == "canceled" {
 					want = context.Canceled
 				}
+
 				if accepted || !errors.Is(err, want) {
 					t.Fatalf("confirmed claim accepted=%v err=%v", accepted, err)
 				}
@@ -101,10 +111,13 @@ func TestConfirmedLeaseUsesLiveParentAndOriginalWindow(t *testing.T) {
 			t.Run(operation+"/"+scenario, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					ctx, cancel := context.WithCancelCause(t.Context())
+
 					defer cancel(context.Canceled)
+
 					repo := &recoveredRepository{
 						fakeRepository: newFakeRepository(nil, domain.JobActionCheckOnly),
 					}
+
 					confirmed := func(rpc context.Context) {
 						switch scenario {
 						case "rpc_expired":
@@ -115,23 +128,30 @@ func TestConfirmedLeaseUsesLiveParentAndOriginalWindow(t *testing.T) {
 							time.Sleep(31 * time.Second)
 						}
 					}
+
 					renewCalls := 0
+
 					repo.renew = func(rpc context.Context) (bool, error) {
 						renewCalls++
+
 						if err := rpc.Err(); err != nil {
 							t.Fatalf("renewal reused expired RPC context: %v", err)
 						}
+
 						if operation == "renew" {
 							confirmed(rpc)
 						}
+
 						return true, nil
 					}
+
 					if operation == "deadline" {
 						repo.deadline = func(rpc context.Context) (bool, error) {
 							confirmed(rpc)
 							return true, nil // Exact-owner read-back succeeded.
 						}
 					}
+
 					worker := New(repo, nil, nil, nil, Options{
 						LeaseDuration: 30 * time.Second,
 						RenewInterval: time.Second,
@@ -146,6 +166,7 @@ func TestConfirmedLeaseUsesLiveParentAndOriginalWindow(t *testing.T) {
 						recoveryDeadline: time.Now().Add(2 * time.Minute),
 					}
 					err := guard.renewNow()
+
 					switch scenario {
 					case "rpc_expired":
 						if err != nil || renewCalls != 1 || guard.failure() != nil {
@@ -160,6 +181,7 @@ func TestConfirmedLeaseUsesLiveParentAndOriginalWindow(t *testing.T) {
 							t.Fatalf("expired original window revived: %v", err)
 						}
 					}
+
 					if scenario != "rpc_expired" && operation == "deadline" && renewCalls != 0 {
 						t.Fatal("invalid confirmed deadline continued into lease renewal")
 					}

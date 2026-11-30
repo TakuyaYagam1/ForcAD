@@ -59,17 +59,20 @@ func selectVerdict(verdicts []verdict) *verdict {
 	if len(verdicts) == 0 {
 		return nil
 	}
+
 	for index := range verdicts {
 		if verdicts[index].status != processchecker.StatusUp {
 			return &verdicts[index]
 		}
 	}
+
 	return &verdicts[0]
 }
 
 func orderBranches(branches []verdict) []verdict {
 	puts := make([]verdict, 0, len(branches))
 	gets := make([]verdict, 0, len(branches))
+
 	for _, item := range branches {
 		switch item.action {
 		case processchecker.ActionPut:
@@ -80,5 +83,6 @@ func orderBranches(branches []verdict) []verdict {
 			// CHECK verdicts are handled before branch ordering.
 		}
 	}
+
 	return append(puts, gets...)
 }

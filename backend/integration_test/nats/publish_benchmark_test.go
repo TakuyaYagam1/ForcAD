@@ -13,27 +13,36 @@ func BenchmarkPublishBatch(b *testing.B) {
 		b.Run(fmt.Sprint(size), func(b *testing.B) {
 			f := newFixture(b, 1)
 			ids := make([]uuid.UUID, size)
+
 			for i := range ids {
 				ids[i] = job(i + 1)
 			}
+
 			stream, err := f.js.Stream(b.Context(), f.config.Stream)
+
 			if err != nil {
 				b.Fatal(err)
 			}
+
 			b.ReportAllocs()
 			b.ResetTimer()
+
 			for range b.N {
 				confirmed, err := f.broker.Publish(b.Context(), ids)
+
 				if err != nil || len(confirmed) != size {
 					b.Fatalf("confirmed=%d err=%v", len(confirmed), err)
 				}
+
 				b.StopTimer()
 				cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				err = stream.Purge(cleanupCtx)
 				cancel()
+
 				if err != nil {
 					b.Fatal(err)
 				}
+
 				b.StartTimer()
 			}
 		})

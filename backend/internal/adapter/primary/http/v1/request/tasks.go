@@ -11,11 +11,13 @@ import (
 
 func Task(t *api.AdminTaskWrite, id uuid.UUID) (domain.Task, error) {
 	const location = "httpv1.request.Task"
+
 	if t.DefaultScore < 0 || t.DefaultScore > math.MaxInt32 {
 		return domain.Task{}, fmt.Errorf("%s - invalid default score: %w", location, &domain.ValidationError{
 			Message: "Invalid default score",
 		})
 	}
+
 	defaultScore := int32(t.DefaultScore)
 	return domain.Task{
 		ID:             id,

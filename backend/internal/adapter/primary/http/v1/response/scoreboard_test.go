@@ -12,15 +12,18 @@ func TestCtftimeStandingsRejectsOutOfRangePosition(t *testing.T) {
 		result, err := CtftimeStandings([]usecase.Standing{{
 			Pos: pos,
 		}})
+
 		if err == nil || result != nil {
 			t.Fatalf("position %d was not rejected: %+v, %v", pos, result, err)
 		}
 	}
+
 	result, err := CtftimeStandings([]usecase.Standing{{
 		Pos:   math.MaxInt32,
 		Team:  "last",
 		Score: 1.5,
 	}})
+
 	if err != nil || result == nil || len(*result) != 1 || (*result)[0].Pos != math.MaxInt32 {
 		t.Fatalf("last supported position was lost: %+v, %v", result, err)
 	}

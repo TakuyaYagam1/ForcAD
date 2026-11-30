@@ -21,49 +21,67 @@ var migrations embed.FS
 // compete to change the schema while accepting traffic.
 func Migrate(ctx context.Context, databaseURL string) (resultErr error) {
 	const location = "db.Migrate"
+
 	database, err := sql.Open("pgx", databaseURL)
+
 	if err != nil {
 		return fmt.Errorf("%s - open database connection: %w", location, err)
 	}
+
 	defer func() {
 		if err := database.Close(); err != nil {
 			resultErr = errors.Join(resultErr, fmt.Errorf("%s - close database connection: %w", location, err))
 		}
 	}()
+
 	database.SetMaxOpenConns(1)
+
 	if err := validateAppliedSchema(ctx, database); err != nil {
 		return fmt.Errorf("%s - validate existing database schema: %w", location, err)
 	}
+
 	files, err := fs.Sub(migrations, "migrations")
+
 	if err != nil {
 		return fmt.Errorf("%s - locate embedded migrations: %w", location, err)
 	}
+
 	locker, err := lock.NewPostgresSessionLocker()
+
 	if err != nil {
 		return fmt.Errorf("%s - create migration lock: %w", location, err)
 	}
+
 	provider, err := goose.NewProvider(goose.DialectPostgres, database, files, goose.WithSessionLocker(locker), goose.WithDisableGlobalRegistry(true))
+
 	if err != nil {
 		return fmt.Errorf("%s - create migration provider: %w", location, err)
 	}
+
 	_, err = provider.Up(ctx)
+
 	if err != nil {
 		return fmt.Errorf("%s - apply database migrations: %w", location, err)
 	}
+
 	return nil
 }
 
 func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 	const location = "db.validateAppliedSchema"
+
 	var versionTableExists bool
+
 	if err := database.QueryRowContext(ctx, `SELECT to_regclass('goose_db_version') IS NOT NULL`).Scan(&versionTableExists); err != nil {
 		return fmt.Errorf("%s - check migration ledger: %w", location, err)
 	}
+
 	if !versionTableExists {
 		return nil
 	}
 
 	var versionOneApplied bool
+
 	if err := database.QueryRowContext(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM goose_db_version
@@ -72,12 +90,14 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 	`).Scan(&versionOneApplied); err != nil {
 		return fmt.Errorf("%s - read migration ledger: %w", location, err)
 	}
+
 	if !versionOneApplied {
 		return nil
 	}
 
 	var tableName, columnName string
 	var dataType sql.NullString
+
 	err := database.QueryRowContext(ctx, `
 		WITH expected(table_name, column_name, data_type) AS (
 			VALUES
@@ -112,30 +132,41 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 		ORDER BY actual.data_type IS NULL, expected.data_type <> 'uuid', expected.table_name, expected.column_name
 		LIMIT 1
 	`).Scan(&tableName, &columnName, &dataType)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		var feedIndexExists bool
+
 		if err := database.QueryRowContext(ctx, `SELECT to_regclass('idx_stolenflags_public_feed') IS NOT NULL`).Scan(&feedIndexExists); err != nil {
 			return fmt.Errorf("%s - inspect public event index: %w", location, err)
 		}
+
 		if !feedIndexExists {
 			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing idx_stolenflags_public_feed; initialize a fresh database", location)
 		}
+
 		var npcIndexExists bool
+
 		if err := database.QueryRowContext(ctx, `SELECT to_regclass('teams_single_npc') IS NOT NULL`).Scan(&npcIndexExists); err != nil {
 			return fmt.Errorf("%s - inspect single NPC index: %w", location, err)
 		}
+
 		if !npcIndexExists {
 			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing teams_single_npc; initialize a fresh database", location)
 		}
+
 		return nil
 	}
+
 	if err != nil {
 		return fmt.Errorf("%s - inspect schema columns: %w", location, err)
 	}
+
 	actualType := "missing"
+
 	if dataType.Valid {
 		actualType = dataType.String
 	}
+
 	return fmt.Errorf(
 		"%s - applied migration version 1 has incompatible schema: %s.%s has type %s; initialize a fresh database",
 		location, tableName, columnName, actualType,

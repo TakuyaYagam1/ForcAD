@@ -29,13 +29,17 @@ func gameSettingsInput(life domain.Lifecycle) domain.GameSettingsUpdate {
 func TestUpdateGameSettingsReturnsUpdatedLifecycle(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	store := postgres.NewGameStore(pool)
+
 	if _, err := store.Initialize(t.Context(), gameDocument(t)); err != nil {
 		t.Fatal(err)
 	}
+
 	before, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	input := gameSettingsInput(before)
 	input.Rounds = new(int32(40))
 	input.FlagLifetime = 5
@@ -46,14 +50,17 @@ func TestUpdateGameSettingsReturnsUpdatedLifecycle(t *testing.T) {
 	input.StartTime = input.StartTime.Add(time.Hour)
 
 	after, err := store.UpdateGameSettings(t.Context(), input)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if after.Config.Rounds == nil || *after.Config.Rounds != 40 || after.Config.FlagLifetime != 5 ||
 		after.Config.GameHardness != 12 || after.Config.Inflation || !after.Config.VolgaAttacksMode ||
 		after.Config.RoundTime != 90 || !after.Config.StartTime.Equal(input.StartTime) {
 		t.Fatalf("updated lifecycle = %+v", after)
 	}
+
 	if runtime := after.Runtime(time.Now()); runtime.RoundTime != 90 || runtime.Generation != input.Generation {
 		t.Fatalf("updated runtime = %+v", runtime)
 	}
@@ -62,26 +69,35 @@ func TestUpdateGameSettingsReturnsUpdatedLifecycle(t *testing.T) {
 func TestUpdateGameSettingsRejectsStaleGenerationWithoutChanges(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	store := postgres.NewGameStore(pool)
+
 	if _, err := store.Initialize(t.Context(), gameDocument(t)); err != nil {
 		t.Fatal(err)
 	}
+
 	before, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	input := gameSettingsInput(before)
 	input.Generation++
 	input.FlagLifetime++
 
 	_, err = store.UpdateGameSettings(t.Context(), input)
+
 	var stateErr *domain.StateError
+
 	if !errors.As(err, &stateErr) {
 		t.Fatalf("UpdateGameSettings() error = %v, want StateError", err)
 	}
+
 	after, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if after.Config.FlagLifetime != before.Config.FlagLifetime || after.Session.Generation != before.Session.Generation {
 		t.Fatalf("stale update changed lifecycle: before=%+v after=%+v", before, after)
 	}
@@ -90,13 +106,17 @@ func TestUpdateGameSettingsRejectsStaleGenerationWithoutChanges(t *testing.T) {
 func TestUpdateGameSettingsRollsBackConstraintFailure(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	store := postgres.NewGameStore(pool)
+
 	if _, err := store.Initialize(t.Context(), gameDocument(t)); err != nil {
 		t.Fatal(err)
 	}
+
 	before, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	input := gameSettingsInput(before)
 	input.FlagLifetime = 99
 	input.Mode = "blitz"
@@ -105,10 +125,13 @@ func TestUpdateGameSettingsRollsBackConstraintFailure(t *testing.T) {
 	if _, err = store.UpdateGameSettings(t.Context(), input); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("UpdateGameSettings() error = %v, want ErrConflict", err)
 	}
+
 	after, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if after.Config.FlagLifetime != before.Config.FlagLifetime || after.Config.Mode != before.Config.Mode ||
 		after.Config.ExtraChecks != before.Config.ExtraChecks {
 		t.Fatalf("failed update was partially committed: before=%+v after=%+v", before.Config, after.Config)
@@ -118,29 +141,38 @@ func TestUpdateGameSettingsRollsBackConstraintFailure(t *testing.T) {
 func TestUpdateGameSettingsAllowsRoundSettingsWhileRunning(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	store := postgres.NewGameStore(pool)
+
 	if _, err := store.Initialize(t.Context(), gameDocument(t)); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.ChangeState(t.Context(), "start_final", new(int64(0)), time.Now()); err != nil {
 		t.Fatal(err)
 	}
+
 	running, err := store.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	input := gameSettingsInput(running)
 	input.Rounds = new(int32(10))
 	input.RoundTime = 90
 	updated, err := store.UpdateGameSettings(t.Context(), input)
+
 	if err != nil {
 		t.Fatalf("round settings update before the first round: %v", err)
 	}
+
 	if updated.Runtime(time.Now()).RoundTime != 90 {
 		t.Fatalf("first round duration = %d, want 90", updated.Runtime(time.Now()).RoundTime)
 	}
 
 	input.FlagLifetime++
+
 	var stateErr *domain.StateError
+
 	if _, err = store.UpdateGameSettings(t.Context(), input); !errors.As(err, &stateErr) {
 		t.Fatalf("active non-round update error = %v, want StateError", err)
 	}
@@ -160,13 +192,17 @@ func TestRoundDurationChangesAtNextRound(t *testing.T) {
 			pool, _ := testutil.Database(t)
 			ctx := t.Context()
 			game := postgres.NewGameStore(pool)
+
 			if _, err := game.Initialize(ctx, scheduledGameDocumentWithMode(t, tc.mode)); err != nil {
 				t.Fatal(err)
 			}
+
 			start := time.Now().UTC().Truncate(time.Second)
+
 			if err := game.ChangeState(ctx, tc.action, nil, start); err != nil {
 				t.Fatal(err)
 			}
+
 			repo := postgres.New(pool)
 			request := domain.ScheduleRequest{
 				ScheduleID:    tc.scheduleID,
@@ -175,56 +211,72 @@ func TestRoundDurationChangesAtNextRound(t *testing.T) {
 				AdvancesRound: true,
 				Workflow:      tc.workflow,
 			}
+
 			prepare := func(at time.Time, wantRound int32) *domain.DispatchRun {
 				t.Helper()
 				request.At = at
 				run, err := repo.Prepare(ctx, request)
+
 				if err != nil || (wantRound == 0 && run != nil) ||
 					(wantRound > 0 && (run == nil || run.Round != wantRound)) {
 					t.Fatalf("prepare at %s = %+v, %v; want round %d (0 means not due)", at, run, err, wantRound)
 				}
+
 				return run
 			}
+
 			finish := func(run *domain.DispatchRun, at time.Time) {
 				t.Helper()
+
 				if _, err := pool.Exec(ctx, `UPDATE CheckerJobs SET sent_at=$1,finished_at=$1 WHERE run_id=$2`, at, run.ID); err != nil {
 					t.Fatal(err)
 				}
+
 				if ok, err := repo.Finish(ctx, run.ID, at); err != nil || !ok {
 					t.Fatalf("finish dispatch = %t, %v", ok, err)
 				}
 			}
+
 			finish(prepare(start, 1), start)
 
 			pauseAt := start.Add(10 * time.Second)
+
 			if tc.pause > 0 {
 				if err := game.ChangeState(ctx, "pause", nil, pauseAt); err != nil {
 					t.Fatal(err)
 				}
+
 				// Older backups do not include the pinned duration.
 				if _, err := pool.Exec(ctx, `UPDATE GameSession SET current_round_time = NULL WHERE id = 1`); err != nil {
 					t.Fatal(err)
 				}
 			}
+
 			life, err := game.Lifecycle(ctx)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			input := gameSettingsInput(life)
 			input.RoundTime = tc.next
 			saved, err := game.UpdateGameSettings(ctx, input)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if runtime := saved.Runtime(pauseAt); saved.Config.RoundTime != tc.next ||
 				runtime.RoundTime != 60 || runtime.RoundStart == nil || *runtime.RoundStart != start.Unix() {
 				t.Fatalf("saved config = %d, current runtime = %+v", saved.Config.RoundTime, runtime)
 			}
+
 			if tc.pause > 0 {
 				if err := game.ChangeState(ctx, "resume", nil, pauseAt.Add(tc.pause)); err != nil {
 					t.Fatal(err)
 				}
 			}
+
 			// A new repository instance must honor persisted timing, not the interval supplied by a poll.
 			repo = postgres.New(pool)
 			request.Interval = time.Duration(tc.next) * time.Second
@@ -233,12 +285,15 @@ func TestRoundDurationChangesAtNextRound(t *testing.T) {
 			finish(prepare(boundary, 2), boundary)
 
 			board, err := postgres.NewGameStore(pool).Board(ctx)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if status := board.Lifecycle.Runtime(boundary); status.Round != 2 || status.RoundTime != tc.next {
 				t.Fatalf("next scoreboard clock = %+v, want round 2 at %ds", status, tc.next)
 			}
+
 			request.Interval = time.Minute
 			boundary = boundary.Add(time.Duration(tc.next) * time.Second)
 			prepare(boundary.Add(-time.Second), 0)
@@ -251,12 +306,16 @@ func TestUpdateGameSettingsRejectsDurationTooShortForExtraChecks(t *testing.T) {
 	fixture := newExtraCheckFixture(t)
 	game := postgres.NewGameStore(fixture.pool)
 	life, err := game.Lifecycle(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	input := gameSettingsInput(life)
 	input.RoundTime = 1
+
 	var validationErr *domain.ValidationError
+
 	if _, err := game.UpdateGameSettings(t.Context(), input); !errors.As(err, &validationErr) {
 		t.Fatalf("update with too-short duration = %v, want ValidationError", err)
 	}

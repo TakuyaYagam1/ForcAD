@@ -9,6 +9,7 @@ import (
 
 func TestEventCursorRejectsUnknownAndNoncanonicalIDsBeforeQuery(t *testing.T) {
 	repository := &Repository{}
+
 	for _, cursor := range []string{
 		"unknown-event",
 		"flag_stolen:not-a-uuid:also-invalid",

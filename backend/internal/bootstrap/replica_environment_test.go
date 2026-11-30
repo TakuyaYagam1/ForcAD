@@ -33,10 +33,13 @@ func TestStartReplicaEnvironment(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, args, err := controlCommand(t.TempDir(), test.args)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			calls := 0
+
 			runner := func(
 				_ context.Context,
 				_ string,
@@ -46,14 +49,18 @@ func TestStartReplicaEnvironment(t *testing.T) {
 				_, _ io.Writer,
 			) error {
 				calls++
+
 				if !reflect.DeepEqual(environment, test.want) {
 					t.Fatalf("child overrides = %v, want %v", environment, test.want)
 				}
+
 				return nil
 			}
+
 			if err := runStartCommand(t.Context(), args, io.Discard, runner, nil); err != nil {
 				t.Fatal(err)
 			}
+
 			if calls != 1 {
 				t.Fatalf("start issued %d commands, want 1", calls)
 			}
@@ -70,9 +77,11 @@ func TestScaledStartRejectsExcludedPoolerAndInvalidCounts(t *testing.T) {
 	} {
 		t.Run(strings.Join(options, " "), func(t *testing.T) {
 			_, args, err := controlCommand(t.TempDir(), append([]string{"start"}, options...))
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			runner := func(
 				context.Context,
 				string,
@@ -85,6 +94,7 @@ func TestScaledStartRejectsExcludedPoolerAndInvalidCounts(t *testing.T) {
 				t.Fatal("invalid start invoked Docker")
 				return nil
 			}
+
 			if err := runStartCommand(t.Context(), args, io.Discard, runner, nil); err == nil {
 				t.Fatal("unsafe start accepted")
 			}
@@ -94,10 +104,13 @@ func TestScaledStartRejectsExcludedPoolerAndInvalidCounts(t *testing.T) {
 
 func TestStartCannotChangeAnUnrecreatedPoolerBudget(t *testing.T) {
 	_, args, err := controlCommand(t.TempDir(), []string{"start", "--workers=20", "--no-recreate=true"})
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	reads := 0
+
 	runner := func(
 		_ context.Context,
 		_ string,
@@ -108,8 +121,11 @@ func TestStartCannotChangeAnUnrecreatedPoolerBudget(t *testing.T) {
 		if !reflect.DeepEqual(environment, []string{"FORCAD_WORKER_REPLICAS=20"}) {
 			t.Fatalf("preflight lost child overrides: %v", environment)
 		}
+
 		joined := strings.Join(command, " ")
+
 		var data string
+
 		switch {
 		case strings.Contains(joined, "exec -T pgbouncer awk"):
 			data = "api 256\nreceiver 256\nworker 256\nticker 256\nglobal 1024\n"
@@ -119,11 +135,14 @@ func TestStartCannotChangeAnUnrecreatedPoolerBudget(t *testing.T) {
 		default:
 			t.Fatalf("undersized running pooler allowed mutation: %v", command)
 		}
+
 		reads++
 		_, err := io.WriteString(out, data)
 		return err
 	}
+
 	err = runStartCommand(t.Context(), args, io.Discard, runner, nil)
+
 	if err == nil || !strings.Contains(err.Error(), "328") || reads != 3 {
 		t.Fatalf("preflight result = %v, reads = %d", err, reads)
 	}
@@ -143,6 +162,7 @@ func TestCapacityOptionsRespectEqualsAndTerminator(t *testing.T) {
 		{[]string{"exec", "api", "--no-recreate", "--scale=worker=20"}, nil},
 	} {
 		got, err := capacityScaleTargets(test.args)
+
 		if err != nil || !reflect.DeepEqual(got, test.want) {
 			t.Fatalf("targets(%v) = %v, %v; want %v", test.args, got, err, test.want)
 		}
@@ -151,24 +171,31 @@ func TestCapacityOptionsRespectEqualsAndTerminator(t *testing.T) {
 
 func TestOperatorChildEnvironment(t *testing.T) {
 	const marker = "FORCAD_TEST_OPERATOR_ENV_CHILD"
+
 	if os.Getenv(marker) == "1" {
 		fmt.Printf("worker=%s cap=%s\n", os.Getenv("FORCAD_WORKER_REPLICAS"), os.Getenv("PGBOUNCER_WORKER_CLIENTS"))
 		return
 	}
+
 	t.Setenv("FORCAD_WORKER_REPLICAS", "2")
 	t.Setenv("PGBOUNCER_WORKER_CLIENTS", "64")
 	executable, err := os.Executable()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var output bytes.Buffer
+
 	runner := withReplicaEnvironment(execOperatorCommand, map[string]int{
 		"worker": 20,
 	})
 	err = runner(t.Context(), executable, []string{"-test.run=^TestOperatorChildEnvironment$"}, []string{marker + "=1"}, nil, &output, &output)
+
 	if err != nil || !strings.Contains(output.String(), "worker=20 cap=64") {
 		t.Fatalf("child environment = %q, %v", output.String(), err)
 	}
+
 	if os.Getenv("FORCAD_WORKER_REPLICAS") != "2" || os.Getenv("PGBOUNCER_WORKER_CLIENTS") != "64" {
 		t.Fatal("start changed parent environment")
 	}

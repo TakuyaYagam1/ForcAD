@@ -79,10 +79,13 @@ func TestCheckerAuditRejectsIncompleteAndLateWork(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			report := healthyCheckerReport()
+
 			if err := report.validate(); err != nil {
 				t.Fatal(err)
 			}
+
 			test.change(report)
+
 			if err := report.validate(); err == nil {
 				t.Fatal("checker correctness failure accepted")
 			}
@@ -98,9 +101,11 @@ func TestCheckerAuditAllowsOnlyCurrentInflightWork(t *testing.T) {
 		Cells:           report.ExpectedCells,
 		MismatchedCells: report.ExpectedCells,
 	})
+
 	if err := report.validate(); err != nil || report.completedRounds() != 1 {
 		t.Fatalf("current partial round rejected or counted as complete: %v", err)
 	}
+
 	for _, test := range []struct {
 		duration           time.Duration
 		roundSeconds, want int
@@ -121,12 +126,15 @@ func TestCheckerProfileUsesRequestedRESTThroughout(t *testing.T) {
 	t.Setenv("LOAD_DURATION", "10m")
 	t.Setenv("LOAD_CHECKPOINT_INTERVAL", "5m")
 	_, stages, err := loadProfile()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(stages) != 4 {
 		t.Fatalf("unexpected stages: %+v", stages)
 	}
+
 	for _, s := range stages {
 		if s.ReadRPS != 50 || s.FlagRPS != 2 || s.Overload {
 			t.Fatalf("checker stage changed the requested pressure: %+v", s)

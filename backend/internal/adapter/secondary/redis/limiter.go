@@ -30,15 +30,20 @@ func (s *Store) Allow(
 	cost, rate, burst int,
 ) (bool, error) {
 	const location = "redisadapter.Store.Allow"
+
 	if cost < 0 || rate <= 0 || burst <= 0 {
 		return false, fmt.Errorf("%s - invalid rate limit configuration", location)
 	}
+
 	if cost == 0 {
 		return true, nil
 	}
+
 	n, err := consume.Run(ctx, s.Client, []string{"forcad:limit:" + scope}, rate, burst, cost).Int()
+
 	if err != nil {
 		return false, fmt.Errorf("%s - consume rate limit tokens: %w", location, err)
 	}
+
 	return n == 1, nil
 }

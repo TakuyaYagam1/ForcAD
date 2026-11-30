@@ -38,12 +38,16 @@ type DispatchRun struct {
 
 func (r DispatchRun) SnapshotJSON() ([]byte, error) {
 	const location = "domain.DispatchRun.SnapshotJSON"
+
 	if r.Snapshot == nil {
 		return nil, nil
 	}
+
 	data, err := json.Marshal(r.Snapshot)
+
 	if err != nil {
 		return nil, fmt.Errorf("%s - encode round snapshot: %w", location, err)
 	}
+
 	return data, nil
 }

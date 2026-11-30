@@ -52,6 +52,7 @@ func TestGameBulkActivationValidatesAndNotifiesChanges(t *testing.T) {
 		},
 	}
 	ids := bulkTestIDs(2)
+
 	for _, operation := range operations {
 		t.Run(operation.name, func(t *testing.T) {
 			repo := &activationRepository{
@@ -60,32 +61,42 @@ func TestGameBulkActivationValidatesAndNotifiesChanges(t *testing.T) {
 			game := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
 			t.Cleanup(game.Close)
 			count, err := operation.apply(game, t.Context(), []uuid.UUID{ids[0], ids[0]})
+
 			var validation *domain.ValidationError
+
 			if !errors.As(err, &validation) || count != 0 || operation.ids(repo) != nil {
 				t.Fatalf("duplicate IDs: count=%d err=%v repository IDs=%v", count, err, operation.ids(repo))
 			}
+
 			select {
 			case <-game.changed:
 				t.Fatal("invalid activation triggered a game refresh")
 			default:
 			}
+
 			count, err = operation.apply(game, t.Context(), ids)
+
 			if err != nil || count != 2 {
 				t.Fatalf("activate: count=%d err=%v, want 2 and nil", count, err)
 			}
+
 			if got := operation.ids(repo); len(got) != 2 || got[0] != ids[0] || got[1] != ids[1] {
 				t.Fatalf("activated IDs = %v, want %v", got, ids)
 			}
+
 			select {
 			case <-game.changed:
 			default:
 				t.Fatal("activation did not refresh the game")
 			}
+
 			repo.count = 0
 			count, err = operation.apply(game, t.Context(), ids)
+
 			if count != 0 || err != nil {
 				t.Fatalf("repeat activation: count=%d err=%v", count, err)
 			}
+
 			select {
 			case <-game.changed:
 				t.Fatal("unchanged activation triggered a game refresh")

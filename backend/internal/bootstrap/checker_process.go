@@ -36,6 +36,7 @@ func registerCheckerProcessMetrics(registry *promclient.Registry, worker *checke
 			if worker.Degraded() {
 				return 1
 			}
+
 			return 0
 		}),
 	)
@@ -45,6 +46,7 @@ func checkerFailures(worker *checkerworker.Worker) <-chan error {
 	if worker == nil {
 		return nil
 	}
+
 	return worker.Failures()
 }
 
@@ -52,5 +54,6 @@ func checkerFailure(worker *checkerworker.Worker) error {
 	if worker != nil && worker.Degraded() {
 		return checkerworker.ErrWorkerUnreaped
 	}
+
 	return nil
 }

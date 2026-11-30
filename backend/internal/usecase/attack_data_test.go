@@ -30,14 +30,18 @@ type attackFlightRepository struct {
 func (r *attackFlightRepository) Lifecycle(context.Context) (domain.Lifecycle, error) {
 	r.lifecycleCalls.Add(1)
 	r.mu.Lock()
+
 	defer r.mu.Unlock()
+
 	return r.life, nil
 }
 
 func (r *attackFlightRepository) Tasks(context.Context, bool) ([]domain.Task, error) {
 	r.taskCalls.Add(1)
 	r.mu.Lock()
+
 	defer r.mu.Unlock()
+
 	return append([]domain.Task(nil), r.tasks...), nil
 }
 
@@ -66,15 +70,19 @@ func (f *attackFlightFlags) AttackData(ctx context.Context, round int32, ids []u
 		release: make(chan struct{}),
 	}
 	f.entered <- query
+
 	select {
 	case <-query.release:
 		if query.err != nil {
 			return nil, query.err
 		}
+
 		if f.rows != nil {
 			return append([]domain.AttackDatum(nil), f.rows...), nil
 		}
+
 		rows := make([]domain.AttackDatum, 0, len(ids))
+
 		for _, id := range ids {
 			rows = append(rows, domain.AttackDatum{
 				TaskID:     id,
@@ -82,6 +90,7 @@ func (f *attackFlightFlags) AttackData(ctx context.Context, round int32, ids []u
 				PublicData: strconv.FormatInt(count, 10),
 			})
 		}
+
 		return rows, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -128,6 +137,7 @@ func newAttackFlightGame(t *testing.T) (*Game, *attackFlightRepository, *attackF
 
 func startAttackFlight(ctx context.Context, service *Game, filter *string) <-chan attackFlightResult {
 	result := make(chan attackFlightResult, 1)
+
 	go func() {
 		data, err := service.AttackData(ctx, filter)
 		result <- attackFlightResult{
@@ -135,6 +145,7 @@ func startAttackFlight(ctx context.Context, service *Game, filter *string) <-cha
 			err:  err,
 		}
 	}()
+
 	return result
 }
 
@@ -159,29 +170,38 @@ func TestAttackDataCoalescesOnlyHeavyQueryAndReturnsIndependentMaps(t *testing.T
 		query := <-flags.entered
 		results := make([]<-chan attackFlightResult, 0, 13)
 		results = append(results, leader)
+
 		for range 12 {
 			results = append(results, joinedAttackFlight(t.Context(), service))
 		}
+
 		if flags.calls.Load() != 1 || repo.lifecycleCalls.Load() != 13 || repo.taskCalls.Load() != 13 {
 			t.Fatalf("unexpected reads: flags=%d lifecycle=%d tasks=%d", flags.calls.Load(), repo.lifecycleCalls.Load(), repo.taskCalls.Load())
 		}
+
 		if len(query.ids) != 2 || query.ids[0].Compare(query.ids[1]) >= 0 || query.round != 7 {
 			t.Fatalf("query scope was not canonical: %+v", query)
 		}
+
 		close(query.release)
+
 		for i, result := range results {
 			got := <-result
+
 			if got.err != nil || got.data["first"]["10.0.0.1"][0] != "1" {
 				t.Fatalf("caller %d: %+v", i, got)
 			}
+
 			got.data["first"]["10.0.0.1"][0] = "caller mutation"
 			delete(got.data, "second")
 		}
+
 		// A finished flight is never reused, even in the same round.
 		later := startAttackFlight(t.Context(), service, nil)
 		next := <-flags.entered
 		close(next.release)
 		got := <-later
+
 		if got.err != nil || got.data["first"]["10.0.0.1"][0] != "2" || flags.calls.Load() != 2 {
 			t.Fatalf("completed query was cached: %+v calls=%d", got, flags.calls.Load())
 		}
@@ -192,28 +212,38 @@ func TestAttackDataCallerCancellationDoesNotCancelSharedQuery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		service, _, flags := newAttackFlightGame(t)
 		leaderCtx, cancelLeader := context.WithCancel(t.Context())
+
 		defer cancelLeader()
+
 		leader := startAttackFlight(leaderCtx, service, nil)
 		query := <-flags.entered
 		waiterCtx, cancelWaiter := context.WithCancel(t.Context())
+
 		defer cancelWaiter()
+
 		waiter := joinedAttackFlight(waiterCtx, service)
 		survivor := joinedAttackFlight(t.Context(), service)
 		cancelLeader()
 		cancelWaiter()
+
 		if got := <-leader; !errors.Is(got.err, context.Canceled) {
 			t.Fatalf("leader cancellation lost: %v", got.err)
 		}
+
 		if got := <-waiter; !errors.Is(got.err, context.Canceled) {
 			t.Fatalf("waiter cancellation lost: %v", got.err)
 		}
+
 		if err := query.ctx.Err(); err != nil {
 			t.Fatalf("caller canceled shared query: %v", err)
 		}
+
 		close(query.release)
+
 		if got := <-survivor; got.err != nil || len(got.data) != 2 {
 			t.Fatalf("surviving waiter failed: %+v", got)
 		}
+
 		if flags.calls.Load() != 1 {
 			t.Fatalf("shared query count=%d, want 1", flags.calls.Load())
 		}
@@ -233,10 +263,13 @@ func TestAttackDataFlightKeySeparatesGameAndTaskScopes(t *testing.T) {
 		repo.mu.Unlock()
 		// Task order is immaterial; a matching set joins the blocked query.
 		results = append(results, joinedAttackFlight(t.Context(), service))
+
 		if flags.calls.Load() != 1 {
 			t.Fatal("task order created a distinct flight")
 		}
+
 		initial := repo.life
+
 		for _, change := range []func(*domain.Lifecycle){
 			func(life *domain.Lifecycle) {
 				life.Session.Generation++
@@ -255,23 +288,30 @@ func TestAttackDataFlightKeySeparatesGameAndTaskScopes(t *testing.T) {
 			results = append(results, startAttackFlight(t.Context(), service, nil))
 			queries = append(queries, <-flags.entered)
 		}
+
 		repo.mu.Lock()
 		repo.life = initial
 		repo.mu.Unlock()
+
 		for _, filter := range []string{"first", "second"} {
 			results = append(results, startAttackFlight(t.Context(), service, &filter))
 			query := <-flags.entered
+
 			if len(query.ids) != 1 {
 				t.Fatalf("filtered query included other service: %+v", query.ids)
 			}
+
 			queries = append(queries, query)
 		}
+
 		if flags.calls.Load() != 6 {
 			t.Fatalf("independent scope count=%d, want 6", flags.calls.Load())
 		}
+
 		for _, query := range queries {
 			close(query.release)
 		}
+
 		for _, result := range results {
 			if got := <-result; got.err != nil {
 				t.Fatal(got.err)
@@ -284,13 +324,17 @@ func TestAttackDataFastRejectsCanceledCallerAndClosedGame(t *testing.T) {
 	service, repo, flags := newAttackFlightGame(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
+
 	if _, err := service.AttackData(ctx, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("already canceled caller: %v", err)
 	}
+
 	service.Close()
+
 	if _, err := service.AttackData(t.Context(), nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("already closed game: %v", err)
 	}
+
 	if repo.lifecycleCalls.Load() != 0 || repo.taskCalls.Load() != 0 || flags.calls.Load() != 0 {
 		t.Fatal("canceled request reached storage")
 	}
@@ -303,16 +347,20 @@ func TestAttackDataSharedQueryLifetime(t *testing.T) {
 			result := startAttackFlight(t.Context(), service, nil)
 			query := <-flags.entered
 			deadline, ok := query.ctx.Deadline()
+
 			if !ok || time.Until(deadline) != attackDataLoadTimeout {
 				t.Fatalf("shared query deadline=%s, present=%t", deadline, ok)
 			}
+
 			wantErr := context.DeadlineExceeded
+
 			if closeGame {
 				service.Close()
 				wantErr = context.Canceled
 			} else {
 				time.Sleep(attackDataLoadTimeout)
 			}
+
 			if got := <-result; !errors.Is(got.err, wantErr) {
 				t.Fatalf("shared query lifetime: got %v, want %v", got.err, wantErr)
 			}
@@ -328,12 +376,15 @@ func TestAttackDataDoesNotCacheSharedQueryErrors(t *testing.T) {
 		wantErr := errors.New("temporary attack data failure")
 		query.err = wantErr
 		close(query.release)
+
 		if got := <-first; !errors.Is(got.err, wantErr) {
 			t.Fatalf("repository error lost: %v", got.err)
 		}
+
 		retry := startAttackFlight(t.Context(), service, nil)
 		next := <-flags.entered
 		close(next.release)
+
 		if got := <-retry; got.err != nil || flags.calls.Load() != 2 {
 			t.Fatalf("retry reused failed query: %+v calls=%d", got, flags.calls.Load())
 		}
@@ -354,20 +405,26 @@ func TestAttackDataSharedGroupsUseEachCallersTaskNames(t *testing.T) {
 		synctest.Wait()
 		oldName := "second"
 		missing, err := service.AttackData(t.Context(), &oldName)
+
 		if err != nil || missing == nil || len(missing) != 0 {
 			t.Fatalf("old name should match no current task: data=%v err=%v", missing, err)
 		}
+
 		if flags.calls.Load() != 1 {
 			t.Fatalf("rename or filter created another query: %d", flags.calls.Load())
 		}
+
 		close(query.release)
 		oldResult, newResult := <-leader, <-waiter
+
 		if oldResult.err != nil || newResult.err != nil {
 			t.Fatalf("shared query failed: old=%v new=%v", oldResult.err, newResult.err)
 		}
+
 		if _, ok := oldResult.data[oldName]; !ok || len(oldResult.data) != 1 {
 			t.Fatalf("leader metadata changed: %v", oldResult.data)
 		}
+
 		if _, ok := newResult.data[filter]; !ok || len(newResult.data) != 1 {
 			t.Fatalf("waiter reused leader metadata: %v", newResult.data)
 		}
@@ -424,17 +481,21 @@ func TestAttackDataGroupedSnapshotPreservesAliasesOrderAndEmptyServices(t *testi
 			"empty": {},
 		}
 		first := <-leader
+
 		if first.err != nil || !reflect.DeepEqual(first.data, want) {
 			t.Fatalf("grouped result changed representation: data=%v err=%v", first.data, first.err)
 		}
+
 		first.data["alias"]["10.0.0.1"][0] = "mutated"
 		first.data["alias"]["10.0.0.2"] = append(first.data["alias"]["10.0.0.2"], "added")
 		delete(first.data["alias"], "10.0.0.1")
 		first.data["empty"]["new team"] = []string{"owned"}
 		second := <-waiter
+
 		if second.err != nil || !reflect.DeepEqual(second.data, want) {
 			t.Fatalf("caller mutated another result: data=%v err=%v", second.data, second.err)
 		}
+
 		if flags.rows[0].PublicData != "second" || flags.calls.Load() != 1 {
 			t.Fatal("shared rows were mutated or query was not shared")
 		}
@@ -452,13 +513,17 @@ func TestGroupAttackDataRejectsCanceledOrExpiredContext(t *testing.T) {
 			},
 		},
 	}
+
 	for _, rows := range cases {
 		if _, err := groupAttackData(ctx, rows); !errors.Is(err, context.Canceled) {
 			t.Fatalf("canceled grouping returned %v", err)
 		}
 	}
+
 	expired, cancelExpired := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+
 	defer cancelExpired()
+
 	if _, err := groupAttackData(expired, nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expired grouping returned %v", err)
 	}

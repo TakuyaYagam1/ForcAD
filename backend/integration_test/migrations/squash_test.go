@@ -19,9 +19,11 @@ func TestMigrateSquashedBaselinePreservesHistoricalRowsAndLedger(t *testing.T) {
 	} {
 		t.Run(item.name, func(t *testing.T) {
 			fixture := newMigrationFixture(t)
+
 			if err := db.Migrate(fixture.ctx, fixture.dsn); err != nil {
 				t.Fatalf("initialize current schema: %v", err)
 			}
+
 			for _, version := range item.versions {
 				if _, err := fixture.conn.Exec(fixture.ctx, `
 					INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, TRUE)
@@ -29,6 +31,7 @@ func TestMigrateSquashedBaselinePreservesHistoricalRowsAndLedger(t *testing.T) {
 					t.Fatalf("prepare historical ledger version %d: %v", version, err)
 				}
 			}
+
 			// These synthetic historical rows deliberately bypass current worker
 			// persistence. Squashing must not replay version 1 or rewrite data;
 			// the public HTTP projection independently protects historical output.
@@ -42,11 +45,14 @@ func TestMigrateSquashedBaselinePreservesHistoricalRowsAndLedger(t *testing.T) {
 			`); err != nil {
 				t.Fatal(err)
 			}
+
 			before := migrationLogState(t, fixture)
+
 			for range 2 {
 				if err := db.Migrate(fixture.ctx, fixture.dsn); err != nil {
 					t.Fatalf("repeat migration with historical ledger: %v", err)
 				}
+
 				if after := migrationLogState(t, fixture); after != before {
 					t.Fatalf("squashed baseline changed logs or migration ledger:\nbefore: %s\nafter: %s", before, after)
 				}
@@ -57,7 +63,9 @@ func TestMigrateSquashedBaselinePreservesHistoricalRowsAndLedger(t *testing.T) {
 
 func migrationLogState(t *testing.T, fixture *migrationFixture) string {
 	t.Helper()
+
 	var state string
+
 	if err := fixture.conn.QueryRow(fixture.ctx, `
 		SELECT jsonb_build_object(
 		    'ledger', (SELECT jsonb_agg(v ORDER BY id) FROM goose_db_version v),
@@ -66,5 +74,6 @@ func migrationLogState(t *testing.T, fixture *migrationFixture) string {
 	`).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
+
 	return state
 }

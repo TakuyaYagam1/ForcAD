@@ -48,7 +48,9 @@ func TestValidateGameSettingsStateRejectsStaleGeneration(t *testing.T) {
 	input.Generation--
 
 	err := validateGameSettingsState(life, input, now)
+
 	var stateErr *domain.StateError
+
 	if !errors.As(err, &stateErr) || stateErr.Message != "Game session has changed" {
 		t.Fatalf("validateGameSettingsState() error = %v, want stale-generation StateError", err)
 	}
@@ -66,7 +68,9 @@ func TestValidateGameSettingsStateAllowsRoundSettingsDuringActiveGame(t *testing
 	}
 
 	input.FlagLifetime++
+
 	var stateErr *domain.StateError
+
 	if err := validateGameSettingsState(life, input, now); !errors.As(err, &stateErr) {
 		t.Fatalf("active non-round change error = %v, want StateError", err)
 	}
@@ -79,6 +83,7 @@ func TestValidateGameSettingsStateRejectsReachedRoundLimit(t *testing.T) {
 	input.Rounds = new(int32(5))
 
 	var stateErr *domain.StateError
+
 	if err := validateGameSettingsState(life, input, now); !errors.As(err, &stateErr) {
 		t.Fatalf("reached round limit error = %v, want StateError", err)
 	}
@@ -90,6 +95,7 @@ func TestValidateGameSettingsStateRejectsFinishedGame(t *testing.T) {
 	input.Rounds = new(int32(30))
 
 	var stateErr *domain.StateError
+
 	if err := validateGameSettingsState(life, input, now); !errors.As(err, &stateErr) {
 		t.Fatalf("finished game update error = %v, want StateError", err)
 	}

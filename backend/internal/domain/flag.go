@@ -88,6 +88,7 @@ func CalculateRatingChange(
 	inflation bool,
 ) (RatingChange, error) {
 	const location = "domain.CalculateRatingChange"
+
 	if attackerScore < 0 || victimScore < 0 || hardness <= 1 ||
 		isInvalidFloat(attackerScore) || isInvalidFloat(victimScore) || isInvalidFloat(hardness) {
 		return RatingChange{}, fmt.Errorf("%s - validate scores and hardness: %w", location, ErrInvalidGameConfig)
@@ -97,6 +98,7 @@ func CalculateRatingChange(
 	norm := math.Log(math.Log(hardness)) / 12
 	attackerDelta := scale / (1 + math.Exp((math.Sqrt(attackerScore)-math.Sqrt(victimScore))*norm))
 	victimDelta := -math.Min(victimScore, attackerDelta)
+
 	if !inflation {
 		attackerDelta = math.Min(attackerDelta, -victimDelta)
 	}

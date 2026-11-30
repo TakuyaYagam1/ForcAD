@@ -144,10 +144,13 @@ func TestUpdateGameSettingsRejectsInvalidInput(t *testing.T) {
 			test.mutate(&input)
 
 			_, err := game.UpdateGameSettings(t.Context(), input)
+
 			var validation *domain.ValidationError
+
 			if !errors.As(err, &validation) {
 				t.Fatalf("UpdateGameSettings() error = %v, want ValidationError", err)
 			}
+
 			if repo.calls != 0 {
 				t.Fatalf("repository calls = %d, want 0", repo.calls)
 			}
@@ -173,16 +176,20 @@ func TestUpdateGameSettingsReturnsLifecycleAndSignalsChange(t *testing.T) {
 	t.Cleanup(game.Close)
 
 	got, err := game.UpdateGameSettings(t.Context(), input)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if repo.calls != 1 || repo.input.Generation != input.Generation || repo.input.StartTime != input.StartTime {
 		t.Fatalf("repository call = %d, %+v, want one call with %+v", repo.calls, repo.input, input)
 	}
+
 	if got.Session.Generation != want.Session.Generation || got.Config.FlagLifetime != want.Config.FlagLifetime ||
 		got.Config.Rounds == nil || *got.Config.Rounds != *want.Config.Rounds {
 		t.Fatalf("UpdateGameSettings() = %+v, want %+v", got, want)
 	}
+
 	if len(game.changed) != 1 {
 		t.Fatalf("change signals = %d, want 1", len(game.changed))
 	}
@@ -199,9 +206,11 @@ func TestUpdateGameSettingsDoesNotSignalFailedMutation(t *testing.T) {
 	t.Cleanup(game.Close)
 
 	_, err := game.UpdateGameSettings(t.Context(), validGameSettingsUpdate())
+
 	if !errors.Is(err, stateErr) {
 		t.Fatalf("UpdateGameSettings() error = %v, want wrapped state error", err)
 	}
+
 	if len(game.changed) != 0 {
 		t.Fatalf("change signals = %d, want 0", len(game.changed))
 	}

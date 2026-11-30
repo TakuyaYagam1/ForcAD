@@ -31,16 +31,20 @@ func PublicTask(t domain.PublicTask) api.ParticipantTask {
 
 func AdminTasks(tasks []domain.Task) *api.GetAdminTasksOKApplicationJSON {
 	result := make(api.GetAdminTasksOKApplicationJSON, 0, len(tasks))
+
 	for _, task := range tasks {
 		result = append(result, *AdminTask(task))
 	}
+
 	return &result
 }
 
 func PublicTasks(tasks []domain.Task) []api.ParticipantTask {
 	result := make([]api.ParticipantTask, 0, len(tasks))
+
 	for _, task := range tasks {
 		result = append(result, PublicTask(task.Public()))
 	}
+
 	return result
 }

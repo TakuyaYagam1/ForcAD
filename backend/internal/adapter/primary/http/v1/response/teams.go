@@ -34,21 +34,26 @@ func responseTeamKind(kind string) api.TeamKind {
 	if kind == "" {
 		return api.TeamKindPlayer
 	}
+
 	return api.TeamKind(kind)
 }
 
 func AdminTeams(teams []domain.Team) *api.GetAdminTeamsOKApplicationJSON {
 	result := make(api.GetAdminTeamsOKApplicationJSON, 0, len(teams))
+
 	for _, team := range teams {
 		result = append(result, *AdminTeam(team))
 	}
+
 	return &result
 }
 
 func PublicTeams(teams []domain.Team) []api.ParticipantTeam {
 	result := make([]api.ParticipantTeam, 0, len(teams))
+
 	for _, team := range teams {
 		result = append(result, PublicTeam(team.Public()))
 	}
+
 	return result
 }

@@ -21,11 +21,14 @@ func TestExtraCheckDoesNotReadOrWriteFlags(t *testing.T) {
 		},
 	}
 	worker := makeWorker(t, repository, flags, runner, Options{})
+
 	if err := worker.Handle(context.Background(), testJobID); err != nil {
 		t.Fatal(err)
 	}
+
 	requests, _ := runner.snapshot()
 	created, lookedUp := flags.snapshot()
+
 	if len(requests) != 1 || requests[0].Action != processchecker.ActionCheck || len(created) != 0 || len(lookedUp) != 0 {
 		t.Fatalf("extra CHECK touched flag workflows: requests=%v created=%d lookups=%d", requests, len(created), len(lookedUp))
 	}
@@ -45,14 +48,19 @@ func TestExtraCheckRoundDeadlineIsInfrastructureFailure(t *testing.T) {
 			},
 		}
 		worker := makeWorker(t, repository, &fakeFlagStore{}, runner, Options{})
+
 		if err := worker.Handle(context.Background(), testJobID); err != nil {
 			t.Fatal(err)
 		}
+
 		_, _, _, _, results := repository.snapshot()
+
 		if len(results) != 1 || results[0].Status != domain.TaskStatusCheckFailed {
 			t.Fatalf("round deadline charged as service failure: %+v", results)
 		}
+
 		_, deadlines := repository.deadlineSnapshot()
+
 		for _, deadline := range deadlines {
 			if deadline.After(expires) {
 				t.Fatal("worker extended past round expiry")

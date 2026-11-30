@@ -54,16 +54,21 @@ func TestPoolMetricsFollowConfiguredReceiverAndAPIReplicas(t *testing.T) {
 			t.Setenv("FORCAD_API_REPLICAS", "13")
 			t.Setenv("LOAD_WORKER_REPLICAS", "20")
 			got, err := poolMetricReplicas()
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			var want []poolMetricReplica
+
 			for index := 1; index <= setting.wantReceivers; index++ {
 				want = append(want, poolMetricReplica{"receiver", strconv.Itoa(index)})
 			}
+
 			for index := 1; index <= setting.wantAPI; index++ {
 				want = append(want, poolMetricReplica{"api", strconv.Itoa(index)})
 			}
+
 			if !slices.Equal(got, want) {
 				t.Fatalf("pool metrics replicas=%v; want %v", got, want)
 			}
@@ -79,6 +84,7 @@ func TestPoolMetricsRejectInvalidReplicaCounts(t *testing.T) {
 				t.Setenv("LOAD_API_REPLICAS", "2")
 				t.Setenv(name, raw)
 				replicas, err := poolMetricReplicas()
+
 				if err == nil || !strings.Contains(err.Error(), name) || replicas != nil {
 					t.Fatalf("invalid %s=%q returned replicas=%v err=%v", name, raw, replicas, err)
 				}
@@ -111,6 +117,7 @@ func TestPoolMetricsRetainRuntimePressureSignalsFromExistingScrapes(t *testing.T
 			t.Errorf("diagnostic scrape dropped %q", line)
 		}
 	}
+
 	for _, line := range []string{
 		`# HELP go_gc_duration_seconds A summary of pauses`,
 		`# TYPE go_gc_duration_seconds summary`,

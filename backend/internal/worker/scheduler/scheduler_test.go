@@ -66,6 +66,7 @@ func TestScheduleDue(t *testing.T) {
 			want:     false,
 		},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			if got := scheduleDue(test.lastRun, test.at, test.interval); got != test.want {
@@ -83,10 +84,13 @@ func TestSchedulerTimeUsesPauseClock(t *testing.T) {
 			SchedulePausedSeconds: 30,
 		},
 	}
+
 	if got, want := schedulerTime(life, at), at.Add(-30*time.Second); !got.Equal(want) {
 		t.Fatalf("schedulerTime() = %s, want %s", got, want)
 	}
+
 	life.Session.PausedAt = &pausedAt
+
 	if got, want := schedulerTime(life, at), at.Add(-40*time.Second); !got.Equal(want) {
 		t.Fatalf("schedulerTime() with active pause = %s, want %s", got, want)
 	}
@@ -136,6 +140,7 @@ func TestEffectiveStartPrefersSessionStart(t *testing.T) {
 			want: finalStart,
 		},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			if got := effectiveStart(test.life); !got.Equal(test.want) {
@@ -173,20 +178,26 @@ func TestBlitzSchedulesKeepCurrentRoundDurationAndTaskPeriod(t *testing.T) {
 			GetPeriod: 15,
 		}},
 	}, life, at, at)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(requests) != 2 {
 		t.Fatalf("scheduleRequests() returned %d requests, want round and task schedules", len(requests))
 	}
+
 	if requests[0].Interval != time.Minute || requests[1].Interval != 15*time.Second {
 		t.Fatalf("round/task intervals = %s/%s, want 1m/15s", requests[0].Interval, requests[1].Interval)
 	}
+
 	request := requests[1]
 	wantID := "blitz_check_gets_task_" + taskID.String()
+
 	if request.ScheduleID != wantID || len(request.ScheduleID) <= 32 {
 		t.Fatalf("blitz task schedule ID = %q, want full UUID schedule ID %q", request.ScheduleID, wantID)
 	}
+
 	if request.TaskID == nil || *request.TaskID != taskID {
 		t.Fatalf("blitz task ID = %v, want %s", request.TaskID, taskID)
 	}
@@ -204,6 +215,7 @@ func TestBlitzScheduleRejectsNilTaskID(t *testing.T) {
 			GetPeriod: 15,
 		}},
 	}, life, time.Now(), time.Now())
+
 	if err == nil || !strings.HasPrefix(err.Error(), "scheduler.scheduleRequests - ") {
 		t.Fatalf("scheduleRequests() error = %v, want located nil task ID error", err)
 	}
@@ -213,9 +225,11 @@ func TestNewCapsBatchAndSetsDefaults(t *testing.T) {
 	scheduler := New(nil, nil, nil, nil, Options{
 		BatchSize: 1000,
 	})
+
 	if scheduler.options.BatchSize != maxPublishBatch {
 		t.Fatalf("batch size = %d, want %d", scheduler.options.BatchSize, maxPublishBatch)
 	}
+
 	if scheduler.options.PollInterval <= 0 || scheduler.options.OutboxLease <= 0 ||
 		scheduler.options.RecoveryGrace != defaultRecoveryGrace || scheduler.options.RecoveryLimit <= 0 {
 		t.Fatalf("default options are incomplete: %+v", scheduler.options)
@@ -227,6 +241,7 @@ func TestNewUsesConfiguredRecoveryGrace(t *testing.T) {
 	scheduler := New(nil, nil, nil, nil, Options{
 		RecoveryGrace: grace,
 	})
+
 	if scheduler.options.RecoveryGrace != grace {
 		t.Fatalf("recovery grace = %s, want configured %s", scheduler.options.RecoveryGrace, grace)
 	}
@@ -239,9 +254,11 @@ func TestInitialJobDeadlineUsesCheckerTimeoutAndGrace(t *testing.T) {
 		Payload: json.RawMessage(`{"task":{"checker_timeout":20}}`),
 	}
 	deadline, err := initialJobDeadline(job, at, 30*time.Second)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if want := at.Add(50 * time.Second); !deadline.Equal(want) {
 		t.Fatalf("initial deadline = %s, want %s", deadline, want)
 	}
@@ -251,6 +268,7 @@ func TestInitialJobDeadlineRejectsNilJobID(t *testing.T) {
 	job := domain.CheckerJob{
 		Payload: json.RawMessage(`{"task":{"checker_timeout":20}}`),
 	}
+
 	if _, err := initialJobDeadline(job, time.Now(), 30*time.Second); err == nil || !strings.HasPrefix(err.Error(), "scheduler.initialJobDeadline - ") {
 		t.Fatalf("initialJobDeadline() error = %v, want located nil-ID error", err)
 	}
@@ -263,9 +281,11 @@ func TestInitialJobDeadlineAcceptsCanonicalFieldsAndUnknownFields(t *testing.T) 
 		Payload: json.RawMessage(`{"task":{"checker_timeout":20,"future_task_field":true},"future_root_field":true}`),
 	}
 	deadline, err := initialJobDeadline(job, at, 30*time.Second)
+
 	if err != nil {
 		t.Fatalf("initialJobDeadline() rejected canonical fields with unknown fields: %v", err)
 	}
+
 	if want := at.Add(50 * time.Second); !deadline.Equal(want) {
 		t.Fatalf("initial deadline = %s, want %s", deadline, want)
 	}
@@ -276,6 +296,7 @@ func TestInitialJobDeadlineRequiresCanonicalCase(t *testing.T) {
 		ID:      testJobID,
 		Payload: json.RawMessage(`{"TASK":{"CHECKER_TIMEOUT":20}}`),
 	}
+
 	if _, err := initialJobDeadline(job, time.Now(), 30*time.Second); err == nil {
 		t.Fatal("initialJobDeadline() accepted legacy case variants")
 	}
@@ -285,6 +306,7 @@ func TestInitialJobDeadlineRejectsDuplicateNamesAndInvalidUTF8(t *testing.T) {
 	invalidUTF8 := []byte(`{"task":{"checker_timeout":20,"name":"`)
 	invalidUTF8 = append(invalidUTF8, 0xff)
 	invalidUTF8 = append(invalidUTF8, []byte(`"}}`)...)
+
 	for _, test := range []struct {
 		name    string
 		payload []byte
@@ -303,6 +325,7 @@ func TestInitialJobDeadlineRejectsDuplicateNamesAndInvalidUTF8(t *testing.T) {
 				ID:      testJobID,
 				Payload: test.payload,
 			}
+
 			if _, err := initialJobDeadline(job, time.Now(), 30*time.Second); err == nil {
 				t.Fatal("initialJobDeadline() accepted malformed job payload")
 			}
@@ -363,12 +386,15 @@ func TestMalformedPublishedPayloadGetsNoDeadlineCheckpoint(t *testing.T) {
 			RecoveryGrace: 30 * time.Second,
 		},
 	}
+
 	if err := scheduler.publishBatch(context.Background(), time.Now()); err == nil {
 		t.Fatal("publishBatch() accepted a payload without an unambiguous deadline")
 	}
+
 	if len(publisher.confirmed) != 1 || publisher.confirmed[0] != repository.job.ID {
 		t.Fatalf("publisher confirmations = %v, want the malformed durable job", publisher.confirmed)
 	}
+
 	if repository.markedAsSent != 0 {
 		t.Fatalf("malformed job received %d publication checkpoints, want none", repository.markedAsSent)
 	}
@@ -391,9 +417,11 @@ func TestDuePreservesCancellation(t *testing.T) {
 	_, err := s.due(ctx, domain.ScheduleRequest{
 		ScheduleID: "classic_rounds",
 	}, time.Now())
+
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("due() error = %v, want cancellation", err)
 	}
+
 	if !strings.HasPrefix(err.Error(), "scheduler.Scheduler.due - ") {
 		t.Fatalf("error is missing its source: %v", err)
 	}

@@ -26,6 +26,7 @@ func (log CheckerLog) PublicView() CheckerLog {
 	if log.Action == "put" && log.Status == TaskStatusUp {
 		log.PublicMessage = "PUT completed"
 	}
+
 	return log
 }
 

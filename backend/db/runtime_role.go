@@ -28,63 +28,87 @@ func ProvisionRuntimeRole(
 	databaseURL, username, password string,
 ) error {
 	const location = "db.ProvisionRuntimeRole"
+
 	if err := validateRoleCredentials(username, password); err != nil {
 		return fmt.Errorf("%s - validate runtime credentials: %w", location, err)
 	}
+
 	conn, err := pgx.Connect(ctx, databaseURL)
+
 	if err != nil {
 		return fmt.Errorf("%s - connect privileged initializer: %w", location, err)
 	}
+
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+
 		defer cancel()
+
 		_ = conn.Close(cleanup)
 	}()
+
 	tx, err := conn.Begin(ctx)
+
 	if err != nil {
 		return fmt.Errorf("%s - begin role provisioning: %w", location, err)
 	}
+
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+
 		defer cancel()
+
 		_ = tx.Rollback(cleanup)
 	}()
+
 	// Serialize repeat initializer runs without locking normal runtime traffic.
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(718221947)`); err != nil {
 		return fmt.Errorf("%s - lock provisioning: %w", location, err)
 	}
+
 	var admin, database, schema string
 	var databaseOID, schemaOID uint32
+
 	if err := tx.QueryRow(ctx, `SELECT current_user, current_database(), current_schema(), (SELECT oid FROM pg_database WHERE datname=current_database()), (SELECT oid FROM pg_namespace WHERE nspname=current_schema())`).Scan(&admin, &database, &schema, &databaseOID, &schemaOID); err != nil {
 		return fmt.Errorf("%s - identify migration owner: %w", location, err)
 	}
+
 	if username == admin {
 		return fmt.Errorf("%s - runtime user must differ from migration owner", location)
 	}
+
 	marker := fmt.Sprintf("%s:%d:%d", runtimeRoleMarker, databaseOID, schemaOID)
+
 	if err := ensureRuntimeRole(ctx, tx, username, marker); err != nil {
 		return fmt.Errorf("%s - ensure managed runtime role: %w", location, err)
 	}
+
 	if err := validateRuntimeGrants(ctx, tx, username, schema); err != nil {
 		return fmt.Errorf("%s - validate runtime grants: %w", location, err)
 	}
+
 	if err := setRuntimePassword(ctx, tx, username, password); err != nil {
 		return fmt.Errorf("%s - configure runtime authentication: %w", location, err)
 	}
+
 	if err := grantRuntimeTables(ctx, tx, username, database, schema); err != nil {
 		return fmt.Errorf("%s - grant runtime table access: %w", location, err)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("%s - commit runtime role provisioning: %w", location, err)
 	}
+
 	return nil
 }
 
 func validateRoleCredentials(username, password string) error {
 	const location = "db.validateRoleCredentials"
+
 	if strings.TrimSpace(username) == "" || len(username) > 63 || strings.ContainsAny(username, "\x00\r\n") || len(password) < 16 || strings.ContainsAny(password, "\x00\r\n") {
 		return fmt.Errorf("%s - runtime credentials require a username of 1-63 bytes and a password of at least 16 characters", location)
 	}
+
 	return nil
 }
 
@@ -94,14 +118,18 @@ func setRuntimePassword(
 	username, password string,
 ) error {
 	const location = "db.setRuntimePassword"
+
 	var passwordSQL string
+
 	if err := tx.QueryRow(ctx, `SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text)`, username, password).Scan(&passwordSQL); err != nil {
 		return fmt.Errorf("%s - prepare runtime authentication", location)
 	}
+
 	if _, err := tx.Exec(ctx, passwordSQL); err != nil {
 		// Never include a credential-bearing statement in diagnostics.
 		return fmt.Errorf("%s - update runtime authentication", location)
 	}
+
 	return nil
 }
 
@@ -111,7 +139,9 @@ func grantRuntimeTables(
 	username, database, schema string,
 ) error {
 	const location = "db.grantRuntimeTables"
+
 	role := pgx.Identifier{username}.Sanitize()
+
 	for _, statement := range []string{
 		"GRANT CONNECT ON DATABASE " + pgx.Identifier{database}.Sanitize() + " TO " + role,
 		"GRANT USAGE ON SCHEMA " + pgx.Identifier{schema}.Sanitize() + " TO " + role,
@@ -120,11 +150,13 @@ func grantRuntimeTables(
 			return fmt.Errorf("%s - grant runtime connection/schema access: %w", location, err)
 		}
 	}
+
 	for _, table := range runtimeTables {
 		if _, err := tx.Exec(ctx, "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "+pgx.Identifier{schema, table}.Sanitize()+" TO "+role); err != nil {
 			return fmt.Errorf("%s - grant application table access: %w", location, err)
 		}
 	}
+
 	return nil
 }
 
@@ -134,30 +166,39 @@ func ensureRuntimeRole(
 	username, expectedMarker string,
 ) error {
 	const location = "db.ensureRuntimeRole"
+
 	var marker string
 	var privileged bool
+
 	err := tx.QueryRow(ctx, `SELECT COALESCE(shobj_description(r.oid, 'pg_authid'), ''),
 		r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls
 		OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
 		OR EXISTS (SELECT 1 FROM pg_shdepend WHERE refclassid='pg_authid'::regclass AND refobjid=r.oid AND deptype='o')
 		FROM pg_roles r WHERE rolname=$1`, username).Scan(&marker, &privileged)
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		role := pgx.Identifier{username}.Sanitize()
+
 		if _, err := tx.Exec(ctx, "CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"); err != nil {
 			return fmt.Errorf("%s - create runtime role: %w", location, err)
 		}
+
 		// Marker contains only a fixed prefix and numeric database/schema OIDs.
 		if _, err := tx.Exec(ctx, "COMMENT ON ROLE "+role+" IS '"+expectedMarker+"'"); err != nil {
 			return fmt.Errorf("%s - bind managed role to deployment: %w", location, err)
 		}
+
 		return nil
 	}
+
 	if err != nil {
 		return fmt.Errorf("%s - inspect runtime role: %w", location, err)
 	}
+
 	if marker != expectedMarker || privileged {
 		return fmt.Errorf("%s - refusing unmanaged, other-deployment, privileged, owning or member role; choose a new runtime username", location)
 	}
+
 	return nil
 }
 
@@ -167,7 +208,9 @@ func validateRuntimeGrants(
 	username, schema string,
 ) error {
 	const location = "db.validateRuntimeGrants"
+
 	var excessive bool
+
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE has_schema_privilege($1, oid, 'CREATE'))
 		OR has_database_privilege($1, current_database(), 'CREATE')
 		OR has_table_privilege($1, format('%I.goose_db_version', $2::text), 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
@@ -204,11 +247,14 @@ func validateRuntimeGrants(
 			(VALUES ('TRUNCATE'),('REFERENCES'),('TRIGGER'),('MAINTAIN')) p(privilege)
 			WHERE has_table_privilege($1, format('%I.%I', $2::text, t.name), p.privilege)
 		)`, username, schema, runtimeTables).Scan(&excessive)
+
 	if err != nil {
 		return fmt.Errorf("%s - inspect effective runtime privileges: %w", location, err)
 	}
+
 	if excessive {
 		return fmt.Errorf("%s - runtime role has excess object privileges or PUBLIC CREATE; correct grants before provisioning", location)
 	}
+
 	return nil
 }

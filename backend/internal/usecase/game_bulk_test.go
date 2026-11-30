@@ -77,16 +77,21 @@ func TestGameBulkDeactivationRejectsInvalidIDs(t *testing.T) {
 				t.Cleanup(game.Close)
 
 				count, err := operation.apply(game, t.Context(), tt.ids)
+
 				var validation *domain.ValidationError
+
 				if !errors.As(err, &validation) {
 					t.Fatalf("error = %v, want ValidationError", err)
 				}
+
 				if count != 0 {
 					t.Fatalf("count = %d, want 0", count)
 				}
+
 				if repo.teamIDs != nil || repo.taskIDs != nil {
 					t.Fatalf("repository called for invalid IDs: teams=%v tasks=%v", repo.teamIDs, repo.taskIDs)
 				}
+
 				select {
 				case <-game.changed:
 					t.Fatal("invalid request marked game as changed")
@@ -138,16 +143,21 @@ func TestGameBulkDeactivationReturnsChangedCountAndInvalidatesGame(t *testing.T)
 			t.Cleanup(game.Close)
 
 			count, err := operation.apply(game, t.Context(), ids)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if count != operation.count {
 				t.Fatalf("count = %d, want %d", count, operation.count)
 			}
+
 			requested := operation.requested(repo)
+
 			if len(requested) != len(ids) || requested[0] != ids[0] || requested[1] != ids[1] {
 				t.Fatalf("repository IDs = %v, want %v", requested, ids)
 			}
+
 			select {
 			case <-game.changed:
 			default:
@@ -189,12 +199,15 @@ func TestGameBulkDeactivationDoesNotInvalidateAfterRepositoryError(t *testing.T)
 			t.Cleanup(game.Close)
 
 			count, err := operation.apply(game, t.Context(), ids)
+
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("error = %v, want %v", err, wantErr)
 			}
+
 			if count != 0 {
 				t.Fatalf("count = %d, want 0", count)
 			}
+
 			select {
 			case <-game.changed:
 				t.Fatal("failed deactivation marked game as changed")
@@ -206,8 +219,10 @@ func TestGameBulkDeactivationDoesNotInvalidateAfterRepositoryError(t *testing.T)
 
 func bulkTestIDs(count int) []uuid.UUID {
 	ids := make([]uuid.UUID, count)
+
 	for i := range ids {
 		ids[i][15] = byte(i + 1)
 	}
+
 	return ids
 }

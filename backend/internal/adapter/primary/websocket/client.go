@@ -34,11 +34,14 @@ var _ wskit.Subscriber = (*eventClient)(nil)
 
 func (e *Events) acceptClient(w http.ResponseWriter, r *http.Request) (*eventClient, error) {
 	const location = "websocket.Events.acceptClient"
+
 	// nil preserves coder/websocket's existing same-origin upgrade checks.
 	conn, err := ws.Accept(w, r, nil)
+
 	if err != nil {
 		return nil, fmt.Errorf("%s - upgrade event connection: %w", location, err)
 	}
+
 	conn.SetReadLimit(clientReadLimit)
 	client := &eventClient{
 		hub:    e.hub,
@@ -49,18 +52,22 @@ func (e *Events) acceptClient(w http.ResponseWriter, r *http.Request) (*eventCli
 			e.notificationsDropped.Add(1)
 		},
 	}
+
 	if err := e.hub.Register(client); err != nil {
 		_ = conn.Close(ws.StatusTryAgainLater, err.Error())
 		return nil, fmt.Errorf("%s - register event client: %w", location, err)
 	}
+
 	return client, nil
 }
 
 func (c *eventClient) Send(data []byte) bool {
 	accepted, evicted := c.outbox.send(data)
+
 	if evicted && c.onEvicted != nil {
 		c.onEvicted()
 	}
+
 	return accepted
 }
 
@@ -83,6 +90,7 @@ func (c *eventClient) ReadPump(ctx context.Context) {
 		c.closeConn()
 		_ = c.unregister()
 	}()
+
 	for {
 		if _, _, err := c.conn.Read(ctx); err != nil {
 			return
@@ -97,11 +105,14 @@ func (c *eventClient) ReadPump(ctx context.Context) {
 // channel timeout; hub shutdown interrupts the wait.
 func (c *eventClient) unregister() error {
 	const location = "websocket.eventClient.unregister"
+
 	for {
 		err := c.hub.Unregister(c)
+
 		if err == nil {
 			return nil
 		}
+
 		if !errors.Is(err, wskit.ErrOperationTimeout) {
 			return fmt.Errorf("%s - remove event client: %w", location, err)
 		}
@@ -110,30 +121,40 @@ func (c *eventClient) unregister() error {
 
 func (c *eventClient) write(ctx context.Context, message []byte) error {
 	const location = "websocket.eventClient.write"
+
 	ctx, cancel := context.WithTimeout(ctx, clientWriteWait)
+
 	defer cancel()
+
 	if err := c.conn.Write(ctx, ws.MessageText, message); err != nil {
 		return fmt.Errorf("%s - write event message: %w", location, err)
 	}
+
 	return nil
 }
 
 func (c *eventClient) ping(ctx context.Context) error {
 	const location = "websocket.eventClient.ping"
+
 	ctx, cancel := context.WithTimeout(ctx, clientWriteWait)
+
 	defer cancel()
+
 	if err := c.conn.Ping(ctx); err != nil {
 		return fmt.Errorf("%s - ping event connection: %w", location, err)
 	}
+
 	return nil
 }
 
 func (c *eventClient) WritePump(ctx context.Context) {
 	ticker := time.NewTicker(clientPingInterval)
+
 	defer func() {
 		ticker.Stop()
 		c.closeConn()
 	}()
+
 	for {
 		select {
 		case <-c.outbox.ready:

@@ -15,7 +15,9 @@ func TestTaskRejectsScoreOutsideDomainRange(t *testing.T) {
 		_, err := Task(&api.AdminTaskWrite{
 			DefaultScore: score,
 		}, uuid.Nil())
+
 		var validation *domain.ValidationError
+
 		if !errors.As(err, &validation) || validation.Message != "Invalid default score" {
 			t.Fatalf("score %v: expected validation error, got %v", score, err)
 		}
@@ -28,14 +30,18 @@ func TestTaskDefaultsAndExplicitInactive(t *testing.T) {
 		DefaultScore: math.MaxInt32,
 	}
 	task, err := Task(req, id)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if task.ID != id || !task.Active || task.EnvPath != "" || task.DefaultScore != math.MaxInt32 {
 		t.Fatalf("unexpected task defaults: %+v", task)
 	}
+
 	req.Active = api.NewOptBool(false)
 	task, err = Task(req, id)
+
 	if err != nil || task.Active {
 		t.Fatalf("explicit active=false was lost: %+v, %v", task, err)
 	}

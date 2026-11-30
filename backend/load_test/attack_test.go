@@ -91,9 +91,11 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 		MaxConnsPerHost:     int(options.workers),
 		IdleConnTimeout:     10 * time.Second,
 	}
+
 	if options.ingress != nil && options.ingress.metadata.Transport == "direct" {
 		transport.DialContext = options.ingress.dialContext
 	}
+
 	client := &http.Client{
 		Timeout:   requestTimeout,
 		Transport: transport,
@@ -101,19 +103,26 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 			return http.ErrUseLastResponse
 		},
 	}
+
 	var phases *transportPhaseTransport
+
 	if os.Getenv("LOAD_HTTP_PHASES") == "1" {
 		phases = newTransportPhaseTransport(client.Transport)
 		client.Transport = phases
 	}
+
 	defer client.CloseIdleConnections()
+
 	attacker := vegeta.NewAttacker(vegeta.Client(client), vegeta.Workers(min(options.workers, 32)),
 		vegeta.MaxWorkers(options.workers), vegeta.MaxBody(responseLimit))
 	stop := context.AfterFunc(ctx, func() {
 		attacker.Stop()
 	})
+
 	defer stop()
+
 	var metrics vegeta.Metrics
+
 	starts := newStartDensity(options.duration)
 	report := attackReport{
 		HTTPIngressTransport: "published",
@@ -122,41 +131,53 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 		WorkerLimit:          options.workers,
 		InitialWorkers:       min(options.workers, 32),
 	}
+
 	if options.ingress != nil {
 		report.HTTPIngressTransport = options.ingress.metadata.Transport
 	}
+
 	startClock, startClockErr := readAttackLinuxClock()
 	started := time.Now()
 	pacer := newBoundedPacer(options.rps, options.catchupBudget)
+
 	if options.pacing == pacingRecentWindow {
 		pacer.policy = pacingRecentWindow
 	}
+
 	report.PacingPolicy = pacer.policy
 	pacer.schedule = newStartSchedule()
 	measurement := newGeneratorMeasurement(started, options.rps, starts, pacer.schedule)
+
 	var consumerDelayTotal, consumerDelayMax time.Duration
+
 	for result := range attacker.Attack(options.target, pacer, options.duration, "load") {
 		if delay, valid := resultConsumerDelay(result, time.Now()); valid {
 			consumerDelayTotal += delay
 			consumerDelayMax = max(consumerDelayMax, delay)
 			report.ResultConsumerDelaySamples++
 		}
+
 		measurement.add(result.Seq, result.Timestamp)
+
 		if reason := rejectionReason(result); reason != "" {
 			report.Rejections[reason]++
 		}
+
 		if err := options.validate(result); err != nil {
 			report.Failures++
+
 			if report.FirstError == "" {
 				report.FirstError = err.Error()
 			}
 		}
+
 		// URLs include request correlation; collecting every transport error string
 		// would retain an unbounded set during a long outage.
 		report.recordTransportError(result)
 		result.Error = ""
 		metrics.Add(result)
 	}
+
 	drained := time.Now()
 	drainClock, drainClockErr := readAttackLinuxClock()
 	report.LinuxClock = attackLinuxClock{
@@ -167,9 +188,11 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 		TimeNamespace:      startClock.timeNamespace,
 		DrainTimeNamespace: drainClock.timeNamespace,
 	}
+
 	if err := errors.Join(startClockErr, drainClockErr); err != nil {
 		report.LinuxClock.Error = err.Error()
 	}
+
 	// Attack closes only after its producer and every worker have stopped. A
 	// stop during Sleep/tick handoff can leave one recorded, undispatched slot.
 	unissued := pacer.schedule.clear()
@@ -178,10 +201,12 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 	report.ResponseBodyBytesTotal = metrics.BytesIn.Total
 	report.ResponseBodyBytesMean = metrics.BytesIn.Mean
 	report.MeanMS = milliseconds(metrics.Latencies.Mean)
+
 	if report.ResultConsumerDelaySamples > 0 {
 		report.ResultConsumerDelayMeanMS = milliseconds(consumerDelayTotal) / float64(report.ResultConsumerDelaySamples)
 		report.ResultConsumerDelayMaxMS = milliseconds(consumerDelayMax)
 	}
+
 	span := max(options.duration, metrics.Latest.Sub(started))
 	report.AchievedRPS = float64(metrics.Requests) / span.Seconds()
 	report.P95MS, report.P99MS = milliseconds(metrics.Latencies.P95), milliseconds(metrics.Latencies.P99)
@@ -191,15 +216,19 @@ func attack(ctx context.Context, options attackOptions) attackReport {
 	report.DiscardEvents = pacer.discardEvents
 	report.MaxPacerLatenessMS = milliseconds(pacer.maxLateness)
 	report.SLOPassed = report.GeneratorValid && report.Failures == 0 && metrics.Success == 1 && metrics.Latencies.P99 <= latencyBudget
+
 	if phases != nil {
 		report.TransportPhases = phases.snapshot()
 	}
+
 	startedUTC, drainedUTC := started.UTC(), drained.UTC()
 	report.StartedUTC, report.DrainedUTC = &startedUTC, &drainedUTC
+
 	if metrics.Requests > 0 {
 		lastRequestStartUTC := metrics.Latest.UTC()
 		report.LastRequestStartUTC = &lastRequestStartUTC
 	}
+
 	report.MonotonicElapsedToDrainSeconds = drained.Sub(started).Seconds()
 	report.RateSpanSeconds = span.Seconds()
 	report.PostprocessElapsedSeconds = time.Since(drained).Seconds()
@@ -221,23 +250,28 @@ func newStartDensity(duration time.Duration) *startDensity {
 
 func (d *startDensity) add(elapsed time.Duration) {
 	index := int(max(0, elapsed) / time.Millisecond)
+
 	if index >= len(d.buckets) {
 		// A worker may start the final request after the nominal stage duration.
 		d.buckets = append(d.buckets, make([]uint32, index-len(d.buckets)+1)...)
 	}
+
 	d.buckets[index]++
 }
 
 func (d *startDensity) peaks() (oneMS, tenMS uint64) {
 	var count uint64
+
 	for index, requests := range d.buckets {
 		if index%10 == 0 {
 			count = 0
 		}
+
 		oneMS = max(oneMS, uint64(requests))
 		count += uint64(requests)
 		tenMS = max(tenMS, count)
 	}
+
 	return oneMS, tenMS
 }
 
@@ -246,15 +280,19 @@ func rejectionReason(result *vegeta.Result) string {
 	if result.Code == http.StatusTooManyRequests {
 		return "rate_limit"
 	}
+
 	if result.Code != http.StatusServiceUnavailable {
 		return ""
 	}
+
 	var response struct {
 		Error string `json:"error"`
 	}
+
 	if err := json.Unmarshal(result.Body, &response); err != nil {
 		return "other"
 	}
+
 	switch response.Error {
 	case "Service capacity exceeded":
 		return "capacity"
@@ -278,12 +316,15 @@ func validateRead(overload bool) func(*vegeta.Result) error {
 		if overload && (result.Code == http.StatusTooManyRequests || result.Code == http.StatusServiceUnavailable) {
 			return nil
 		}
+
 		if result.Code != http.StatusOK {
 			return fmt.Errorf("load.validateRead - HTTP %d: %s", result.Code, result.Error)
 		}
+
 		if !json.Valid(result.Body) {
 			return fmt.Errorf("load.validateRead - invalid or truncated JSON")
 		}
+
 		return nil
 	}
 }
@@ -292,11 +333,14 @@ func checkAttack(name string, report attackReport, overload bool) error {
 	if report.Failures > 0 {
 		return fmt.Errorf("load.checkAttack - %s: %d failures: %s", name, report.Failures, report.FirstError)
 	}
+
 	if !report.GeneratorValid {
 		return fmt.Errorf("load.checkAttack - %s missed generator delivery or timing budget", name)
 	}
+
 	if !overload && !report.SLOPassed {
 		return fmt.Errorf("load.checkAttack - %s missed latency, success or generator delivery budget", name)
 	}
+
 	return nil
 }

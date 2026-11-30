@@ -23,6 +23,7 @@ var regexMap = map[string]ogenregex.Regexp{
 	"^[a-f0-9]{64}$":                        ogenregex.MustCompile("^[a-f0-9]{64}$"),
 	"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$":      ogenregex.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"),
 }
+
 var (
 	// Allocate option closure once.
 	serverSpanKind = trace.WithSpanKind(trace.SpanKindServer)

@@ -17,13 +17,16 @@ func TestCheckerJobUsesRequiredDatabaseIdentityAndPreservesPayload(t *testing.T)
 	payload := []byte(`{"team":{"id":11},"task":{"id":13},"workflow":"puts_only","extension":{"value":true}}`)
 
 	job, err := makeCheckerJobForTest(id, runID, 4, &action, &teamID, &taskID, payload)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if job.ID != id || job.RunID != runID || job.Round != 4 || job.Action != domain.JobActionClassic ||
 		job.TeamID != teamID || job.TaskID != taskID {
 		t.Fatalf("checker job identity = %+v", job)
 	}
+
 	if string(job.Payload) != string(payload) {
 		t.Fatalf("payload = %s, want unchanged bytes %s", job.Payload, payload)
 	}
@@ -148,9 +151,11 @@ func TestCheckerJobRejectsMissingOrInvalidDatabaseFields(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := makeCheckerJobForTest(test.id, test.runID, test.round, test.action, test.teamID, test.taskID, payload)
+
 			if !errors.Is(err, test.wantErr) {
 				t.Fatalf("makeCheckerJob() error = %v, want %v", err, test.wantErr)
 			}
+
 			if !strings.HasPrefix(err.Error(), "postgres.makeCheckerJob - ") {
 				t.Fatalf("error is missing its source: %v", err)
 			}

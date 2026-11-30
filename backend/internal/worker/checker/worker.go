@@ -125,27 +125,35 @@ func New(
 	if options.LeaseDuration <= 0 {
 		options.LeaseDuration = defaultLeaseDuration
 	}
+
 	if options.RecoveryGrace <= 0 {
 		options.RecoveryGrace = defaultRecoveryGrace
 	}
+
 	if options.MaxWorkflowDuration <= 0 {
 		options.MaxWorkflowDuration = defaultWorkflowLimit
 	}
+
 	if options.RenewInterval <= 0 {
 		options.RenewInterval = defaultRenewInterval
 	}
+
 	if options.RenewInterval >= options.LeaseDuration {
 		options.RenewInterval = options.LeaseDuration / 3
 	}
+
 	if options.RenewInterval <= 0 {
 		options.RenewInterval = time.Second
 	}
+
 	if options.WorkConcurrency <= 0 {
 		options.WorkConcurrency = defaultActionLimit
 	}
+
 	if logger == nil {
 		logger = slog.Default()
 	}
+
 	return &Worker{
 		repo:      repo,
 		flags:     flags,
@@ -165,50 +173,66 @@ func New(
 // returns nil only after the result is durable or the job is known to be closed.
 func (w *Worker) Handle(ctx context.Context, jobID uuid.UUID) error {
 	const location = "checker.Worker.Handle"
+
 	if ctx == nil {
 		return fmt.Errorf("%s - checker worker context must not be nil", location)
 	}
+
 	if jobID == uuid.Nil() {
 		return fmt.Errorf("%s - checker job ID must not be nil", location)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("%s - accept checker job: %w", location, err)
 	}
+
 	if w.Degraded() {
 		return ErrWorkerUnreaped
 	}
 
 	claim, claimed, err := w.claimJob(ctx, jobID)
+
 	if err != nil {
 		return fmt.Errorf("%s - claim checker job: %w", location, err)
 	}
+
 	if !claimed {
 		return nil
 	}
+
 	if w.Degraded() {
 		return ErrWorkerUnreaped
 	}
+
 	if w.observer != nil {
 		w.observer.WorkflowStarted()
+
 		defer w.observer.WorkflowEnded()
 	}
 
 	workflowDeadline := claim.claimedAt.Add(w.options.MaxWorkflowDuration)
 	recoveryDeadline := workflowDeadline.Add(w.options.RecoveryGrace)
+
 	if claim.job.ExpiresAt != nil {
 		// A queue delay must not consume the service's action timeout or turn
 		// an incomplete observation into a DOWN verdict.
 		if cutoff := claim.job.ExpiresAt.Add(-time.Second); cutoff.Before(workflowDeadline) {
 			workflowDeadline = cutoff
 		}
+
 		recoveryDeadline = *claim.job.ExpiresAt
 	}
+
 	// Recovery may outlive execution, but must also have a hard deadline.
 	// In particular, an in-flight lease RPC must not keep the job alive forever.
 	recoveryCtx, stopRecovery := context.WithDeadlineCause(ctx, recoveryDeadline, ErrWorkflowRecoveryExpired)
+
 	defer stopRecovery()
+
 	workCtx, cancel := context.WithCancelCause(recoveryCtx)
+
 	defer cancel(context.Canceled)
+
 	guard := &leaseGuard{
 		worker:           w,
 		jobID:            jobID,
@@ -220,13 +244,17 @@ func (w *Worker) Handle(ctx context.Context, jobID uuid.UUID) error {
 		workflowDeadline: workflowDeadline,
 		recoveryDeadline: recoveryDeadline,
 	}
+
 	//nolint:contextcheck // The guard owns workCtx, the recovery-bounded child created above.
 	go guard.run()
+
 	workflowCtx, cancelWorkflow := context.WithDeadlineCause(workCtx, workflowDeadline, ErrWorkflowDeadline)
 	result, executeErr := w.execute(workflowCtx, guard, claim.job, claim.ownerToken)
 	cancelWorkflow()
+
 	if err := w.finish(ctx, guard, claim.job, result, executeErr); err != nil {
 		return fmt.Errorf("%s - finish checker job: %w", location, err)
 	}
+
 	return nil
 }

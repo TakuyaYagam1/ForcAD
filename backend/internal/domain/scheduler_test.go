@@ -17,9 +17,11 @@ func TestSnapshotJSONPreservesEncodingError(t *testing.T) {
 		},
 	}
 	data, err := run.SnapshotJSON()
+
 	if _, ok := errors.AsType[*json.UnsupportedValueError](err); !ok {
 		t.Fatalf("SnapshotJSON() error = %v, want an encoding error", err)
 	}
+
 	if data != nil || !strings.HasPrefix(err.Error(), "domain.DispatchRun.SnapshotJSON - ") {
 		t.Fatalf("SnapshotJSON() = %q, %v, want nil data and source context", data, err)
 	}
@@ -27,6 +29,7 @@ func TestSnapshotJSONPreservesEncodingError(t *testing.T) {
 
 func TestSnapshotJSONWithoutSnapshot(t *testing.T) {
 	data, err := (DispatchRun{}).SnapshotJSON()
+
 	if data != nil || err != nil {
 		t.Fatalf("SnapshotJSON() = %q, %v, want nil, nil", data, err)
 	}

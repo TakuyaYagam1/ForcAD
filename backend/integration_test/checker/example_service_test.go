@@ -45,49 +45,63 @@ func newExampleService(t *testing.T) (*exampleService, string) {
 
 func (service *exampleService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	service.mu.Lock()
+
 	defer service.mu.Unlock()
+
 	service.calls++
 	w.Header().Set("Content-Type", "application/json")
+
 	if reply := service.reply; reply != nil && reply.method == r.Method {
 		if reply.delay > 0 {
 			time.Sleep(reply.delay)
 		}
+
 		if reply.contentType != "" {
 			w.Header().Set("Content-Type", reply.contentType)
 		}
+
 		w.Header().Set("Location", "/redirected")
 		w.WriteHeader(reply.status)
 		_, _ = w.Write([]byte(reply.body))
 		return
 	}
+
 	if !strings.HasPrefix(r.URL.Path, "/notes/") {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+
 	id := strings.TrimPrefix(r.URL.Path, "/notes/")
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+
 	if token == "" {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+
 	if r.Method == http.MethodPut {
 		service.create(w, r, id, token)
 		return
 	}
+
 	note, exists := service.notes[id]
+
 	if !exists {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+
 	if note.Token != token {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
+
 	switch r.Method {
 	case http.MethodGet:
 		if service.corrupt {
 			note.Title, note.Body = "changed", "changed"
 		}
+
 		_ = json.NewEncoder(w).Encode(note)
 	case http.MethodDelete:
 		delete(service.notes, id)
@@ -103,14 +117,17 @@ func (service *exampleService) create(
 	id, token string,
 ) {
 	var note exampleNote
+
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&note); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+
 	if _, exists := service.notes[id]; exists {
 		w.WriteHeader(http.StatusConflict)
 		return
 	}
+
 	note.ID, note.Token = id, token
 	service.notes[id] = note
 	w.WriteHeader(http.StatusCreated)
@@ -121,18 +138,24 @@ func (service *exampleService) create(
 
 func (service *exampleService) setReply(reply exampleReply) {
 	service.mu.Lock()
+
 	defer service.mu.Unlock()
+
 	service.reply = &reply
 }
 
 func (service *exampleService) changeStoredNote() {
 	service.mu.Lock()
+
 	defer service.mu.Unlock()
+
 	service.corrupt = true
 }
 
 func (service *exampleService) counts() (int, int) {
 	service.mu.Lock()
+
 	defer service.mu.Unlock()
+
 	return len(service.notes), service.calls
 }

@@ -25,15 +25,18 @@ func LoginLimit(
 	limitedAtProxy bool,
 ) func(http.Handler) http.Handler {
 	const location = "middleware.LoginLimit"
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/api/v1/admin/login/" && r.Method == http.MethodPost && !limitedAtProxy {
 				ip := httputil.GetClientIPWithNets(r, trusted)
 				ok, err := limiter.Allow(r.Context(), "login:"+ip, 1, 1, 5)
+
 				if err != nil {
 					onError(r.Context(), w, r, fmt.Errorf("%s - check login rate: %w", location, err))
 					return
 				}
+
 				if !ok {
 					w.Header().Set("Retry-After", "1")
 					WriteError(w, http.StatusTooManyRequests, api.ApiError{
@@ -42,6 +45,7 @@ func LoginLimit(
 					return
 				}
 			}
+
 			next.ServeHTTP(w, r)
 		})
 	}

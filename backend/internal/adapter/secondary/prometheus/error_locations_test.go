@@ -12,6 +12,7 @@ func TestDependencyCheckPreservesCancellationAndLocation(t *testing.T) {
 		return context.Canceled
 	})
 	err := check.Check(t.Context())
+
 	if !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "prometheus.checkFunc.Check - ") {
 		t.Fatalf("dependency check lost cancellation or attribution: %v", err)
 	}

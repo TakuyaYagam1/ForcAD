@@ -20,18 +20,25 @@ func newTeamTraffic(
 	logger *slog.Logger,
 ) (*prometheus.TeamTraffic, error) {
 	const location = "bootstrap.newTeamTraffic"
+
 	var teams []config.Team
+
 	if cfg.ConfigPath != "" {
 		document, err := config.LoadDocument(cfg.ConfigPath)
+
 		if err != nil {
 			return nil, fmt.Errorf("%s - read traffic configuration: %w", location, err)
 		}
+
 		teams = document.Teams
 	}
+
 	traffic, err := prometheus.NewTeamTraffic(metrics.Registry, repo, teams, cfg.TrustedProxyCIDRs, logger)
+
 	if err != nil {
 		return nil, fmt.Errorf("%s - initialize team metrics: %w", location, err)
 	}
+
 	events.SetObserver(traffic)
 	submissions.SetObserver(traffic)
 	return traffic, nil

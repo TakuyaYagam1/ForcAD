@@ -24,9 +24,11 @@ func compatibleConsumer(b *Broker) jetstream.ConsumerConfig {
 func TestExistingConsumerCannotSkipBacklogOrRejectWorkerPulls(t *testing.T) {
 	b := unitBroker()
 	base := compatibleConsumer(b)
+
 	if err := b.validateConsumer(base); err != nil {
 		t.Fatal(err)
 	}
+
 	cases := map[string]func(*jetstream.ConsumerConfig){
 		"new messages only": func(c *jetstream.ConsumerConfig) {
 			c.DeliverPolicy = jetstream.DeliverNewPolicy
@@ -50,17 +52,21 @@ func TestExistingConsumerCannotSkipBacklogOrRejectWorkerPulls(t *testing.T) {
 			c.MaxDeliver = 1
 		},
 	}
+
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) {
 			config := base
 			change(&config)
+
 			if b.validateConsumer(config) == nil {
 				t.Fatal("incompatible consumer accepted")
 			}
 		})
 	}
+
 	base.MaxRequestExpires = 0
 	base.MaxRequestBatch = 0
+
 	if err := b.validateConsumer(base); err != nil {
 		t.Fatalf("unrestricted pull limits rejected: %v", err)
 	}

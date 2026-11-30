@@ -25,19 +25,25 @@ tasks:
 
 func TestDocumentDefaultsAndTimezone(t *testing.T) {
 	d, err := DecodeDocument(strings.NewReader(example))
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	start, err := d.Game.StartAt()
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if start.UTC() != time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC) {
 		t.Fatalf("incorrect timezone: %v", start)
 	}
+
 	if *d.Tasks[0].Puts != 1 || *d.Tasks[0].Gets != 1 || d.Tasks[0].Checker != "/checkers/example/checker.py" || *d.Tasks[0].GetPeriod != 60 {
 		t.Fatal("incorrect task defaults")
 	}
+
 	if d.Game.ExtraChecks != 0 {
 		t.Fatal("extra checks must remain opt-in")
 	}
@@ -45,9 +51,11 @@ func TestDocumentDefaultsAndTimezone(t *testing.T) {
 
 func TestDocumentTeamKindDefaultsAndValidation(t *testing.T) {
 	document, err := DecodeDocument(strings.NewReader(example))
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if document.Teams[0].Kind != TeamKindPlayer {
 		t.Fatalf("default team kind = %q, want %q", document.Teams[0].Kind, TeamKindPlayer)
 	}
@@ -55,22 +63,27 @@ func TestDocumentTeamKindDefaultsAndValidation(t *testing.T) {
 	npcOnly := strings.Replace(example, "name: Example", "name: Example\n    kind: npc", 1)
 	npc := strings.Replace(npcOnly, "tasks:", "  - ip: 192.0.2.2\n    name: Second\ntasks:", 1)
 	document, err = DecodeDocument(strings.NewReader(npc))
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if document.Teams[0].Kind != TeamKindNPC {
 		t.Fatalf("explicit team kind = %q, want %q", document.Teams[0].Kind, TeamKindNPC)
 	}
 
 	twoNPCs := strings.Replace(npc, "name: Second", "name: Second\n    kind: npc", 1)
+
 	if _, err := DecodeDocument(strings.NewReader(twoNPCs)); err == nil {
 		t.Fatal("accepted more than one NPC team")
 	}
+
 	if _, err := DecodeDocument(strings.NewReader(npcOnly)); err == nil {
 		t.Fatal("accepted a game with no player team")
 	}
 
 	invalid := strings.Replace(example, "name: Example", "name: Example\n    kind: observer", 1)
+
 	if _, err := DecodeDocument(strings.NewReader(invalid)); err == nil {
 		t.Fatal("accepted an invalid team kind")
 	}
@@ -79,21 +92,26 @@ func TestDocumentTeamKindDefaultsAndValidation(t *testing.T) {
 func TestDocumentExtraChecks(t *testing.T) {
 	for _, value := range []string{"0", "2", "8"} {
 		source := strings.Replace(example, "round_time: 60", "round_time: 60\n  extra_checks: "+value, 1)
+
 		if _, err := DecodeDocument(strings.NewReader(source)); err != nil {
 			t.Fatalf("rejected extra_checks %s: %v", value, err)
 		}
 	}
+
 	for _, fields := range []string{
 		"extra_checks: -1", "extra_checks: 9", "extra_checks: true",
 		"extra_checks: 1.5", "extra_checks: '2'",
 		"extra_checks: 2\n  mode: blitz",
 	} {
 		source := strings.Replace(example, "round_time: 60", "round_time: 60\n  "+fields, 1)
+
 		if _, err := DecodeDocument(strings.NewReader(source)); err == nil {
 			t.Fatalf("accepted invalid settings: %s", fields)
 		}
 	}
+
 	source := strings.Replace(example, "round_time: 60", "round_time: 13\n  extra_checks: 2", 1)
+
 	if _, err := DecodeDocument(strings.NewReader(source)); err == nil {
 		t.Fatal("accepted a round without time for a complete CHECK")
 	}
@@ -102,9 +120,11 @@ func TestDocumentExtraChecks(t *testing.T) {
 func TestLoadDocumentAddsContextAndPreservesFilesystemCause(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "missing.yml")
 	_, err := LoadDocument(filename)
+
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("LoadDocument error = %v, want os.ErrNotExist", err)
 	}
+
 	if !strings.Contains(err.Error(), "config.LoadDocument - open configuration file") {
 		t.Fatalf("LoadDocument error has no function context: %v", err)
 	}
@@ -112,14 +132,18 @@ func TestLoadDocumentAddsContextAndPreservesFilesystemCause(t *testing.T) {
 
 func TestDecodeDocumentRedactsMalformedConfiguration(t *testing.T) {
 	const secret = "runtime-secret-value"
+
 	input := "admin:\n  password: \"" + secret + "\n"
 	_, err := DecodeDocument(strings.NewReader(input))
+
 	if err == nil {
 		t.Fatal("accepted malformed configuration")
 	}
+
 	if strings.Contains(err.Error(), secret) {
 		t.Fatalf("configuration parse error exposed a secret: %v", err)
 	}
+
 	if !strings.Contains(err.Error(), "config.DecodeDocument - invalid YAML configuration") {
 		t.Fatalf("configuration parse error has no function context: %v", err)
 	}
@@ -131,9 +155,11 @@ func TestDocumentRejectsSilentCoercionAndMissingChecker(t *testing.T) {
 			t.Fatalf("accepted %s", replacement)
 		}
 	}
+
 	if _, err := DecodeDocument(strings.NewReader(strings.Replace(example, "checker: example/checker.py", "checker: ''", 1))); err == nil {
 		t.Fatal("accepted empty checker path")
 	}
+
 	if _, err := DecodeDocument(strings.NewReader(example + "---\nextra: document\n")); err == nil {
 		t.Fatal("accepted second document")
 	}
@@ -145,6 +171,7 @@ func TestLogoURLs(t *testing.T) {
 			t.Fatalf("rejected %q", value)
 		}
 	}
+
 	for _, value := range []string{"//example.org/logo", "javascript:alert(1)", "https://user:password@example.org/logo", "/team-logos/%252e%252e/secret", "/x/%0aheader", "/x\\y"} {
 		if ValidLogoPath(value) {
 			t.Fatalf("accepted %q", value)
@@ -156,15 +183,19 @@ func TestDocumentTeamTokenTypes(t *testing.T) {
 	for _, value := range []string{"null", "'0000000000000001'"} {
 		input := strings.Replace(example, "name: Example", "name: Example\n    token: "+value, 1)
 		d, err := DecodeDocument(strings.NewReader(input))
+
 		if err != nil {
 			t.Fatalf("rejected token %s: %v", value, err)
 		}
+
 		if value == "null" && d.Teams[0].Token != "" {
 			t.Fatal("null token must be generated during initialization")
 		}
 	}
+
 	for _, value := range []string{"1234567890123456", "true", "''", "'INVALID'"} {
 		input := strings.Replace(example, "name: Example", "name: Example\n    token: "+value, 1)
+
 		if _, err := DecodeDocument(strings.NewReader(input)); err == nil {
 			t.Fatalf("accepted token %s", value)
 		}

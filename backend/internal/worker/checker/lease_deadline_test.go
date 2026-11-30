@@ -39,6 +39,7 @@ func (r *stalledRepository) SetDeadline(
 	if r.operation == "deadline" {
 		return r.stall(ctx)
 	}
+
 	return r.fakeRepository.SetDeadline(ctx, id, owner, at, deadline)
 }
 
@@ -51,6 +52,7 @@ func (r *stalledRepository) Renew(
 	if r.operation == "lease" {
 		return r.stall(ctx)
 	}
+
 	return r.fakeRepository.Renew(ctx, id, owner, at, deadline)
 }
 
@@ -64,6 +66,7 @@ func (r *stalledRepository) Complete(
 	if r.operation == "complete" {
 		return r.stall(ctx)
 	}
+
 	return r.fakeRepository.Complete(ctx, id, owner, at, result)
 }
 
@@ -97,13 +100,18 @@ func TestStalledRepositoryCannotOutliveWorkflowRecovery(t *testing.T) {
 					WorkConcurrency:     1,
 				}, nil)
 				ctx, cancel := context.WithCancel(t.Context())
+
 				defer cancel()
+
 				done := make(chan error, 1)
+
 				go func() {
 					done <- worker.Handle(ctx, testJobID)
 				}()
+
 				<-repo.entered
 				synctest.Sleep(200 * time.Millisecond)
+
 				select {
 				case err := <-done:
 					if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, ErrWorkflowRecoveryExpired) {
@@ -114,7 +122,9 @@ func TestStalledRepositoryCannotOutliveWorkflowRecovery(t *testing.T) {
 					<-done
 					t.Error("database operation kept Handle alive beyond workflow and recovery deadlines")
 				}
+
 				_, accounted, _, _, _ := repo.snapshot()
+
 				if accounted != 0 {
 					t.Errorf("stalled operation incorrectly accounted %d results", accounted)
 				}
@@ -133,7 +143,9 @@ func TestLeaseIOLeavesCheckerLogsAccessible(t *testing.T) {
 		lifetime: 3,
 	}, &fakeRunner{}, Options{}, nil)
 	ctx, cancel := context.WithCancelCause(t.Context())
+
 	defer cancel(context.Canceled)
+
 	guard := &leaseGuard{
 		worker:           worker,
 		jobID:            testJobID,
@@ -144,25 +156,31 @@ func TestLeaseIOLeavesCheckerLogsAccessible(t *testing.T) {
 		recoveryDeadline: time.Now().Add(2 * time.Minute),
 	}
 	renewed := make(chan error, 1)
+
 	go func() {
 		renewed <- guard.renewNow()
 	}()
+
 	<-repo.entered
 	logged := make(chan struct{})
+
 	go func() {
 		guard.appendCheckerLog(domain.CheckerLog{
 			Action: "put",
 		})
 		close(logged)
 	}()
+
 	select {
 	case <-logged:
 	case <-time.After(100 * time.Millisecond):
 		t.Error("lease database I/O blocked checker state/log mutex")
 	}
+
 	cancel(context.Canceled)
 	<-renewed
 	<-logged
+
 	if logs := guard.completedCheckerLogs(); len(logs) != 1 {
 		t.Fatalf("completed logs = %d, want 1", len(logs))
 	}

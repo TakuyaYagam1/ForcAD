@@ -29,11 +29,14 @@ func CheckerLogPage(page domain.CheckerLogPage) *api.CheckerLogPage {
 		HasMore: page.HasMore,
 		Logs:    make([]api.CheckerLog, 0, len(page.Logs)),
 	}
+
 	if page.NextBeforeID != nil {
 		result.NextBeforeID = api.NewOptUUID(api.UUID(*page.NextBeforeID))
 	}
+
 	for _, row := range page.Logs {
 		result.Logs = append(result.Logs, PublicCheckerLog(row))
 	}
+
 	return result
 }

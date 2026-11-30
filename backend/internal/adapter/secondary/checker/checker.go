@@ -114,8 +114,10 @@ func DefaultOptions() Options {
 // OptionsFromEnv applies the FORCAD_CHECKER_* settings to the defaults.
 func OptionsFromEnv(env map[string]string) Options {
 	options := DefaultOptions()
+
 	if raw, ok := env[checkerMemoryLimitEnv]; ok {
 		value, err := strconv.Atoi(raw)
+
 		if err == nil && value >= 0 {
 			if value == 0 {
 				options.MemoryLimitMB = 0
@@ -125,23 +127,28 @@ func OptionsFromEnv(env map[string]string) Options {
 			}
 		}
 	}
+
 	if raw, ok := env[checkerOutputLimitEnv]; ok {
 		value, err := strconv.Atoi(raw)
+
 		if err == nil && value >= 1024 && value <= MaxOutputLimitBytes {
 			options.MaxOutputBytes = value
 		}
 	}
+
 	return options
 }
 
 // OptionsFromEnvironment reads the checker settings from the current process.
 func OptionsFromEnvironment() Options {
 	env := make(map[string]string, 2)
+
 	for _, key := range []string{checkerMemoryLimitEnv, checkerOutputLimitEnv} {
 		if value, ok := os.LookupEnv(key); ok {
 			env[key] = value
 		}
 	}
+
 	return OptionsFromEnv(env)
 }
 
@@ -151,17 +158,21 @@ func NewRunner(options Options) *Runner {
 	if options == (Options{}) {
 		options = OptionsFromEnvironment()
 	}
+
 	if options.TerminateTimeout <= 0 {
 		options.TerminateTimeout = DefaultTerminateTimeout
 	}
+
 	if options.MaxOutputBytes < 1024 || options.MaxOutputBytes > MaxOutputLimitBytes {
 		options.MaxOutputBytes = DefaultOutputLimitBytes
 	}
+
 	if options.DisableMemoryLimit {
 		options.MemoryLimitMB = 0
 	} else if options.MemoryLimitMB <= 0 {
 		options.MemoryLimitMB = DefaultMemoryLimitMB
 	}
+
 	return &Runner{
 		options: options,
 	}
@@ -171,41 +182,53 @@ func NewRunner(options Options) *Runner {
 // partial Result together with the context error after stopping the process.
 func (r *Runner) Run(ctx context.Context, request Request) (Result, error) {
 	const location = "checker.Runner.Run"
+
 	result := Result{
 		Action:   request.Action,
 		Status:   StatusCheckFailed,
 		Command:  displayCommand(request),
 		ExitCode: -1,
 	}
+
 	if ctx == nil {
 		return result, fmt.Errorf("%s - checker context must not be nil", location)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return result, fmt.Errorf("%s - accept checker request: %w", location, err)
 	}
+
 	if request.Executable == "" {
 		return result, fmt.Errorf("%s - checker executable is required", location)
 	}
 
 	args, err := request.arguments()
+
 	if err != nil {
 		return result, fmt.Errorf("%s - prepare checker arguments: %w", location, err)
 	}
+
 	env := patchedEnvironment(request.EnvPath)
 	executable, err := resolveExecutable(request.Executable, env)
+
 	if err != nil {
 		return result, fmt.Errorf("%s - resolve checker executable: %w", location, err)
 	}
+
 	executable, args, err = applyMemoryLimit(executable, args, r.options.MemoryLimitMB, request.EnvPath)
+
 	if err != nil {
 		return result, fmt.Errorf("%s - apply checker memory limit: %w", location, err)
 	}
 
 	process, err := startChecker(executable, args, env, r.options.MaxOutputBytes)
+
 	if err != nil {
 		return result, fmt.Errorf("%s - start checker process: %w", location, err)
 	}
+
 	waitResult := waitForChecker(ctx, request.Timeout, r.options.TerminateTimeout, process, &result)
+
 	if !result.ProcessReaped {
 		select {
 		case <-process.reaped:
@@ -213,21 +236,27 @@ func (r *Runner) Run(ctx context.Context, request Request) (Result, error) {
 			result.PendingReap = process.reaped
 		}
 	}
+
 	result, err = finishCheckerResult(request, result, waitResult)
+
 	if err != nil {
 		return result, fmt.Errorf("%s - finish checker result: %w", location, err)
 	}
+
 	return result, nil
 }
 
 func finishCheckerResult(request Request, result Result, wait checkerWaitResult) (Result, error) {
 	const location = "checker.finishCheckerResult"
+
 	failure := wait.cleanupErr
+
 	if wait.waitErr != nil {
 		if _, ok := errors.AsType[*exec.ExitError](wait.waitErr); !ok {
 			failure = errors.Join(failure, fmt.Errorf("%s - wait for checker process: %w", location, wait.waitErr))
 		}
 	}
+
 	switch wait.reason {
 	case shutdownTimeout:
 		result.Status = StatusDown
@@ -250,17 +279,21 @@ func finishCheckerResult(request Request, result Result, wait checkerWaitResult)
 			setCheckerExitResult(request, &result)
 		}
 	}
+
 	if wait.contextErr != nil {
 		failure = errors.Join(failure, fmt.Errorf("%s - checker process was interrupted: %w", location, wait.contextErr))
 	}
+
 	if failure != nil {
 		return result, fmt.Errorf("%s - %w", location, failure)
 	}
+
 	return result, nil
 }
 
 func setCheckerExitResult(request Request, result *Result) {
 	status, err := statusFromExitCode(result.ExitCode)
+
 	if err != nil {
 		result.Status = StatusCheckFailed
 		result.PublicMessage = checkerOutputLimitPublic
@@ -273,7 +306,9 @@ func setCheckerExitResult(request Request, result *Result) {
 		)
 		return
 	}
+
 	result.Status = status
+
 	if request.Action == ActionPut && result.Status == StatusUp {
 		result.PublicMessage = strings.TrimSpace(decodeOutput(result.Stdout))
 		result.PrivateMessage = strings.TrimSpace(decodeOutput(result.Stderr))
@@ -285,6 +320,7 @@ func setCheckerExitResult(request Request, result *Result) {
 
 func (request Request) arguments() ([]string, error) {
 	const location = "checker.Request.arguments"
+
 	switch request.Action {
 	case ActionCheck:
 		return []string{string(ActionCheck), request.TeamIP}, nil
@@ -303,18 +339,23 @@ func (request Request) arguments() ([]string, error) {
 
 func displayCommand(request Request) string {
 	parts := []string{request.Executable, string(request.Action), request.TeamIP}
+
 	if request.Action == ActionPut || request.Action == ActionGet {
 		parts = append(parts, "<private_flag_data>", "<flag>", strconv.Itoa(request.VulnNumber))
 	}
+
 	for i := range parts {
 		parts[i] = strconv.Quote(parts[i])
 	}
+
 	return strings.Join(parts, " ")
 }
 
 func statusFromExitCode(code int) (Status, error) {
 	const location = "checker.statusFromExitCode"
+
 	status := Status(code)
+
 	switch status {
 	case StatusUp, StatusCorrupt, StatusMumble, StatusDown, StatusCheckFailed:
 		return status, nil
@@ -331,11 +372,13 @@ func shortOutput(output []byte) string {
 	if len(output) <= checkerOutputMessageLimit {
 		return decodeOutput(output)
 	}
+
 	return decodeOutput(output[:checkerOutputMessageLimit]) + checkerOutputMarker
 }
 
 func patchedEnvironment(envPath string) []string {
 	env := filterCheckerEnvironment(os.Environ())
+
 	if envPath == "" {
 		return env
 	}
@@ -343,8 +386,10 @@ func patchedEnvironment(envPath string) []string {
 	pathKey := "PATH"
 	pathValue := ""
 	pathFound := false
+
 	for _, entry := range env {
 		key, value, ok := strings.Cut(entry, "=")
+
 		if ok && environmentKeyMatches(key, pathKey) {
 			pathKey = key
 			pathValue = value
@@ -352,6 +397,7 @@ func patchedEnvironment(envPath string) []string {
 			break
 		}
 	}
+
 	if pathFound {
 		pathValue = envPath + string(os.PathListSeparator) + pathValue
 	} else {
@@ -360,66 +406,84 @@ func patchedEnvironment(envPath string) []string {
 
 	for i, entry := range env {
 		key, _, ok := strings.Cut(entry, "=")
+
 		if ok && environmentKeyMatches(key, pathKey) {
 			env[i] = pathKey + "=" + pathValue
 			return env
 		}
 	}
+
 	if !pathFound {
 		pathKey = "PATH"
 	}
+
 	return append(env, pathKey+"="+pathValue)
 }
 
 func resolveExecutable(executable string, env []string) (string, error) {
 	const location = "checker.resolveExecutable"
+
 	if filepath.IsAbs(executable) || filepath.VolumeName(executable) != "" || strings.ContainsRune(executable, os.PathSeparator) ||
 		(runtime.GOOS == "windows" && strings.ContainsRune(executable, '/')) {
 		return executable, nil
 	}
+
 	pathValue := environmentValue(env, "PATH")
+
 	for _, directory := range filepath.SplitList(pathValue) {
 		if directory == "" {
 			directory = "."
 		}
+
 		for _, candidate := range executableCandidates(directory, executable, env) {
 			info, err := os.Stat(candidate)
+
 			if err == nil && info.Mode().IsRegular() && isExecutable(info.Mode()) {
 				absolute, err := filepath.Abs(candidate)
+
 				if err == nil {
 					return absolute, nil
 				}
+
 				return candidate, nil
 			}
 		}
 	}
+
 	return "", fmt.Errorf("%s - checker executable %q not found in PATH", location, executable)
 }
 
 func executableCandidates(directory, executable string, env []string) []string {
 	candidates := []string{filepath.Join(directory, executable)}
+
 	if runtime.GOOS != "windows" || filepath.Ext(executable) != "" {
 		return candidates
 	}
+
 	pathExt := environmentValue(env, "PATHEXT")
+
 	if pathExt == "" {
 		pathExt = ".COM;.EXE;.BAT;.CMD"
 	}
+
 	for extension := range strings.SplitSeq(pathExt, ";") {
 		if extension != "" {
 			candidates = append(candidates, filepath.Join(directory, executable+extension))
 		}
 	}
+
 	return candidates
 }
 
 func environmentValue(env []string, key string) string {
 	for _, entry := range env {
 		name, value, ok := strings.Cut(entry, "=")
+
 		if ok && environmentKeyMatches(name, key) {
 			return value
 		}
 	}
+
 	return ""
 }
 
@@ -427,6 +491,7 @@ func environmentKeyMatches(name, key string) bool {
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(name, key)
 	}
+
 	return name == key
 }
 

@@ -35,16 +35,21 @@ func controlHTTPClient(timeout time.Duration) *http.Client {
 
 func controlHTTPRequest(ctx context.Context, method, endpoint string) (*http.Request, error) {
 	const location = "bootstrap.controlHTTPRequest"
+
 	address, err := url.Parse(endpoint)
+
 	if err != nil || !validControlURL(address) {
 		// Avoid including a malformed endpoint, which may contain credentials.
 		return nil, fmt.Errorf("%s - expected an absolute HTTP(S) endpoint without userinfo or fragment", location)
 	}
+
 	// #nosec G704 -- Operator-only endpoint; the client connects directly and refuses redirects.
 	request, err := http.NewRequestWithContext(ctx, method, address.String(), nil)
+
 	if err != nil {
 		return nil, fmt.Errorf("%s - invalid control endpoint", location)
 	}
+
 	return request, nil
 }
 
@@ -53,9 +58,11 @@ func validControlURL(address *url.URL) bool {
 		address.Hostname() == "" || address.User != nil || address.Fragment != "" || strings.HasSuffix(address.Host, ":") {
 		return false
 	}
+
 	if port := address.Port(); port != "" {
 		number, err := strconv.Atoi(port)
 		return err == nil && number > 0 && number <= 65535
 	}
+
 	return true
 }

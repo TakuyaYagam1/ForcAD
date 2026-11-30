@@ -19,6 +19,7 @@ func TestRuntimeBounds(t *testing.T) {
 				"FORCAD_ROLE": "receiver",
 				key:           "0",
 			})
+
 			if err == nil || !strings.Contains(err.Error(), key) {
 				t.Fatalf("expected bounded %s: %v", key, err)
 			}
@@ -79,19 +80,25 @@ func TestHTTPInflightLimitsByRole(t *testing.T) {
 				"ADMIN_USERNAME": "operator",
 				"ADMIN_PASSWORD": strings.Repeat("a", 16),
 			}
+
 			if test.common != "" {
 				values["HTTP_MAX_INFLIGHT"] = test.common
 			}
+
 			if test.override != "" {
 				values["FORCAD_"+strings.ToUpper(test.role)+"_HTTP_MAX_INFLIGHT"] = test.override
 			}
+
 			cfg, err := loadTest(values)
+
 			if test.want == 0 {
 				if err == nil || !strings.Contains(err.Error(), "HTTP_MAX_INFLIGHT") {
 					t.Fatalf("expected admission validation error, got %v", err)
 				}
+
 				return
 			}
+
 			if err != nil || cfg.HTTPMaxInflight != test.want {
 				t.Fatalf("admission = %d, want %d; error: %v", cfg.HTTPMaxInflight, test.want, err)
 			}
@@ -125,16 +132,21 @@ func TestLoginLimitAtProxyRequiresExplicitValidSetting(t *testing.T) {
 				"ADMIN_USERNAME": "operator",
 				"ADMIN_PASSWORD": strings.Repeat("a", 16),
 			}
+
 			if test.value != "" {
 				values["FORCAD_LOGIN_RATE_LIMIT_AT_PROXY"] = test.value
 			}
+
 			cfg, err := loadTest(values)
+
 			if test.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "FORCAD_LOGIN_RATE_LIMIT_AT_PROXY") {
 					t.Fatalf("invalid proxy setting accepted: %v", err)
 				}
+
 				return
 			}
+
 			if err != nil || cfg.LoginRateLimitAtProxy != test.want {
 				t.Fatalf("proxy limiter = %t, want %t; error: %v", cfg.LoginRateLimitAtProxy, test.want, err)
 			}
@@ -158,29 +170,36 @@ func TestDatabasePoolerKeepsCredentialsAndSeparatesRoles(t *testing.T) {
 			"POSTGRES_PASSWORD":    "a@b/c?d#e",
 			"DATABASE_POOLER_ADDR": "pgbouncer:6432",
 		})
+
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if c.DatabaseMaxConns != limit || !strings.Contains(c.DatabaseURL, "@pgbouncer:6432/forcad_"+role+"?") || !strings.Contains(c.DatabaseURL, "a%40b%2Fc%3Fd%23e") {
 			t.Fatalf("incorrect pooler routing or limit for %s", role)
 		}
 	}
+
 	c, err := loadTest(map[string]string{
 		"FORCAD_ROLE":                        "receiver",
 		"DATABASE_MAX_CONNS":                 "50",
 		"FORCAD_RECEIVER_DATABASE_MAX_CONNS": "24",
 	})
+
 	if err != nil || c.DatabaseMaxConns != 24 {
 		t.Fatalf("role override: limit=%d err=%v", c.DatabaseMaxConns, err)
 	}
+
 	c, err = loadTest(map[string]string{
 		"FORCAD_ROLE":                      "worker",
 		"DATABASE_MAX_CONNS":               "50",
 		"FORCAD_WORKER_DATABASE_MAX_CONNS": "24",
 	})
+
 	if err != nil || c.DatabaseMaxConns != 24 {
 		t.Fatalf("worker role override: limit=%d err=%v", c.DatabaseMaxConns, err)
 	}
+
 	if _, err := loadTest(map[string]string{
 		"FORCAD_ROLE":          "worker",
 		"DATABASE_POOLER_ADDR": "missing-port",
@@ -276,16 +295,21 @@ func TestDatabaseMinimumPoolSize(t *testing.T) {
 			values := map[string]string{
 				"FORCAD_ROLE": "receiver",
 			}
+
 			for key, value := range test.settings {
 				values[key] = value
 			}
+
 			cfg, err := loadTest(values)
+
 			if test.invalid {
 				if err == nil || !strings.Contains(err.Error(), "DATABASE_MIN_CONNS") {
 					t.Fatalf("expected DATABASE_MIN_CONNS validation error, got %v", err)
 				}
+
 				return
 			}
+
 			if err != nil || cfg.DatabaseMinConns != test.want {
 				t.Fatalf("minimum connections = %d, want %d; error: %v", cfg.DatabaseMinConns, test.want, err)
 			}
@@ -297,6 +321,7 @@ func TestAdminCredentialsRequiredOnlyForAdminProcess(t *testing.T) {
 	if _, err := loadTest(nil); err == nil {
 		t.Fatal("admin API accepted empty credentials")
 	}
+
 	if _, err := loadTest(map[string]string{
 		"FORCAD_ROLE": "receiver",
 	}); err != nil {
@@ -310,16 +335,20 @@ func TestSecretsAreEncodedAndNotReturnedInErrors(t *testing.T) {
 		"POSTGRES_PASSWORD":  "a@b/c?d#e",
 		"DATABASE_MAX_CONNS": "16",
 	})
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(c.DatabaseURL, "a%40b%2Fc%3Fd%23e") {
 		t.Fatal("password must be URL escaped")
 	}
+
 	_, err = loadTest(map[string]string{
 		"FORCAD_ROLE":  "worker",
 		"DATABASE_URL": "secret://private-password",
 	})
+
 	if err == nil || strings.Contains(err.Error(), "private-password") {
 		t.Fatal("invalid URL error exposed a secret")
 	}

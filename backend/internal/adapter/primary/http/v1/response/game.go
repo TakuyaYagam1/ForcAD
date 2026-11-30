@@ -11,9 +11,11 @@ func GameConfig(c domain.GameConfig) api.GameConfig {
 	rounds := api.NilInt32{
 		Null: true,
 	}
+
 	if c.Rounds != nil {
 		rounds.SetTo(*c.Rounds)
 	}
+
 	return api.GameConfig{
 		ID:               c.ID,
 		FlagLifetime:     c.FlagLifetime,
@@ -36,12 +38,15 @@ func RuntimeStatus(r domain.RuntimeStatus) *api.GameRuntimeStatus {
 	}, api.NilFloat64{
 		Null: true,
 	}
+
 	if r.RoundStart != nil {
 		start.SetTo(float64(*r.RoundStart))
 	}
+
 	if r.PausedAt != nil {
 		paused.SetTo(*r.PausedAt)
 	}
+
 	return &api.GameRuntimeStatus{
 		Phase:            api.GameRuntimeStatusPhase(r.Phase),
 		Practice:         r.Practice,

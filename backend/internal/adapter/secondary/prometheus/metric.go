@@ -26,9 +26,11 @@ type checkFunc func(context.Context) error
 
 func (f checkFunc) Check(ctx context.Context) error {
 	const location = "prometheus.checkFunc.Check"
+
 	if err := f(ctx); err != nil {
 		return fmt.Errorf("%s - check dependency health: %w", location, err)
 	}
+
 	return nil
 }
 
@@ -55,6 +57,7 @@ func New(
 	m.Checker = newCheckerMetrics(m.Registry)
 	m.Registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	registerRoleMetrics(m.Registry, cfg.Role, pool)
+
 	for name, sample := range map[string]func() float64{
 		"forcad_database_connections": func() float64 {
 			return float64(pool.Stat().TotalConns())
@@ -81,12 +84,14 @@ func New(
 			if m.draining.Load() {
 				return 1
 			}
+
 			return 0
 		},
 		"forcad_broker_connected": func() float64 {
 			if broker.Connected() {
 				return 1
 			}
+
 			return 0
 		},
 	} {
@@ -95,12 +100,14 @@ func New(
 			Help: strings.ReplaceAll(name, "_", " "),
 		}, sample))
 	}
+
 	m.Registry.MustRegister(prometheus.NewCounterFunc(prometheus.CounterOpts{
 		Name: "forcad_database_acquire_canceled_total",
 		Help: "Canceled database pool acquisitions.",
 	}, func() float64 {
 		return float64(pool.Stat().CanceledAcquireCount())
 	}))
+
 	for name, sample := range map[string]func() float64{
 		"forcad_database_acquire_wait_seconds_total": func() float64 {
 			return pool.Stat().EmptyAcquireWaitTime().Seconds()
@@ -123,6 +130,7 @@ func New(
 			Help: strings.ReplaceAll(name, "_", " "),
 		}, sample))
 	}
+
 	m.Export = promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{
 		Timeout:             3 * time.Second,
 		MaxRequestsInFlight: 4,
@@ -130,16 +138,20 @@ func New(
 	ready := httputil.HealthHandler(map[string]httputil.Checker{
 		"postgres": checkFunc(func(ctx context.Context) error {
 			const location = "prometheus.New"
+
 			if err := pool.Ping(ctx); err != nil {
 				return fmt.Errorf("%s - ping PostgreSQL: %w", location, err)
 			}
+
 			return nil
 		}),
 		"redis": checkFunc(func(ctx context.Context) error {
 			const location = "prometheus.New"
+
 			if err := cache.Client.Ping(ctx).Err(); err != nil {
 				return fmt.Errorf("%s - ping Redis: %w", location, err)
 			}
+
 			return nil
 		}),
 	}, httputil.HealthTimeout(2*time.Second), httputil.HealthHideDetails())
@@ -157,14 +169,17 @@ func New(
 			})
 			return
 		}
+
 		ready(w, r)
 	})
 	mux.HandleFunc("POST /drain", func(w http.ResponseWriter, r *http.Request) {
 		expected, actual := sha256.Sum256([]byte(cfg.ControlToken)), sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
+
 		if cfg.ControlToken == "" || subtle.ConstantTimeCompare(expected[:], actual[:]) != 1 {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+
 		m.Drain()
 		httputil.RenderJSON(w, r, 202, map[string]string{
 			"status": "draining",
@@ -178,6 +193,7 @@ func registerRoleMetrics(registry *prometheus.Registry, role string, pool *pgxpo
 	if role == "ticker" || role == "all" {
 		registerCheckerJobs(registry, pool)
 	}
+
 	if role == "worker" || role == "all" {
 		registerWorkerCgroup(registry)
 	}
@@ -189,9 +205,11 @@ func (m *Metrics) Drain() {
 		close(m.drain)
 	})
 }
+
 func (m *Metrics) DrainRequested() <-chan struct{} {
 	return m.drain
 }
+
 func (m *Metrics) Admission(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if m.draining.Load() {
@@ -201,6 +219,7 @@ func (m *Metrics) Admission(next http.Handler) http.Handler {
 			})
 			return
 		}
+
 		next.ServeHTTP(w, r)
 	})
 }

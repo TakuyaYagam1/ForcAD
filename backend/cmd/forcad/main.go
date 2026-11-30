@@ -19,36 +19,48 @@ func main() {
 
 func run(args []string) int {
 	const location = "main.run"
+
 	if len(args) > 0 {
 		return runCommand(args)
 	}
+
 	l, err := bootstrap.NewLogger(os.Stdout)
+
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Logger initialization failed: %v\n", fmt.Errorf("%s - initialize logger: %w", location, err))
 		return 1
 	}
+
 	defer func() {
 		if err := l.Close(); err != nil {
 			fmt.Fprintf(os.Stderr, "Logger shutdown failed: %v\n", err)
 		}
 	}()
+
 	cfg, err := config.New()
+
 	if err != nil {
 		l.Error("Config initialization failed", "error", err)
 		return 1
 	}
+
 	l.Info("Configuration loaded successfully")
+
 	if err := bootstrap.RunApplication(cfg, l); err != nil {
 		l.Error("Application exited with error", "error", err)
 		return 1
 	}
+
 	return 0
 }
 
 func runCommand(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+
 	defer stop()
+
 	var err error
+
 	switch args[0] {
 	case "network-config":
 		err = bootstrap.RunNetworkConfigCommand(ctx, args[1:], os.Stdout)
@@ -76,12 +88,15 @@ func runCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "Unknown command; use FORCAD_ROLE to select api, receiver, worker, ticker, or all")
 		return 2
 	}
+
 	if errors.Is(err, flag.ErrHelp) {
 		return 0
 	}
+
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Command failed: %v\n", err)
 		return 1
 	}
+
 	return 0
 }

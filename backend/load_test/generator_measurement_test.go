@@ -35,30 +35,39 @@ func newStartSchedule() *startSchedule {
 
 func (s *startSchedule) record(sequence, slot uint64) {
 	s.mu.Lock()
+
 	defer s.mu.Unlock()
+
 	if _, duplicate := s.pending[sequence]; duplicate {
 		s.errors++
 		return // Keep the original slot; never hide an older late start.
 	}
+
 	s.pending[sequence] = slot
 	s.peak = max(s.peak, uint64(len(s.pending)))
 }
 
 func (s *startSchedule) take(sequence uint64) (uint64, bool) {
 	s.mu.Lock()
+
 	defer s.mu.Unlock()
+
 	slot, found := s.pending[sequence]
+
 	if found {
 		delete(s.pending, sequence)
 	} else {
 		s.errors++
 	}
+
 	return slot, found
 }
 
 func (s *startSchedule) clear() uint64 {
 	s.mu.Lock()
+
 	defer s.mu.Unlock()
+
 	remaining := uint64(len(s.pending))
 	clear(s.pending)
 	return remaining
@@ -66,7 +75,9 @@ func (s *startSchedule) clear() uint64 {
 
 func (s *startSchedule) diagnostics() (peak, failures uint64) {
 	s.mu.Lock()
+
 	defer s.mu.Unlock()
+
 	return s.peak, s.errors
 }
 
@@ -105,9 +116,11 @@ func (m *generatorMeasurement) add(sequence uint64, timestamp time.Time) {
 	m.legacy.Add(legacy)
 	m.legacyMax = max(m.legacyMax, legacy)
 	m.starts.add(elapsed)
+
 	if !found {
 		return // Missing correlation fails GeneratorValid; never invent a slot.
 	}
+
 	// Supported <=12h and <=100kRPS keep slot*1s within uint64/int64 limits.
 	due := time.Duration(slot * uint64(time.Second) / uint64(m.rps))
 	late := max(0, elapsed-due)
@@ -122,20 +135,25 @@ func (m *generatorMeasurement) populate(ctx context.Context, report *attackRepor
 	report.LagP99MS = milliseconds(m.legacy.Quantile(.99))
 	report.LagP999MS = milliseconds(m.legacy.Quantile(.999))
 	report.LagMaxMS = milliseconds(m.legacyMax)
+
 	var scheduledP99 time.Duration
+
 	if m.scheduledSamples > 0 {
 		scheduledP99 = m.scheduled.Quantile(.99)
 		report.ScheduledLatenessP999MS = milliseconds(m.scheduled.Quantile(.999))
 	}
+
 	report.ScheduledSamples = m.scheduledSamples
 	report.ScheduledLatenessP99MS = milliseconds(scheduledP99)
 	report.ScheduledLatenessMaxMS = milliseconds(m.scheduledMax)
 	report.MaxStarts1MS, report.MaxStarts10MS = m.starts.peaks()
 	report.SchedulePendingPeak, report.ScheduleErrors = m.schedule.diagnostics()
 	report.ScheduleUnissuedSlots = unissued
+
 	if report.OfferedRPS > 0 {
 		report.DeliveryRatio = report.AchievedRPS / float64(report.OfferedRPS)
 	}
+
 	// This intentionally versions the measurement policy. Keep the existing
 	// 95% delivery and 100ms timing thresholds, applying the timing threshold
 	// to recorded scheduled slots rather than cumulative skipped-slot debt.

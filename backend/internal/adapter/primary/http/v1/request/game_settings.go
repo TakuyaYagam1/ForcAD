@@ -7,9 +7,11 @@ import (
 
 func GameSettings(req *api.AdminGameSettingsUpdate) domain.GameSettingsUpdate {
 	var rounds *int32
+
 	if limit, ok := req.Rounds.Get(); ok {
 		rounds = &limit
 	}
+
 	return domain.GameSettingsUpdate{
 		Generation:       req.Generation,
 		Rounds:           rounds,

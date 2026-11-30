@@ -46,11 +46,15 @@ type ProcessDiagnostic struct {
 // arbitrary structs but support JSON marshalers.
 func (diagnostic ProcessDiagnostic) MarshalJSON() ([]byte, error) {
 	const location = "checker.ProcessDiagnostic.MarshalJSON"
+
 	type diagnosticJSON ProcessDiagnostic
+
 	data, err := jsonv2.Marshal(diagnosticJSON(diagnostic))
+
 	if err != nil {
 		return data, fmt.Errorf("%s - encode process diagnostic: %w", location, err)
 	}
+
 	return data, nil
 }
 
@@ -85,10 +89,13 @@ func (state *checkerWait) reportDiagnostic(phase string, stack bool) bool {
 	if state.ctx == nil || state.process.command == nil || state.process.command.Process == nil {
 		return false
 	}
+
 	handler, _ := state.ctx.Value(diagnosticHandlerKey{}).(func(ProcessDiagnostic))
+
 	if handler == nil || state.diagnosticCount >= 3 {
 		return false
 	}
+
 	state.diagnosticCount++
 	event := ProcessDiagnostic{
 		Phase:          phase,
@@ -102,17 +109,21 @@ func (state *checkerWait) reportDiagnostic(phase string, stack bool) bool {
 		ExitCode:       state.result.ExitCode,
 		Signals:        append([]ProcessSignal(nil), state.signals...),
 	}
+
 	select {
 	case processDiagnosticSlots <- struct{}{}:
 	default:
 		return false
 	}
+
 	go func() {
 		defer func() {
 			<-processDiagnosticSlots
 		}()
+
 		collectAndReportDiagnostic(event, stack, handler, collectProcessSnapshot)
 	}()
+
 	return true
 }
 
@@ -123,6 +134,7 @@ func collectAndReportDiagnostic(
 	collect func(int) *ProcessSnapshot,
 ) {
 	event.CollectedAt = time.Now().UTC()
+
 	// Capture the Go stack first: a proc read itself may block in the kernel.
 	if stack {
 		buffer := make([]byte, diagnosticStackBytes)
@@ -130,6 +142,7 @@ func collectAndReportDiagnostic(
 		event.Goroutines = string(buffer[:n])
 		event.Truncated = n == len(buffer)
 	}
+
 	handler(event) // Preserve metadata/stack even if a proc read blocks.
 	event.Proc = collect(event.PID)
 	event.FinishedAt = time.Now().UTC()
@@ -139,7 +152,9 @@ func collectAndReportDiagnostic(
 
 func (state *checkerWait) reportUnreapedDiagnostic() {
 	const location = "checker.checkerWait.reportUnreapedDiagnostic"
+
 	dispatched := state.reportDiagnostic("unreaped", true)
+
 	if state.process.command != nil && state.process.command.Process != nil {
 		state.outcome.cleanupErr = fmt.Errorf("%s - pid=%d phase=unreaped diagnostic_dispatched=%t: %w", location, state.process.command.Process.Pid, dispatched, state.outcome.cleanupErr)
 	}

@@ -10,15 +10,18 @@ import (
 func BodyLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		limit := int64(64 << 10)
+
 		if r.URL.Path == "/flags" || r.URL.Path == "/flags/" {
 			limit = 32 << 10
 		}
+
 		if r.ContentLength > limit {
 			WriteError(w, http.StatusRequestEntityTooLarge, api.ApiError{
 				Error: "Request body too large",
 			})
 			return
 		}
+
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
@@ -32,6 +35,7 @@ func Admission(limit int) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+
 			select {
 			case slots <- struct{}{}:
 				defer func() {
@@ -44,6 +48,7 @@ func Admission(limit int) func(http.Handler) http.Handler {
 				})
 				return
 			}
+
 			next.ServeHTTP(w, r)
 		})
 	}

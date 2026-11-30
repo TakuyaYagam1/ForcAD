@@ -35,28 +35,36 @@ func TestScoreboardResponsePreservesJSONAcrossPooledWrites(t *testing.T) {
 	game := &scoreboardGame{}
 	handler := NewHandler(game, nil, nil, nil)
 	server, err := api.NewServer(handler, handler, handler)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	large := scoreboardFixture(20, 3)
 	large.State.TeamTasks[0].Message = "quoted \"value\"\n<script> Привет"
 	small := scoreboardFixture(0, 0)
 	oversized := scoreboardFixture(1, 1)
 	oversized.Teams[0].Name = strings.Repeat("large board ", 100000)
+
 	// Alternate sizes and include an oversized response: pooled bytes and encoder
 	// nesting state must never leak into the next response.
 	for _, board := range []domain.Scoreboard{large, small, large, oversized, small, large} {
 		game.board = board
+
 		var expected jx.Encoder
+
 		httpresponse.Scoreboard(board).Encode(&expected)
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/client/scoreboard/", nil))
+
 		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json; charset=utf-8" {
 			t.Fatalf("response status=%d, headers=%v", response.Code, response.Header())
 		}
+
 		if !bytes.Equal(response.Body.Bytes(), expected.Bytes()) {
 			t.Fatalf("pooled response changed the generated JSON: got %d bytes, want %d", response.Body.Len(), len(expected.Bytes()))
 		}
+
 		if !jx.Valid(response.Body.Bytes()) {
 			t.Fatal("scoreboard response is not valid JSON")
 		}
@@ -69,7 +77,9 @@ func TestScoreboardServiceFailureUsesErrorHandler(t *testing.T) {
 		err: want,
 	}
 	handler := NewHandler(game, nil, nil, nil)
+
 	var handled error
+
 	server, err := api.NewServer(handler, handler, handler, api.WithErrorHandler(func(
 		_ context.Context,
 		w http.ResponseWriter,
@@ -81,11 +91,14 @@ func TestScoreboardServiceFailureUsesErrorHandler(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = w.Write([]byte(`{"error":"Service temporarily unavailable"}`))
 	}))
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/client/scoreboard/", nil))
+
 	if !errors.Is(handled, want) || response.Code != http.StatusServiceUnavailable || response.Body.String() != `{"error":"Service temporarily unavailable"}` {
 		t.Fatalf("error response changed: handled=%v, status=%d, body=%s", handled, response.Code, response.Body.String())
 	}
@@ -101,14 +114,18 @@ type scoreboardWriter struct {
 func (w *scoreboardWriter) Header() http.Header {
 	return w.header
 }
+
 func (w *scoreboardWriter) WriteHeader(status int) {
 	w.status = status
 }
+
 func (w *scoreboardWriter) Write(body []byte) (int, error) {
 	w.writes++
+
 	if w.err != nil {
 		return 0, w.err
 	}
+
 	return len(body), nil
 }
 
@@ -124,21 +141,28 @@ func TestScoreboardWriteFailureDoesNotPoisonNextResponse(t *testing.T) {
 		header: make(http.Header),
 		err:    want,
 	}
+
 	for range 10 {
 		if err := handler.GetScoreboard(t.Context(), failing); !errors.Is(err, want) {
 			t.Fatalf("write failure was not propagated: %v", err)
 		}
 	}
+
 	if failing.writes != 10 || failing.status != http.StatusOK {
 		t.Fatalf("expected one buffered write per response, got %d writes and status %d", failing.writes, failing.status)
 	}
+
 	game.board = scoreboardFixture(0, 0)
 	response := httptest.NewRecorder()
+
 	if err := handler.GetScoreboard(t.Context(), response); err != nil {
 		t.Fatal(err)
 	}
+
 	var expected jx.Encoder
+
 	httpresponse.Scoreboard(game.board).Encode(&expected)
+
 	if !bytes.Equal(response.Body.Bytes(), expected.Bytes()) {
 		t.Fatal("an unsuccessful pooled write contaminated a later response")
 	}
@@ -151,17 +175,22 @@ func BenchmarkScoreboardResponse(b *testing.B) {
 	handler := &scoreboardHandler{
 		game: game,
 	}
+
 	var payload jx.Encoder
+
 	httpresponse.Scoreboard(game.board).Encode(&payload)
+
 	for _, test := range []struct {
 		name  string
 		write func(context.Context, http.ResponseWriter) error
 	}{
 		{"fresh_encoder", func(ctx context.Context, w http.ResponseWriter) error {
 			board, err := game.Scoreboard(ctx)
+
 			if err != nil {
 				return err
 			}
+
 			e := new(jx.Encoder)
 			httpresponse.Scoreboard(board).Encode(e)
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -177,6 +206,7 @@ func BenchmarkScoreboardResponse(b *testing.B) {
 			}
 			b.ReportAllocs()
 			b.SetBytes(int64(len(payload.Bytes())))
+
 			for b.Loop() {
 				if err := test.write(b.Context(), writer); err != nil {
 					b.Fatal(err)
@@ -213,6 +243,7 @@ func scoreboardFixture(teams, tasks int) domain.Scoreboard {
 			RoundStart: started.Unix(),
 		},
 	}
+
 	for index := range tasks {
 		id := uuid.UUID{
 			15: byte(index + 1),
@@ -222,6 +253,7 @@ func scoreboardFixture(teams, tasks int) domain.Scoreboard {
 			Name: fmt.Sprintf("service-%d", index+1),
 		})
 	}
+
 	for index := range teams {
 		id := uuid.UUID{
 			14: 1,
@@ -233,6 +265,7 @@ func scoreboardFixture(teams, tasks int) domain.Scoreboard {
 			IP:     fmt.Sprintf("192.0.2.%d", index+1),
 			Active: true,
 		})
+
 		for _, task := range board.Tasks {
 			board.State.TeamTasks = append(board.State.TeamTasks, domain.PublicCell{
 				TeamID:       id,
@@ -247,5 +280,6 @@ func scoreboardFixture(teams, tasks int) domain.Scoreboard {
 			})
 		}
 	}
+
 	return board
 }

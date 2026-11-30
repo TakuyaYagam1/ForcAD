@@ -25,9 +25,11 @@ func TestCheckerEnvironmentOmitsPlatformCredentials(t *testing.T) {
 	}
 	original := slices.Clone(source)
 	want := slices.Clone(source[:5])
+
 	if got := filterCheckerEnvironment(source); !slices.Equal(got, want) {
 		t.Fatal("checker environment must keep only OS and checker-specific entries")
 	}
+
 	if !slices.Equal(source, original) {
 		t.Fatal("filter modified the parent's environment slice")
 	}
@@ -37,21 +39,27 @@ func TestPatchedCheckerEnvironmentPreservesPathWithoutPlatformSecrets(t *testing
 	t.Setenv("DATABASE_URL", "fixture-not-a-real-credential")
 	t.Setenv("CHECKER_SERVICE_TOKEN", "checker-owned-value")
 	checkerBin := filepath.Join(t.TempDir(), "checker-bin")
+
 	for _, path := range []string{"", checkerBin} {
 		env := patchedEnvironment(path)
+
 		if environmentValue(env, "DATABASE_URL") != "" {
 			t.Fatal("platform database connection reached checker environment")
 		}
+
 		if environmentValue(env, "CHECKER_SERVICE_TOKEN") != "checker-owned-value" {
 			t.Fatal("checker-specific configuration was removed")
 		}
+
 		if path != "" {
 			paths := filepath.SplitList(environmentValue(env, "PATH"))
+
 			if len(paths) == 0 || paths[0] != checkerBin {
 				t.Fatal("checker env_path did not precede the inherited PATH")
 			}
 		}
 	}
+
 	if os.Getenv("DATABASE_URL") != "fixture-not-a-real-credential" {
 		t.Fatal("checker environment filtering changed the worker's environment")
 	}

@@ -14,6 +14,7 @@ import (
 
 func TestControlCommandRoutesHostAndContainerCommands(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "game directory")
+
 	for _, test := range []struct {
 		name    string
 		args    []string
@@ -39,9 +40,11 @@ func TestControlCommandRoutesHostAndContainerCommands(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			command, args, err := controlCommand(root, test.args)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if command != test.command || !reflect.DeepEqual(args, test.options) {
 				t.Fatalf("command = %s %q, want %s %q", command, args, test.command, test.options)
 			}
@@ -52,9 +55,11 @@ func TestControlCommandRoutesHostAndContainerCommands(t *testing.T) {
 func TestControlCommandHelpDoesNotNeedDeployment(t *testing.T) {
 	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
 		var output bytes.Buffer
+
 		if err := RunControlCommand(context.Background(), args, &output); err != nil {
 			t.Fatal(err)
 		}
+
 		if !strings.HasPrefix(output.String(), "Usage: ./control.sh COMMAND") {
 			t.Fatalf("missing control help: %q", output.String())
 		}
@@ -64,18 +69,23 @@ func TestControlCommandHelpDoesNotNeedDeployment(t *testing.T) {
 func TestControlCommandPreservesHelpAndRejectsUnsafeInput(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	if err := RunControlCommand(ctx, []string{"start"}, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled command error = %v", err)
 	}
+
 	if _, _, err := controlCommand(t.TempDir(), []string{"unsupported"}); err == nil {
 		t.Fatal("unknown control command was accepted")
 	}
+
 	for _, command := range []string{"build", "clean", "pause", "print_tokens", "reset", "resume", "rd", "scale", "setup", "start", "validate", "worker"} {
 		args := []string{"--project-root", t.TempDir(), command, "--help"}
+
 		if err := RunControlCommand(context.Background(), args, io.Discard); !errors.Is(err, flag.ErrHelp) {
 			t.Fatalf("%s --help error = %v", command, err)
 		}
 	}
+
 	if err := RunControlCommand(context.Background(), []string{"--project-root", t.TempDir(), "reset"}, io.Discard); err == nil {
 		t.Fatal("reset without confirmation was accepted")
 	}

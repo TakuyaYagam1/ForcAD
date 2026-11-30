@@ -16,16 +16,20 @@ func (g *GameStore) CheckerLogs(
 	limit int32,
 ) ([]domain.CheckerLog, error) {
 	const location = "postgres.GameStore.CheckerLogs"
+
 	rows, err := g.queries.ReadPublicCheckerLogs(ctx, sqlc.ReadPublicCheckerLogsParams{
 		TeamID:   teamID,
 		TaskID:   taskID,
 		BeforeID: beforeID,
 		LogLimit: limit,
 	})
+
 	if err != nil {
 		return nil, fmt.Errorf("%s - read public checker logs: %w", location, err)
 	}
+
 	result := make([]domain.CheckerLog, 0, len(rows))
+
 	for _, row := range rows {
 		log := domain.CheckerLog{
 			ID:            row.ID,
@@ -41,6 +45,7 @@ func (g *GameStore) CheckerLogs(
 		}
 		result = append(result, log.PublicView())
 	}
+
 	return result, nil
 }
 
@@ -52,11 +57,14 @@ func insertCheckerLogs(
 	logs []domain.CheckerLog,
 ) error {
 	const location = "postgres.insertCheckerLogs"
+
 	for index, log := range logs {
 		if !validCheckerLog(log, round) {
 			return fmt.Errorf("%s - validate checker log %d: %w", location, index, domain.ErrInvalidCheckerResult)
 		}
+
 		log = log.PublicView()
+
 		if err := queries.InsertPublicCheckerLog(ctx, sqlc.InsertPublicCheckerLogParams{
 			TeamID:        teamID,
 			TaskID:        taskID,
@@ -73,6 +81,7 @@ func insertCheckerLogs(
 			return fmt.Errorf("%s - insert checker log %d: %w", location, index, err)
 		}
 	}
+
 	return nil
 }
 
@@ -81,16 +90,19 @@ func validCheckerLog(log domain.CheckerLog, round int32) bool {
 		log.FinishedAt.Before(log.StartedAt) || log.DurationMS < 0 {
 		return false
 	}
+
 	switch log.Action {
 	case "check", "put", "get":
 	default:
 		return false
 	}
+
 	switch domain.JobAction(log.Stage) {
 	case domain.JobActionClassic, domain.JobActionPutsOnly, domain.JobActionCheckGets, domain.JobActionCheckOnly:
 	default:
 		return false
 	}
+
 	switch log.Status {
 	case 101, 102, 103, 104, 110:
 		return true

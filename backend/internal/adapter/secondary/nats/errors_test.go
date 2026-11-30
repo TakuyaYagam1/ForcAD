@@ -25,15 +25,20 @@ func assertErrorChain(
 	locations ...string,
 ) {
 	t.Helper()
+
 	if !errors.Is(err, cause) {
 		t.Fatalf("cause lost: err=%v cause=%v", err, cause)
 	}
+
 	previous := -1
+
 	for _, location := range locations {
 		index := strings.Index(err.Error(), location)
+
 		if index <= previous {
 			t.Fatalf("missing or out-of-order location %q in %v", location, err)
 		}
+
 		previous = index
 	}
 }
@@ -67,6 +72,7 @@ func TestDeliveryLocationsPreserveTypedAcknowledgementError(t *testing.T) {
 	}, time.Hour)
 	assertErrorChain(t, err, cause, "natsbroker.Broker.consumeDeliveries", "natsbroker.Broker.settleDelivery")
 	target, ok := errors.AsType[*transportError](err)
+
 	if !ok || target != cause {
 		t.Fatalf("typed error lost: %v", err)
 	}

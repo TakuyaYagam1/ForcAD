@@ -45,19 +45,24 @@ func TestCheckerLogsBuildsCursorPage(t *testing.T) {
 		}},
 	}
 	service := NewGame(repo, nil, nil, nil)
+
 	defer service.Close()
 
 	page, err := service.CheckerLogs(context.Background(), teamID, taskID, &beforeID, 2)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if repo.queryLimit != 3 || repo.beforeID == nil || *repo.beforeID != beforeID {
 		t.Fatalf("repository query = limit %d before %v", repo.queryLimit, repo.beforeID)
 	}
+
 	if page.TeamID != teamID || page.TaskID != taskID || page.Limit != 2 || !page.HasMore ||
 		page.NextBeforeID == nil || *page.NextBeforeID != secondID {
 		t.Fatalf("page metadata = %+v", page)
 	}
+
 	if len(page.Logs) != 2 || page.Logs[0].ID != firstID || page.Logs[1].ID != secondID {
 		t.Fatalf("page logs = %+v", page.Logs)
 	}
@@ -82,19 +87,24 @@ func TestCheckerLogsUsesDefaultAndMaximumLimits(t *testing.T) {
 			wantLimit: 500,
 		},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			repo := &checkerLogRepository{}
 			service := NewGame(repo, nil, nil, nil)
+
 			defer service.Close()
 
 			page, err := service.CheckerLogs(context.Background(), teamID, taskID, nil, test.requested)
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if page.Limit != test.wantLimit || repo.queryLimit != test.wantLimit+1 {
 				t.Fatalf("page limit %d and query limit %d, want %d and %d", page.Limit, repo.queryLimit, test.wantLimit, test.wantLimit+1)
 			}
+
 			if page.Logs == nil || page.HasMore || page.NextBeforeID != nil {
 				t.Fatalf("empty page metadata = %+v", page)
 			}

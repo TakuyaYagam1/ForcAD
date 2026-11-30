@@ -97,12 +97,15 @@ func newCheckerMetrics(registry *prometheus.Registry) *CheckerMetrics {
 func (m *CheckerMetrics) WorkflowStarted() {
 	m.active.Inc()
 }
+
 func (m *CheckerMetrics) WorkflowEnded() {
 	m.active.Dec()
 }
+
 func (m *CheckerMetrics) ActionStarted() {
 	m.actionsActive.Inc()
 }
+
 func (m *CheckerMetrics) ActionEnded() {
 	m.actionsActive.Dec()
 }
@@ -115,25 +118,31 @@ func (m *CheckerMetrics) ObserveCompleted(
 	if service == "" {
 		service = "unknown"
 	}
+
 	if team == "" {
 		team = "unknown"
 	}
+
 	m.workflows.WithLabelValues(checkerStatus(result.Status)).Inc()
 	m.serviceWorkflows.WithLabelValues(service, checkerStatusCode(result.Status)).Inc()
 	m.lastCompleted.WithLabelValues(service).SetToCurrentTime()
+
 	if timedOut {
 		m.workflowTimeouts.Inc()
 	}
+
 	for _, log := range result.Logs {
 		action := checkerAction(log.Action)
 		m.actions.WithLabelValues(action, checkerStatus(log.Status)).Inc()
 		m.serviceActions.WithLabelValues(service, team, action, checkerStatusCode(log.Status)).Inc()
 		m.lastActionStatus.WithLabelValues(service, team, action).Set(float64(log.Status))
 		m.lastActionTime.WithLabelValues(service, team, action).SetToCurrentTime()
+
 		if log.TimedOut {
 			m.actionTimeouts.WithLabelValues(action).Inc()
 			m.serviceTimeouts.WithLabelValues(service, action).Inc()
 		}
+
 		m.duration.WithLabelValues(action).Observe(float64(max(0, log.DurationMS)) / 1000)
 		m.serviceDuration.WithLabelValues(service, action).Observe(float64(max(0, log.DurationMS)) / 1000)
 	}
@@ -186,11 +195,15 @@ func registerCheckerJobs(registry *prometheus.Registry, pool *pgxpool.Pool) {
 		Help: "Checker jobs without a durable result, including queued and running jobs.",
 	}, func() float64 {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+
 		defer cancel()
+
 		var count int64
+
 		if err := pool.QueryRow(ctx, "SELECT count(*) FROM CheckerJobs WHERE finished_at IS NULL").Scan(&count); err != nil {
 			return math.NaN()
 		}
+
 		return float64(count)
 	}))
 }

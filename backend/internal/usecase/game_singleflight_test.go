@@ -49,8 +49,10 @@ func (r *runtimeGateRepository) unblock(call int) {
 
 func (r *runtimeGateRepository) Lifecycle(ctx context.Context) (domain.Lifecycle, error) {
 	call := r.calls.Add(1)
+
 	if r.deadlines != nil {
 		deadline, ok := ctx.Deadline()
+
 		select {
 		case r.deadlines <- runtimeDeadline{
 			deadline: deadline,
@@ -59,6 +61,7 @@ func (r *runtimeGateRepository) Lifecycle(ctx context.Context) (domain.Lifecycle
 		default:
 		}
 	}
+
 	if call > int64(len(r.started)) {
 		return domain.Lifecycle{
 			Config: domain.GameConfig{
@@ -66,8 +69,10 @@ func (r *runtimeGateRepository) Lifecycle(ctx context.Context) (domain.Lifecycle
 			},
 		}, nil
 	}
+
 	index := int(call - 1)
 	close(r.started[index])
+
 	select {
 	case <-r.release[index]:
 		return domain.Lifecycle{
@@ -96,6 +101,7 @@ func (c *runtimeObservedContext) Done() <-chan struct{} {
 
 func startRuntimeCall(ctx context.Context, service *Game) <-chan runtimeCall {
 	result := make(chan runtimeCall, 1)
+
 	go func() {
 		status, err := service.Runtime(ctx)
 		result <- runtimeCall{
@@ -103,11 +109,13 @@ func startRuntimeCall(ctx context.Context, service *Game) <-chan runtimeCall {
 			err:    err,
 		}
 	}()
+
 	return result
 }
 
 func awaitRuntimeSignal(t *testing.T, signal <-chan struct{}, name string) {
 	t.Helper()
+
 	select {
 	case <-signal:
 	case <-time.After(2 * time.Second):
@@ -117,6 +125,7 @@ func awaitRuntimeSignal(t *testing.T, signal <-chan struct{}, name string) {
 
 func awaitRuntimeResult(t *testing.T, result <-chan runtimeCall, name string) runtimeCall {
 	t.Helper()
+
 	select {
 	case got := <-result:
 		return got
@@ -130,23 +139,31 @@ func TestRuntimeSingleflightWaiterCancellationIsIndependent(t *testing.T) {
 	repo := newRuntimeGateRepository()
 	repo.deadlines = make(chan runtimeDeadline, 1)
 	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+
 	defer repo.unblock(1)
 
 	leaderCtx, cancelLeader := context.WithCancel(context.Background())
+
 	defer cancelLeader()
+
 	leader := startRuntimeCall(leaderCtx, service)
 	awaitRuntimeSignal(t, repo.started[0], "shared lifecycle load")
 	deadline := <-repo.deadlines
+
 	if !deadline.ok {
 		t.Fatal("shared load has no deadline")
 	}
+
 	remaining := time.Until(deadline.deadline)
+
 	if remaining <= 0 || remaining > runtimeLifecycleTimeout {
 		t.Fatalf("shared load deadline remaining = %s, want (0, %s]", remaining, runtimeLifecycleTimeout)
 	}
 
 	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
+
 	defer cancelWaiter()
+
 	waiterObserved := &runtimeObservedContext{
 		Context: waiterCtx,
 		ready:   make(chan struct{}),
@@ -163,20 +180,25 @@ func TestRuntimeSingleflightWaiterCancellationIsIndependent(t *testing.T) {
 
 	cancelLeader()
 	cancelWaiter()
+
 	if got := awaitRuntimeResult(t, leader, "canceled leader"); !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("leader error = %v, want context.Canceled", got.err)
 	}
+
 	if got := awaitRuntimeResult(t, waiter, "canceled waiter"); !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("waiter error = %v, want context.Canceled", got.err)
 	}
+
 	if got := repo.calls.Load(); got != 1 {
 		t.Fatalf("Lifecycle calls before releasing shared load = %d, want 1", got)
 	}
 
 	repo.unblock(1)
+
 	if got := awaitRuntimeResult(t, survivor, "surviving waiter result"); got.err != nil {
 		t.Fatalf("surviving waiter error = %v", got.err)
 	}
+
 	if got := repo.calls.Load(); got != 1 {
 		t.Fatalf("Lifecycle calls = %d, want 1", got)
 	}
@@ -185,6 +207,7 @@ func TestRuntimeSingleflightWaiterCancellationIsIndependent(t *testing.T) {
 func TestRuntimeChangedStartsFreshLoadBeforeOldLoadFinishes(t *testing.T) {
 	repo := newRuntimeGateRepository()
 	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+
 	defer repo.unblock(1)
 	defer repo.unblock(2)
 
@@ -194,15 +217,19 @@ func TestRuntimeChangedStartsFreshLoadBeforeOldLoadFinishes(t *testing.T) {
 
 	newResult := startRuntimeCall(context.Background(), service)
 	awaitRuntimeSignal(t, repo.started[1], "post-change lifecycle load")
+
 	if got := repo.calls.Load(); got != 2 {
 		t.Fatalf("Lifecycle calls while old load remains blocked = %d, want 2", got)
 	}
 
 	repo.unblock(2)
+
 	if got := awaitRuntimeResult(t, newResult, "post-change result"); got.err != nil || got.status.Round != 2 {
 		t.Fatalf("post-change result = %+v, want round 2 without error", got)
 	}
+
 	repo.unblock(1)
+
 	if got := awaitRuntimeResult(t, oldResult, "pre-change result"); got.err != nil || got.status.Round != 1 {
 		t.Fatalf("pre-change result = %+v, want round 1 without error", got)
 	}
@@ -211,6 +238,7 @@ func TestRuntimeChangedStartsFreshLoadBeforeOldLoadFinishes(t *testing.T) {
 func TestRuntimeCloseCancelsForgottenLoadsAndRejectsNewLoads(t *testing.T) {
 	repo := newRuntimeGateRepository()
 	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+
 	defer repo.unblock(1)
 	defer repo.unblock(2)
 
@@ -222,9 +250,11 @@ func TestRuntimeCloseCancelsForgottenLoadsAndRejectsNewLoads(t *testing.T) {
 
 	service.Close()
 	service.Close()
+
 	if got := awaitRuntimeResult(t, oldResult, "forgotten load cancellation"); !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("forgotten load error = %v, want context.Canceled", got.err)
 	}
+
 	if got := awaitRuntimeResult(t, newResult, "current load cancellation"); !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("current load error = %v, want context.Canceled", got.err)
 	}
@@ -232,6 +262,7 @@ func TestRuntimeCloseCancelsForgottenLoadsAndRejectsNewLoads(t *testing.T) {
 	if _, err := service.Runtime(context.Background()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Runtime() after Close error = %v, want context.Canceled", err)
 	}
+
 	if calls := repo.calls.Load(); calls != 2 {
 		t.Fatalf("Lifecycle calls after Close = %d, want no new read", calls)
 	}
@@ -248,6 +279,7 @@ func (r *runtimeRetryRepository) Lifecycle(context.Context) (domain.Lifecycle, e
 	if r.calls.Add(1) == 1 {
 		return domain.Lifecycle{}, r.err
 	}
+
 	return domain.Lifecycle{
 		Config: domain.GameConfig{
 			RealRound: 7,
@@ -265,10 +297,13 @@ func TestRuntimeDoesNotCacheErrors(t *testing.T) {
 	if _, err := service.Runtime(context.Background()); !errors.Is(err, wantErr) {
 		t.Fatalf("first Runtime() error = %v, want wrapped temporary error", err)
 	}
+
 	got, err := service.Runtime(context.Background())
+
 	if err != nil || got.Round != 7 {
 		t.Fatalf("second Runtime() = %+v, %v, want round 7", got, err)
 	}
+
 	if calls := repo.calls.Load(); calls != 2 {
 		t.Fatalf("Lifecycle calls = %d, want 2 after retry", calls)
 	}
@@ -309,18 +344,22 @@ func TestRuntimeSharedLoadHasBoundedTimeout(t *testing.T) {
 
 		<-repo.started
 		deadline := <-repo.deadline
+
 		if !deadline.ok || time.Until(deadline.deadline) != runtimeLifecycleTimeout {
 			t.Fatalf("shared load deadline = %+v, want exactly %s from start", deadline, runtimeLifecycleTimeout)
 		}
 
 		time.Sleep(runtimeLifecycleTimeout)
 		synctest.Wait()
+
 		if err := <-repo.finished; !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("shared load error = %v, want context.DeadlineExceeded", err)
 		}
+
 		if got := <-result; !errors.Is(got.err, context.DeadlineExceeded) {
 			t.Fatalf("Runtime() error = %v, want context.DeadlineExceeded", got.err)
 		}
+
 		if calls := repo.calls.Load(); calls != 1 {
 			t.Fatalf("Lifecycle calls = %d, want 1", calls)
 		}

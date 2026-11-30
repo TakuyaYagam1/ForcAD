@@ -18,13 +18,17 @@ type ConnectionOptions struct {
 // New owns one process-scoped client shared by the cache, limiter and pub/sub.
 func New(ctx context.Context, options ConnectionOptions) (*Store, func(), error) {
 	const location = "redisadapter.New"
+
 	client := redis.NewClient(connectionSettings(options))
 	probe, cancel := context.WithTimeout(ctx, 3*time.Second)
+
 	defer cancel()
+
 	if err := client.Ping(probe).Err(); err != nil {
 		_ = client.Close()
 		return nil, nil, fmt.Errorf("%s - connect to Redis: %w", location, err)
 	}
+
 	return &Store{
 		Client: client,
 		RedisKeyValueStore: cachekit.RedisKeyValueStore{

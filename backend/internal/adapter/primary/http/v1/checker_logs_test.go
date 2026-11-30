@@ -60,24 +60,32 @@ func TestGetClientCheckerLogsReturnsOnlyPublicLogFields(t *testing.T) {
 		Limit:    api.NewOptInt32(100),
 		BeforeID: api.NewOptString(beforeID.String()),
 	})
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	page, ok := response.(*api.CheckerLogPage)
+
 	if !ok {
 		t.Fatalf("response type = %T, want *api.CheckerLogPage", response)
 	}
+
 	if !game.called || game.requested != 100 || game.beforeID == nil || *game.beforeID != beforeID {
 		t.Fatalf("service call = called %t, limit %d, before %v", game.called, game.requested, game.beforeID)
 	}
+
 	if page.TeamID != api.UUID(teamID) || page.TaskID != api.UUID(taskID) || !page.HasMore || len(page.Logs) != 1 ||
 		!page.NextBeforeID.IsSet() || page.NextBeforeID.Value != api.UUID(beforeID) || page.Logs[0].ID != api.UUID(logID) {
 		t.Fatalf("public checker log page = %+v", page)
 	}
+
 	encoded, err := json.Marshal(page)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, privateField := range []string{"private_message", "command", "flag", "private_data"} {
 		if strings.Contains(string(encoded), privateField) {
 			t.Fatalf("public response contains %q: %s", privateField, encoded)
@@ -93,9 +101,11 @@ func TestGetClientCheckerLogsRejectsInvalidCursor(t *testing.T) {
 		TaskID:   httpTaskID,
 		BeforeID: api.NewOptString("not-a-uuid"),
 	})
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, ok := response.(*api.GetClientCheckerLogsBadRequest); !ok || game.called {
 		t.Fatalf("invalid cursor response = %T, service called %t", response, game.called)
 	}
@@ -103,6 +113,7 @@ func TestGetClientCheckerLogsRejectsInvalidCursor(t *testing.T) {
 
 func TestPublicCheckerLogRedactsHistoricalSuccessfulPutOutput(t *testing.T) {
 	const privateState = "synthetic-historical-private-state"
+
 	for _, test := range []struct {
 		action string
 		status int32
@@ -126,9 +137,11 @@ func TestPublicCheckerLogRedactsHistoricalSuccessfulPutOutput(t *testing.T) {
 	} {
 		t.Run(test.action+test.want, func(t *testing.T) {
 			message := test.want
+
 			if test.action == "put" && test.status == 101 {
 				message = privateState
 			}
+
 			game := &checkerLogsGame{
 				page: domain.CheckerLogPage{
 					Logs: []domain.CheckerLog{{
@@ -143,13 +156,17 @@ func TestPublicCheckerLogRedactsHistoricalSuccessfulPutOutput(t *testing.T) {
 				TeamID: httpTeamID,
 				TaskID: httpTaskID,
 			})
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			page, ok := response.(*api.CheckerLogPage)
+
 			if !ok || len(page.Logs) != 1 || page.Logs[0].PublicMessage != test.want {
 				t.Fatalf("public checker projection = %+v", response)
 			}
+
 			if game.page.Logs[0].PublicMessage != message {
 				t.Fatal("public projection changed the source row")
 			}
@@ -174,15 +191,19 @@ func TestClientCheckerLogsRouteEncodesPublicPage(t *testing.T) {
 	}
 	handler := NewHandler(game, nil, nil, nil)
 	server, err := api.NewServer(handler, handler, handler)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	path := "/api/v1/client/teams/" + teamID.String() + "/tasks/" + taskID.String() + "/logs/?limit=100"
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+
 	if response.Code != http.StatusOK {
 		t.Fatalf("checker logs route status = %d, body %s", response.Code, response.Body.String())
 	}
+
 	for _, privateField := range []string{"private_message", "command", "flag", "private_data"} {
 		if strings.Contains(response.Body.String(), privateField) {
 			t.Fatalf("checker logs route exposes %q: %s", privateField, response.Body.String())

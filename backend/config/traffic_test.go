@@ -11,6 +11,7 @@ func TestTrafficNetworkValidation(t *testing.T) {
 			t.Fatalf("accepted %q", cidr)
 		}
 	}
+
 	teams := []Team{{
 		IP:           "192.0.2.1",
 		Name:         "One",
@@ -19,10 +20,13 @@ func TestTrafficNetworkValidation(t *testing.T) {
 		IP:   "192.0.2.2",
 		Name: "Two",
 	}}
+
 	if err := validateTeams(teams); err == nil {
 		t.Fatal("accepted overlapping team networks")
 	}
+
 	teams[0].TrafficCIDRs = []string{"198.51.100.0/24"}
+
 	if err := validateTeams(teams); err != nil {
 		t.Fatal(err)
 	}

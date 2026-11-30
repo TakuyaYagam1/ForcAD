@@ -26,9 +26,12 @@ func (r *Repository) confirmJobCommit(
 	if errors.Is(commitErr, pgx.ErrTxCommitRollback) || !requested.After(time.Now()) {
 		return false
 	}
+
 	deadline := minTime(time.Now().Add(commitRecoveryTimeout), requested)
 	recovery, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+
 	defer cancel()
+
 	state, err := r.queries.ConfirmCheckerJobOwnership(recovery, sqlc.ConfirmCheckerJobOwnershipParams{
 		JobID:      id,
 		OwnerToken: &owner,
@@ -40,7 +43,9 @@ func committedJobUpdate(state sqlc.ConfirmCheckerJobOwnershipRow, requested time
 	if !state.DeadlineAt.Valid || !state.ClaimDeadlineAt.Valid {
 		return false
 	}
+
 	requested = requested.Truncate(time.Microsecond)
+
 	switch operation {
 	case "claim", "renew":
 		return !state.ClaimDeadlineAt.Time.Before(minTime(requested, state.DeadlineAt.Time))
@@ -48,6 +53,7 @@ func committedJobUpdate(state sqlc.ConfirmCheckerJobOwnershipRow, requested time
 		if state.ExpiresAt.Valid {
 			requested = minTime(requested, state.ExpiresAt.Time)
 		}
+
 		return state.DeadlineAt.Time.Equal(requested) && !state.ClaimDeadlineAt.Time.After(requested)
 	default:
 		return false
@@ -58,5 +64,6 @@ func minTime(a, b time.Time) time.Time {
 	if b.Before(a) {
 		return b
 	}
+
 	return a
 }

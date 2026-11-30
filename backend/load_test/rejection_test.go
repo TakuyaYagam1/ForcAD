@@ -66,6 +66,7 @@ func TestRejectionReason(t *testing.T) {
 				Code: test.code,
 				Body: []byte(test.body),
 			})
+
 			if got != test.want {
 				t.Fatalf("got %q, want %q", got, test.want)
 			}

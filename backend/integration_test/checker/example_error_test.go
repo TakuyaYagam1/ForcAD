@@ -65,9 +65,11 @@ func TestExampleServiceFailure(t *testing.T) {
 			service.setReply(test.reply)
 			result := runExample(t, "hackerdom", host, processchecker.ActionPut, exampleIdentifier, 1)
 			requireExampleStatus(t, result, test.want)
+
 			if !strings.Contains(string(result.Stderr), " - ") {
 				t.Fatal("diagnostic must identify the failure location")
 			}
+
 			if _, calls := service.counts(); calls != 1 {
 				t.Fatal("failed request was retried or redirect was followed")
 			}
@@ -85,9 +87,11 @@ func TestExampleFlagFailure(t *testing.T) {
 			service.changeStoredNote()
 			corrupt := runExample(t, mode, host, processchecker.ActionGet, private, 2)
 			requireExampleStatus(t, corrupt, processchecker.StatusCorrupt)
+
 			if strings.Contains(string(corrupt.Stdout)+string(corrupt.Stderr), state.Token) {
 				t.Fatal("failed GET exposed credentials")
 			}
+
 			for _, status := range []int{401, 403, 404, 410} {
 				service.setReply(exampleReply{
 					method: http.MethodGet,
@@ -95,6 +99,7 @@ func TestExampleFlagFailure(t *testing.T) {
 				})
 				requireExampleStatus(t, runExample(t, mode, host, processchecker.ActionGet, private, 2), processchecker.StatusCorrupt)
 			}
+
 			service.setReply(exampleReply{
 				method: http.MethodGet,
 				status: 200,
@@ -114,9 +119,11 @@ func TestExamplePutRequiresReadback(t *testing.T) {
 
 func TestExampleInvalidPrivateData(t *testing.T) {
 	service, host := newExampleService(t)
+
 	for _, private := range []string{"broken", "null", "[]", "{}", strings.Repeat("x", 4097)} {
 		requireExampleStatus(t, runExample(t, "hackerdom", host, processchecker.ActionGet, private, 1), processchecker.StatusCheckFailed)
 	}
+
 	state := exampleState{
 		Version: 1,
 		ID:      exampleIdentifier,
@@ -124,11 +131,14 @@ func TestExampleInvalidPrivateData(t *testing.T) {
 		Place:   1,
 	}
 	private, err := json.Marshal(state)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	requireExampleStatus(t, runExample(t, "hackerdom", host, processchecker.ActionGet, string(private), 2), processchecker.StatusCheckFailed)
 	requireExampleStatus(t, runExample(t, "hackerdom", host, processchecker.ActionPut, exampleIdentifier, 3), processchecker.StatusCheckFailed)
+
 	if _, calls := service.counts(); calls != 0 {
 		t.Fatal("invalid checker input reached the service")
 	}
@@ -154,16 +164,22 @@ checker.Checker.check = broken_check
 sys.argv = ["checker.py", "check", "127.0.0.1"]
 checker.run()
 `
+
 	program := exampleProgram(t, "hackerdom")
 	command := exec.CommandContext(t.Context(), "python3", "-B", "-c", source, exampleFlag)
 	command.Dir = filepath.Dir(program)
+
 	var stdout, stderr bytes.Buffer
+
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err := command.Run()
+
 	var exit *exec.ExitError
+
 	if !errors.As(err, &exit) || exit.ExitCode() != int(processchecker.StatusCheckFailed) {
 		t.Fatalf("unexpected checker failure must exit 110: %v", err)
 	}
+
 	if stdout.String() != "Checker failed\n" || stderr.String() != "checker.main - unexpected RuntimeError\n" {
 		t.Fatal("unexpected error output contains traceback or private exception text")
 	}

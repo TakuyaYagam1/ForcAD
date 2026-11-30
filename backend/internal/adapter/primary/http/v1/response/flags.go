@@ -7,11 +7,13 @@ import (
 
 func FlagSubmissions(rows []usecase.FlagResponse) *api.SubmitFlagsOKApplicationJSON {
 	result := make(api.SubmitFlagsOKApplicationJSON, 0, len(rows))
+
 	for _, row := range rows {
 		result = append(result, api.FlagSubmissionResult{
 			Msg:  row.Message,
 			Flag: row.Flag,
 		})
 	}
+
 	return &result
 }

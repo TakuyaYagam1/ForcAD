@@ -17,6 +17,7 @@ func TestCheckerLogValidationAllowsPracticeRound(t *testing.T) {
 		FinishedAt: started,
 		Status:     101,
 	}
+
 	if !validCheckerLog(log, 0) {
 		t.Fatal("valid practice-round checker log was rejected")
 	}

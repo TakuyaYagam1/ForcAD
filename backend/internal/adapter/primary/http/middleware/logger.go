@@ -18,24 +18,31 @@ func Logger(logger *slog.Logger, trusted []*net.IPNet, route func(*http.Request)
 				next.ServeHTTP(w, r)
 				return
 			}
+
 			start := time.Now()
 			response := chimiddleware.NewWrapResponseWriter(w, r.ProtoMajor)
+
 			defer func(ctx context.Context) {
 				status := response.Status()
+
 				if status == 0 {
 					status = http.StatusOK
 				}
+
 				level := slog.LevelInfo
+
 				if status >= http.StatusInternalServerError {
 					level = slog.LevelError
 				} else if status >= http.StatusBadRequest {
 					level = slog.LevelWarn
 				}
+
 				logger.Log(ctx, level, "http request",
 					"request_id", ctx.Value(requestIDKey{}), "method", r.Method,
 					"path", route(r), "ip", httputil.GetClientIPWithNets(r, trusted),
 					"status", status, "latency_ms", time.Since(start).Milliseconds(), "bytes", response.BytesWritten())
 			}(r.Context())
+
 			next.ServeHTTP(response, r)
 		})
 	}

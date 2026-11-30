@@ -56,6 +56,7 @@ func nullableTime(value pgtype.Timestamptz) *time.Time {
 	if !value.Valid {
 		return nil
 	}
+
 	result := value.Time
 	return &result
 }
@@ -75,5 +76,6 @@ func rawJSON(value []byte) json.RawMessage {
 	if len(value) == 0 {
 		return nil
 	}
+
 	return append(json.RawMessage(nil), value...)
 }

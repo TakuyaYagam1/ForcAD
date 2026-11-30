@@ -68,20 +68,27 @@ func (s *Store) takeSlot() bool {
 
 func (s *Store) Export(ctx context.Context, out io.Writer, name string) (Manifest, error) {
 	const location = "backup.Store.Export"
+
 	if !ValidName(name) {
 		return Manifest{}, fmt.Errorf("%s - invalid event name: %w", location, ErrInvalid)
 	}
+
 	if !s.takeSlot() {
 		return Manifest{}, ErrBusy
 	}
+
 	defer func() {
 		<-s.slot
 	}()
+
 	b, err := newBundle()
+
 	if err != nil {
 		return Manifest{}, err
 	}
+
 	defer b.close()
+
 	b.manifest.Version = formatVersion
 	b.manifest.ForcAD = buildVersion()
 	b.manifest.Name = name
@@ -92,17 +99,22 @@ func (s *Store) Export(ctx context.Context, out io.Writer, name string) (Manifes
 		if _, err := tx.Exec(ctx, "SET LOCAL TIME ZONE 'UTC'; SET LOCAL statement_timeout = '10min'"); err != nil {
 			return err
 		}
+
 		// The first SELECT takes the MVCC snapshot. Record its database time,
 		// not when the archive started staging or finished compressing.
 		const query = `SELECT g.real_round, statement_timestamp()
 FROM gameconfig g JOIN gamesession s USING (id) WHERE g.id = 1 AND g.real_round >= 0`
+
 		if err := tx.QueryRow(ctx, query).Scan(&b.manifest.Round, &b.manifest.CreatedAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrSource
 			}
+
 			return err
 		}
+
 		b.manifest.CreatedAt = b.manifest.CreatedAt.UTC()
+
 		for _, table := range tables {
 			if err := b.add(table.member(), func(w io.Writer) error {
 				return exportTable(ctx, tx, table, w)
@@ -110,14 +122,18 @@ FROM gameconfig g JOIN gamesession s USING (id) WHERE g.id = 1 AND g.real_round 
 				return err
 			}
 		}
+
 		return s.exportLogos(ctx, tx, b)
 	})
+
 	if err != nil {
 		return Manifest{}, fmt.Errorf("%s - export event data: %w", location, err)
 	}
+
 	if err := b.writeArchive(ctx, out); err != nil {
 		return Manifest{}, err
 	}
+
 	return b.manifest, nil
 }
 
@@ -125,36 +141,49 @@ func (s *Store) Inspect(ctx context.Context, input io.Reader) (Manifest, error) 
 	if !s.takeSlot() {
 		return Manifest{}, ErrBusy
 	}
+
 	defer func() {
 		<-s.slot
 	}()
+
 	b, err := readArchive(ctx, input)
+
 	if err != nil {
 		return Manifest{}, err
 	}
+
 	defer b.close()
+
 	return b.manifest, nil
 }
 
 func (s *Store) Restore(ctx context.Context, input io.Reader) (Manifest, error) {
 	const location = "backup.Store.Restore"
+
 	if !s.takeSlot() {
 		return Manifest{}, ErrBusy
 	}
+
 	defer func() {
 		<-s.slot
 	}()
+
 	b, err := readArchive(ctx, input)
+
 	if err != nil {
 		return Manifest{}, err
 	}
+
 	defer b.close()
+
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		return restoreBundle(ctx, tx, b)
 	})
+
 	if err != nil {
 		return Manifest{}, fmt.Errorf("%s - restore event: %w", location, err)
 	}
+
 	return b.manifest, nil
 }
 
@@ -165,10 +194,12 @@ func buildVersion() string {
 				return setting.Value
 			}
 		}
+
 		if info.Main.Version != "" {
 			return info.Main.Version
 		}
 	}
+
 	return "development"
 }
 
@@ -179,63 +210,83 @@ func exportTable(
 	out io.Writer,
 ) error {
 	const location = "backup.exportTable"
+
 	rows, err := tx.Query(ctx, "SELECT row_to_json(t) FROM (SELECT "+table.columns+" FROM "+pgx.Identifier{table.db}.Sanitize()+") AS t")
+
 	if err != nil {
 		return err
 	}
+
 	defer rows.Close()
+
 	writer := bufio.NewWriter(out)
+
 	for rows.Next() {
 		// The JSON datum is borrowed from pgx until the next Next call.
 		data := rows.RawValues()[0]
+
 		if len(data) > maxRowBytes {
 			return fmt.Errorf("%s - oversized row in %s: %w", location, table.db, ErrInvalid)
 		}
+
 		if _, err := writer.Write(data); err != nil {
 			return err
 		}
+
 		if err := writer.WriteByte('\n'); err != nil {
 			return err
 		}
 	}
+
 	return errors.Join(rows.Err(), writer.Flush())
 }
 
 func restoreBundle(ctx context.Context, tx pgx.Tx, b *bundle) error {
 	const location = "backup.restoreBundle"
+
 	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '10min'; SET LOCAL lock_timeout = '2s'"); err != nil {
 		return fmt.Errorf("%s - configure restore deadline: %w", location, err)
 	}
+
 	// Drain lifecycle readers before taking any table they may still write.
 	// EXCLUSIVE fences SELECT FOR SHARE/UPDATE but leaves plain reads available.
 	const guard = `LOCK TABLE gameconfig IN EXCLUSIVE MODE;
 LOCK TABLE gamesession, teams, tasks, flags, stolenflags, teamtasks,
 teamtaskslog, schedulehistory, dispatchruns, checkerjobs, gameroundsnapshots, checkeractionlogs,
 publicannouncements, backup_team_logos IN EXCLUSIVE MODE NOWAIT`
+
 	if _, err := tx.Exec(ctx, guard); err != nil {
 		var pgErr *pgconn.PgError
+
 		if errors.As(err, &pgErr) && pgErr.Code == "55P03" {
 			return ErrBusy
 		}
+
 		return fmt.Errorf("%s - lock destination game: %w", location, err)
 	}
+
 	generation, err := cleanGeneration(ctx, tx)
+
 	if err != nil {
 		return err
 	}
+
 	for i := len(tables) - 1; i >= 0; i-- {
 		if _, err := tx.Exec(ctx, "DELETE FROM "+pgx.Identifier{tables[i].db}.Sanitize()); err != nil {
 			return fmt.Errorf("%s - clear target game seed: %w", location, err)
 		}
 	}
+
 	for _, table := range tables {
 		if err := importTable(ctx, tx, table, b.files[table.member()]); err != nil {
 			return fmt.Errorf("%s - restore %s: %w: %w", location, table.archive, ErrInvalid, err)
 		}
 	}
+
 	if err := importLogos(ctx, tx, b); err != nil {
 		return err
 	}
+
 	return prepareRestoredSession(ctx, tx, b.manifest, generation)
 }
 
@@ -254,10 +305,13 @@ FROM gameconfig g WHERE s.id = 1 AND g.id = s.id AND g.real_round = $3
 AND NOT EXISTS (SELECT 1 FROM checkerjobs j WHERE j.finished_at IS NULL
     AND (j.payload->'generation' IS DISTINCT FROM to_jsonb(s.generation)
          OR (j.sent_at IS NULL AND (j.claim_token IS NOT NULL OR j.put_started_at IS NOT NULL))))`
+
 	tag, err := tx.Exec(ctx, session, targetGeneration, m.CreatedAt, m.Round)
+
 	if err != nil {
 		return fmt.Errorf("%s - fence restored session: %w", location, err)
 	}
+
 	if tag.RowsAffected() != 1 {
 		return fmt.Errorf("%s - inconsistent archive round, session or unfinished jobs: %w", location, ErrInvalid)
 	}
@@ -273,9 +327,11 @@ publish_token = NULL, publish_deadline_at = NULL, claim_token = NULL, claim_dead
 deadline_at = CASE WHEN j.sent_at IS NOT NULL THEN LEAST(j.deadline_at, s.paused_at, $1::timestamptz, statement_timestamp())
                    ELSE j.deadline_at END
 FROM gamesession s WHERE s.id = 1 AND j.finished_at IS NULL`
+
 	if _, err := tx.Exec(ctx, jobs, m.CreatedAt); err != nil {
 		return fmt.Errorf("%s - recover unfinished jobs: %w", location, err)
 	}
+
 	return nil
 }
 
@@ -290,13 +346,17 @@ AND NOT EXISTS (SELECT 1 FROM gameroundsnapshots) AND NOT EXISTS (SELECT 1 FROM 
 AND NOT EXISTS (SELECT 1 FROM checkeractionlogs) AND NOT EXISTS (SELECT 1 FROM backup_team_logos)
 AND NOT EXISTS (SELECT 1 FROM schedulehistory)
 AND NOT EXISTS (SELECT 1 FROM teamtasks WHERE stolen <> 0 OR lost <> 0 OR checks <> 0 OR checks_passed <> 0)`
+
 	var generation int64
+
 	if err := tx.QueryRow(ctx, query).Scan(&generation); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, ErrTarget
 		}
+
 		return 0, fmt.Errorf("%s - check whether destination is empty: %w", location, err)
 	}
+
 	return generation, nil
 }
 
@@ -308,25 +368,34 @@ func importTable(
 ) (resultErr error) {
 	id := pgx.Identifier{table.db}
 	rows, err := tx.Query(ctx, "SELECT "+table.columns+" FROM "+id.Sanitize()+" LIMIT 0")
+
 	if err != nil {
 		return err
 	}
+
 	fields := rows.FieldDescriptions()
 	rows.Close()
+
 	if err := rows.Err(); err != nil {
 		return err
 	}
+
 	columns := make([]string, len(fields))
+
 	for i, field := range fields {
 		columns[i] = field.Name
 	}
+
 	file, err := os.Open(path)
+
 	if err != nil {
 		return err
 	}
+
 	defer func() {
 		resultErr = errors.Join(resultErr, file.Close())
 	}()
+
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 64<<10), maxRowBytes+1)
 	values := make([]any, len(fields))
@@ -334,6 +403,7 @@ func importTable(
 		if !scanner.Scan() {
 			return nil, scanner.Err()
 		}
+
 		return parseRow(scanner.Bytes(), fields, values)
 	}))
 	return err
@@ -341,13 +411,18 @@ func importTable(
 
 func parseRow(data []byte, fields []pgconn.FieldDescription, values []any) ([]any, error) {
 	const location = "backup.parseRow"
+
 	var row map[string]json.RawMessage
+
 	if err := json.Unmarshal(data, &row); err != nil {
 		return nil, fmt.Errorf("%s - row does not match table schema", location)
 	}
+
 	expectedFields := len(fields)
+
 	for i, field := range fields {
 		raw, ok := row[field.Name]
+
 		if !ok {
 			// Backups made before duration pinning use the configured time.
 			if field.Name == "current_round_time" {
@@ -355,25 +430,33 @@ func parseRow(data []byte, fields []pgconn.FieldDescription, values []any) ([]an
 				values[i] = nil
 				continue
 			}
+
 			return nil, fmt.Errorf("%s - missing column", location)
 		}
+
 		value, err := decodeValue(raw, field.DataTypeOID)
+
 		if err != nil {
 			return nil, fmt.Errorf("%s - invalid value for column %s", location, field.Name)
 		}
+
 		values[i] = value
 	}
+
 	if len(row) != expectedFields {
 		return nil, fmt.Errorf("%s - row does not match table schema", location)
 	}
+
 	return values, nil
 }
 
 func decodeValue(raw json.RawMessage, oid uint32) (any, error) {
 	const location = "backup.decodeValue"
+
 	if string(raw) == "null" {
 		return nil, nil
 	}
+
 	switch oid {
 	case pgtype.BoolOID:
 		return decodeJSON[bool](raw)
@@ -398,6 +481,7 @@ func decodeValue(raw json.RawMessage, oid uint32) (any, error) {
 
 func decodeJSON[T any](raw json.RawMessage) (T, error) {
 	var value T
+
 	err := json.Unmarshal(raw, &value)
 	return value, err
 }

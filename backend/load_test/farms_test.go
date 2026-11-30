@@ -36,9 +36,11 @@ type catalogIndex struct {
 
 var invalidFlagValues = func() [batchSize]string {
 	var values [batchSize]string
+
 	for i := range batchSize {
 		values[i] = "Z" + fmt.Sprintf("%030d=", i)
 	}
+
 	return values
 }()
 
@@ -49,19 +51,24 @@ func indexCatalog(flags []storedFlag) *catalogIndex {
 		own:     make(map[int][]int),
 		foreign: make(map[int][]int),
 	}
+
 	for i, flag := range flags {
 		index.all[i] = i
 		index.own[flag.Owner] = append(index.own[flag.Owner], i)
 	}
+
 	for owner, own := range index.own {
 		foreign := make([]int, 0, len(flags)-len(own))
+
 		for i, flag := range flags {
 			if flag.Owner != owner {
 				foreign = append(foreign, i)
 			}
 		}
+
 		index.foreign[owner] = foreign
 	}
+
 	return index
 }
 
@@ -76,16 +83,21 @@ func (c *catalog) snapshot() *catalogIndex {
 	c.mu.RLock()
 	index := c.index
 	c.mu.RUnlock()
+
 	if index != nil {
 		return index
 	}
+
 	// Support literal catalogs in local fixtures; refreshed catalogs are indexed
 	// before publication, so measured requests do not take this initialization path.
 	c.mu.Lock()
+
 	defer c.mu.Unlock()
+
 	if c.index == nil {
 		c.index = indexCatalog(c.flags)
 	}
+
 	return c.index
 }
 
@@ -95,33 +107,45 @@ SELECT f.id, f.flag AS value, split_part(t.ip,'.',4)::integer AS owner
 FROM Flags f JOIN Teams t ON t.id=f.team_id
 WHERE f.round >= (SELECT greatest(1,real_round-2) FROM GameConfig)
 ORDER BY f.round DESC,f.id) f`)
+
 	if err != nil {
 		return err
 	}
+
 	var flags []storedFlag
+
 	if err := json.Unmarshal(data, &flags); err != nil {
 		return fmt.Errorf("load.catalog.refresh - decode flags: %w", err)
 	}
+
 	c.replace(flags)
 	return nil
 }
 
 func (c *catalog) wait(ctx context.Context, d *deployment) error {
 	deadline := time.NewTimer(time.Minute)
+
 	defer deadline.Stop()
+
 	tick := time.NewTicker(time.Second)
+
 	defer tick.Stop()
+
 	for {
 		if err := c.refresh(ctx, d); err != nil {
 			return err
 		}
+
 		count, err := d.number(ctx, `SELECT count(*) FROM TeamTasks WHERE status=101`)
+
 		if err != nil {
 			return err
 		}
+
 		if count == int64(teamCount*3) && len(c.snapshot().flags) >= teamCount*3 {
 			return nil
 		}
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -164,15 +188,19 @@ func newFarm(origin string, flags *catalog) *farm {
 
 func (f *farm) target(target *vegeta.Target) error {
 	f.mu.Lock()
+
 	defer f.mu.Unlock()
+
 	n := f.next
 	f.next++
 	team := int(n%uint64(teamCount)) + 1
 	request := f.batch(team, n/uint64(teamCount))
 	body, err := json.Marshal(request.values)
+
 	if err != nil {
 		return fmt.Errorf("load.farm.target - encode flags: %w", err)
 	}
+
 	address := f.origin + "/flags?load_request=" + strconv.FormatUint(n, 10)
 	f.pending[address] = request
 	*target = vegeta.Target{
@@ -195,9 +223,11 @@ func (f *farm) batch(team int, turn uint64) flagRequest {
 		flags:  make([]storedFlag, batchSize),
 	}
 	foreign, own := index.foreign[team], index.own[team]
+
 	if own == nil {
 		foreign = index.all
 	}
+
 	for i := range batchSize {
 		switch {
 		case i < 70 && len(foreign) > 0:
@@ -205,48 +235,63 @@ func (f *farm) batch(team int, turn uint64) flagRequest {
 		case i >= 70 && i < 80 && len(own) > 0:
 			request.flags[i] = index.flags[own[(i-70)%len(own)]]
 		}
+
 		if request.flags[i].ID != "" {
 			request.values[i] = request.flags[i].Value
 		} else {
 			request.values[i] = invalidFlagValues[i]
 		}
 	}
+
 	return request
 }
 
 func (f *farm) validate(result *vegeta.Result) error {
 	const location = "load.farm.validate"
+
 	f.mu.Lock()
+
 	defer f.mu.Unlock()
+
 	request, ok := f.pending[result.URL]
 	delete(f.pending, result.URL)
+
 	if !ok {
 		return fmt.Errorf("%s - missing request correlation", location)
 	}
+
 	if result.Code == http.StatusTooManyRequests && f.allowRateLimit {
 		if result.Headers.Get("Retry-After") == "" {
 			return fmt.Errorf("%s - rate limit missing Retry-After", location)
 		}
+
 		return nil
 	}
+
 	if result.Code != http.StatusOK {
 		return fmt.Errorf("%s - team %d returned HTTP %d: %s", location, request.team, result.Code, result.Error)
 	}
+
 	var rows []struct {
 		Flag    string `json:"flag"`
 		Message string `json:"msg"`
 	}
+
 	if err := json.Unmarshal(result.Body, &rows); err != nil {
 		return fmt.Errorf("%s - decode response: %w", location, err)
 	}
+
 	if len(rows) != batchSize {
 		return fmt.Errorf("%s - incomplete batch", location)
 	}
+
 	for i, row := range rows {
 		if row.Flag != request.values[i] {
 			return fmt.Errorf("%s - result order changed", location)
 		}
+
 		flag := request.flags[i]
+
 		switch {
 		case flag.ID == "":
 			if !strings.Contains(row.Message, "Flag is invalid") {
@@ -262,85 +307,116 @@ func (f *farm) validate(result *vegeta.Result) error {
 			}
 		}
 	}
+
 	return nil
 }
 
 func (f *farm) record(team int, id, message string) error {
 	accepted := strings.Contains(message, "Flag accepted!")
+
 	if !accepted && !strings.Contains(message, "Flag already stolen") {
 		_, verdict, found := strings.Cut(message, "] ")
+
 		if !found {
 			verdict = message
 		}
+
 		return fmt.Errorf("load.farm.record - live valid flag rejected: %s", verdict)
 	}
+
 	if f.expected[team] == nil {
 		f.expected[team] = make(map[string]bool)
 	}
+
 	f.expected[team][id] = true
+
 	if accepted {
 		f.accepted++
 	}
+
 	return nil
 }
 
 func (f *farm) reconcile(ctx context.Context, d *deployment, before int64) error {
 	const location = "load.farm.reconcile"
+
 	after, err := d.number(ctx, `SELECT count(*) FROM StolenFlags`)
+
 	if err != nil {
 		return err
 	}
+
 	f.committed = after - before
+
 	var discrepancies []error
+
 	if f.committed != f.accepted {
 		discrepancies = append(discrepancies, fmt.Errorf("%s - accepted responses=%d, committed=%d", location, f.accepted, f.committed))
 	}
+
 	for team, ids := range f.expected {
 		quoted := make([]string, 0, len(ids))
+
 		for id := range ids {
 			quoted = append(quoted, sqlString(id))
 		}
+
 		count, err := d.number(ctx, fmt.Sprintf(`SELECT count(*) FROM StolenFlags s JOIN Teams t ON t.id=s.attacker_id WHERE t.token='%016x' AND s.flag_id IN (%s)`, team, strings.Join(quoted, ",")))
+
 		if err != nil {
 			return errors.Join(append(discrepancies, err)...)
 		}
+
 		if count != int64(len(ids)) {
 			discrepancies = append(discrepancies, fmt.Errorf("%s - team %d missing %d valid submissions", location, team, int64(len(ids))-count))
 		}
 	}
+
 	bad, err := d.number(ctx, `SELECT count(*) FROM TeamTasks t WHERE t.stolen<>(SELECT count(*) FROM StolenFlags s JOIN Flags f ON f.id=s.flag_id WHERE s.attacker_id=t.team_id AND f.task_id=t.task_id) OR t.lost<>(SELECT count(*) FROM StolenFlags s JOIN Flags f ON f.id=s.flag_id WHERE f.team_id=t.team_id AND f.task_id=t.task_id) OR t.score<0 OR t.score='NaN'::float8`)
+
 	if err != nil {
 		return errors.Join(append(discrepancies, err)...)
 	}
+
 	if bad != 0 {
 		discrepancies = append(discrepancies, fmt.Errorf("%s - inconsistent team scores or counters", location))
 	}
+
 	return errors.Join(discrepancies...)
 }
 
 func readTarget(origin, path string) vegeta.Targeter {
 	var mu sync.Mutex
+
 	index := 0
 	return func(target *vegeta.Target) error {
 		mu.Lock()
+
 		defer mu.Unlock()
+
 		selected := path
+
 		if selected == "" {
 			selected = readPaths[index%len(readPaths)]
 		}
+
 		*target = vegeta.Target{
 			Method: http.MethodGet,
 			URL:    origin + selected,
 		}
+
 		if os.Getenv("LOAD_CLIENT_BUCKETS") == "1" {
 			clients, err := spectatorCount()
+
 			if err != nil {
 				return err
 			}
+
 			target.Header = http.Header{
 				"X-Forcad-Load-Client": {fmt.Sprintf("client-%d", index%clients)},
 			}
 		}
+
 		index++
 		return nil
 	}

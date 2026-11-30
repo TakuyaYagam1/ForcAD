@@ -119,23 +119,29 @@ SELECT json_build_object('time',statement_timestamp(),
 
 func collectCheckerReport(ctx context.Context, d *deployment) (*checkerReport, error) {
 	data, err := d.query(ctx, checkerAuditSQL)
+
 	if err != nil {
 		return nil, err
 	}
+
 	var report checkerReport
+
 	if err := json.Unmarshal(data, &report); err != nil {
 		return nil, fmt.Errorf("load.collectCheckerReport - decode: %w", err)
 	}
+
 	return &report, nil
 }
 
 func (r *checkerReport) completedRounds() int {
 	count := 0
+
 	for _, round := range r.Rounds {
 		if round.Complete {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -143,23 +149,29 @@ func (r *checkerReport) validate() error {
 	if r.RoundSeconds <= 0 || r.ExpectedCells != teamCount*3 || r.ExpectedPuts < r.ExpectedCells || len(r.Rounds) == 0 {
 		return fmt.Errorf("load.checkerAudit - missing or unexpected fixture dimensions")
 	}
+
 	if r.BadJobs+r.BadActions+r.ActionTimeouts+r.ExpiredJobs+r.OverdueJobs+r.PastRoundOpen != 0 {
 		return fmt.Errorf("load.checkerAudit - bad jobs=%d actions=%d timeouts=%d expired=%d overdue=%d jobs beyond round=%d", r.BadJobs, r.BadActions, r.ActionTimeouts, r.ExpiredJobs, r.OverdueJobs, r.PastRoundOpen)
 	}
+
 	for index, round := range r.Rounds {
 		if round.Round != index+1 || round.Jobs != r.ExpectedCells || round.Cells != r.ExpectedCells {
 			return fmt.Errorf("load.checkerAudit - round %d has missing/duplicate jobs or missing round: jobs=%d cells=%d", round.Round, round.Jobs, round.Cells)
 		}
+
 		if !round.Complete {
 			continue // Only the current round may still be in flight within its 60s window.
 		}
+
 		if round.FinishedJobs != r.ExpectedCells || round.UpJobs != r.ExpectedCells || round.PutActions != r.ExpectedPuts || round.StoredFlags != r.ExpectedPuts || round.MismatchedCells != 0 {
 			return fmt.Errorf("load.checkerAudit - round %d incomplete results: finished=%d up=%d puts=%d flags=%d mismatched cells=%d", round.Round, round.FinishedJobs, round.UpJobs, round.PutActions, round.StoredFlags, round.MismatchedCells)
 		}
+
 		if round.CompletionSeconds > float64(r.RoundSeconds) {
 			return fmt.Errorf("load.checkerAudit - round %d completion %.3fs exceeded %ds", round.Round, round.CompletionSeconds, r.RoundSeconds)
 		}
 	}
+
 	return nil
 }
 
@@ -168,6 +180,7 @@ func minimumCompletedRounds(duration time.Duration, roundSeconds int) int {
 	if roundSeconds <= 0 {
 		return 0
 	}
+
 	return max(0, int(duration/(time.Duration(roundSeconds)*time.Second))-1)
 }
 
@@ -189,22 +202,29 @@ const checkerLifecycleSQL = `SELECT json_build_object('time',statement_timestamp
 
 func (o *observers) sampleCheckerLifecycle(ctx context.Context, d *deployment, directory string) {
 	file, err := os.OpenFile(filepath.Join(directory, "checker-lifecycle.jsonl"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+
 	if err != nil {
 		o.fail(err)
 		return
 	}
+
 	defer file.Close()
+
 	for ctx.Err() == nil {
 		data, err := d.query(ctx, checkerLifecycleSQL)
+
 		if err == nil {
 			_, err = file.Write(data)
 		}
+
 		if err != nil {
 			if ctx.Err() == nil {
 				o.fail(fmt.Errorf("load.sampleCheckerLifecycle: %w", err))
 			}
+
 			return
 		}
+
 		if !waitContext(ctx, 10*time.Second) {
 			return
 		}
