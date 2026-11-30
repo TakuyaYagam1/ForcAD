@@ -5,6 +5,7 @@ PYTHON ?= python3
 PNPM ?= pnpm
 GOLANGCI_LINT = $(GO) tool golangci-lint
 CODESTYLE = $(GO) run ./tools/codestyle
+LINT_FORMAT ?= $(if $(filter true 1,$(CI)),0,1)
 GO_SOURCE_PACKAGES := ./cmd/... ./config/... ./db/... ./internal/... ./integration_test/... ./load_test ./tools/...
 SQLFLUFF_ENV := .cache/sqlfluff
 SQLFLUFF = $(CURDIR)/$(SQLFLUFF_ENV)/bin/python -m sqlfluff
@@ -52,7 +53,12 @@ $(LINT_DEPS): requirements.txt
 
 lint: lint-go lint-sql lint-python-style
 
-lint-go: style-check error-check
+lint-go: error-check
+ifeq ($(LINT_FORMAT),1)
+	$(CODESTYLE) --fix --space-blocks .
+else
+	$(CODESTYLE) --check ..
+endif
 	$(GOLANGCI_LINT) config verify
 	$(GOLANGCI_LINT) run $(GO_SOURCE_PACKAGES)
 

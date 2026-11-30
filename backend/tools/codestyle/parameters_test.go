@@ -14,9 +14,11 @@ func TestAtMostThreeParametersAreInline(t *testing.T) {
 		"func f(\na,\nb,\nc int,\n) {}",
 	} {
 		got := expanded(t, "package p\n"+declaration+"\n")
+
 		if strings.Contains(got, "func f(\n") || strings.Contains(got, ",\n") {
 			t.Fatalf("a short parameter list remained multiline:\n%s", got)
 		}
+
 		if expanded(t, got) != got {
 			t.Fatalf("parameter compaction is not idempotent:\n%s", got)
 		}
@@ -27,6 +29,7 @@ func TestMoreThanThreeParametersAreMultiline(t *testing.T) {
 	source := "package p\nfunc f(a int, b string, c bool, d ...byte) (int, error) { return 0,nil }\n"
 	got := expanded(t, source)
 	want := "func f(\n\ta int,\n\tb string,\n\tc bool,\n\td ...byte,\n) (int, error) {"
+
 	if !strings.Contains(got, want) || expanded(t, got) != got {
 		t.Fatalf("long parameters did not expand idempotently:\n%s", got)
 	}
@@ -39,6 +42,7 @@ func TestParameterCountIncludesGroupedNamesButNotReceiverOrResults(t *testing.T)
 		"func discarded(_,_,_,_ int) {}\n" +
 		"func generic[A,B,C,D any](value A) {}\n"
 	got := expanded(t, source)
+
 	for _, want := range []string{
 		"func (r *Receiver) short(a int, b int, c int) (int, int, int, error)",
 		"func grouped(\n\ta, b, c, d int,\n)",
@@ -59,6 +63,7 @@ func TestFunctionTypesMethodsAndLiteralsUseParameterRule(t *testing.T) {
 		"func factory() func(\na int,\nb int,\n) { return nil }\n" +
 		"var f = func(\na int,\nb int,\n) {}\n"
 	got := expanded(t, source)
+
 	for _, want := range []string{
 		"type Callback func(\n\ta int,\n\tb int,\n\tc int,\n\td int,\n)",
 		"Run(\n\t\ta int,\n\t\tb int,\n\t\tc int,\n\t\td int,\n\t) error",
@@ -70,6 +75,7 @@ func TestFunctionTypesMethodsAndLiteralsUseParameterRule(t *testing.T) {
 			t.Fatalf("function signature omitted %q:\n%s", want, got)
 		}
 	}
+
 	if expanded(t, got) != got {
 		t.Fatalf("nested signatures are not idempotent:\n%s", got)
 	}
@@ -78,6 +84,7 @@ func TestFunctionTypesMethodsAndLiteralsUseParameterRule(t *testing.T) {
 func TestGroupedParameterNamesHaveConsistentLayout(t *testing.T) {
 	compact := expanded(t, "package p\nfunc grouped(a,b,c,d int) {}\n")
 	multiline := expanded(t, "package p\nfunc grouped(\na,\nb,\nc,\nd int,\n) {}\n")
+
 	if compact != multiline {
 		t.Fatalf("grouped parameters have inconsistent layout:\n%s\n%s", compact, multiline)
 	}
@@ -89,6 +96,7 @@ func TestParameterCommentsAndNestedTypesArePreserved(t *testing.T) {
 		"func nested(\nvalue struct { A int; B string },\ncallback func(a int,b int,c int,d int),\n) {}\n" +
 		"func long(a int, /* keep inline */ b int, c int, d int /* keep tail */) {}\n"
 	got := expanded(t, source)
+
 	for _, want := range []string{
 		"// keep parameter note", "/* keep inline */", "/* keep tail */",
 		"func nested(value struct {\n\tA int\n\tB string\n}, callback func(\n",
@@ -97,6 +105,7 @@ func TestParameterCommentsAndNestedTypesArePreserved(t *testing.T) {
 			t.Fatalf("comment or nested type was not preserved, missing %q:\n%s", want, got)
 		}
 	}
+
 	if expanded(t, got) != got {
 		t.Fatalf("commented or nested signatures are not idempotent:\n%s", got)
 	}

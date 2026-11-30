@@ -55,7 +55,7 @@ make -C deployment test
 make -C deployment e2e
 ```
 
-Backend `lint` runs Go, SQL, and Python style checks. `test` runs Go unit tests; `race` enables the race detector; `test-contracts` checks shared API tooling. `test-checker` runs the [reference checker](../checkers/examples/README.md) through the Go runner. These backend targets do not start containers or run browser tests. See the [checker protocol](CHECKERS.md) for the worker contract.
+Backend `lint` applies Go block spacing across `backend/` before running Go, SQL, and Python checks. In CI and with `make -C backend lint LINT_FORMAT=0`, it checks Go style without rewriting files. `test` runs Go unit tests; `race` enables the race detector; `test-contracts` checks shared API tooling. `test-checker` runs the [reference checker](../checkers/examples/README.md) through the Go runner. These backend targets do not start containers or run browser tests. See the [checker protocol](CHECKERS.md) for the worker contract.
 
 Frontend `lint` runs ESLint and TypeScript checks for the app and browser tests; `test` runs Node tests. `make -C deployment test` runs backend integration tests against isolated PostgreSQL, PgBouncer, Redis, and NATS JetStream containers, then builds an isolated deployment and checks its HTTP API. `make -C deployment e2e` also requires Docker Compose and runs Playwright flows in `frontend/e2e`.
 

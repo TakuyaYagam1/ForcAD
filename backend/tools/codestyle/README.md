@@ -10,6 +10,7 @@ This recursive check includes generated files, tests, and Go fixtures. It skips 
 
 The formatter first normalizes source with `gofmt`, then expands the repository layout:
 
+- Top-level Go declarations have one blank line between them. Doc comments and directives stay attached; groups inside `import`, `const`, `var` and `type` blocks keep their own layout.
 - Block statements, switch and select case bodies, struct and interface fields, and keyed literal entries use separate lines. Multiline keyed literals have a trailing comma.
 - Function parameter lists stay on one line through three parameters and become multiline at four. Grouped names count separately; receivers, results, and type parameters do not count.
 - Empty types and literals stay compact unless they contain comments. Required comments and nested type layouts are preserved.
@@ -17,7 +18,19 @@ The formatter first normalizes source with `gofmt`, then expands the repository 
 
 The formatter uses parsed Go syntax, not comments or string contents, to locate edits. It rejects parse errors or a changed syntax tree and does not rewrite that file. `--fix` writes changed files; inspect the result before keeping it.
 
-The backend [Makefile](../../Makefile) uses this tool in `fmt`, `fmt-check`, and `lint-go`. From `backend/`, `make fmt` applies the expanded layout after `golangci-lint fmt`; `make fmt-check` checks both. `make lint-go` runs layout and error checks before `golangci-lint`.
+The backend [Makefile](../../Makefile) uses this tool in `fmt`, `fmt-check`,
+and `lint-go`. From `backend/`, `make fmt` applies the expanded layout after
+`golangci-lint fmt`; `make fmt-check` checks both. By default, local `make lint`
+and `make lint-go` also apply `--fix --space-blocks` across `backend/` before
+running `golangci-lint`. CI (`CI=true`) keeps the non-writing style check.
+Use `make lint LINT_FORMAT=0` for the same check locally.
+
+For more space inside functions, run `go run ./tools/codestyle --fix --space-blocks <file-or-directory>`.
+Use `--check --space-blocks` to verify the same layout without rewriting files.
+This inserts a blank line between sibling statements around control flow, `go`,
+`defer`, function assignments, and declaration groups. Adjacent declarations of
+the same kind and consecutive `defer`s stay together, and `} else {` stays on
+one line. The extra block spacing only applies to handwritten Go.
 
 `--check-errors .` checks handwritten production Go error constructors. Runtime `fmt.Errorf` messages must start with `"%s - "` and pass a visible, nonempty local `const location` as the first substitution. Helpers may accept `location string`; package-level `errors.New` sentinels remain valid. Tests, generated files, and integration fixtures are excluded. The check does not rewrite messages; `make error-check` runs it, and `lint-go` includes it.
 
