@@ -54,6 +54,21 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
       snapshotGeneration: null,
 
       setContext: (context) => {
+        const previous = get().context;
+        if (
+          previous &&
+          previous.phase === context.phase &&
+          previous.generation === context.generation &&
+          previous.resetPending === context.resetPending &&
+          previous.round === context.round &&
+          previous.runtimeRound === context.runtimeRound &&
+          previous.teams === context.teams &&
+          previous.tasks === context.tasks &&
+          previous.teamTasks === context.teamTasks
+        ) {
+          return;
+        }
+
         set({
           context
         });

@@ -21,7 +21,18 @@ function initialSnapshotPayload(scoreboard: Scoreboard): InitScoreboardPayload {
       round_time: scoreboard.runtime.round_time,
       rounds: scoreboard.config.rounds,
     },
+    snapshotGeneration: scoreboard.runtime.generation,
   };
+}
+
+interface AppliedSnapshot {
+  data: object;
+  generation: number;
+}
+
+interface LatestUpdate {
+  data: GameStatePayload;
+  generation: number;
 }
 
 export function GameEventsProvider({ children }: {
@@ -29,8 +40,9 @@ export function GameEventsProvider({ children }: {
 }) {
   const queryClient = useQueryClient();
   const scoreboard = useScoreboardInit();
-  const appliedSnapshot = useRef<object | null>(null);
-  const latestUpdate = useRef<GameStatePayload | null>(null);
+  const appliedSnapshot = useRef<AppliedSnapshot | null>(null);
+  const latestUpdate = useRef<LatestUpdate | null>(null);
+  const scoreboardBaselineInFlight = useRef(false);
   const runtime = useQuery({
     queryKey: ["game-runtime"],
     queryFn: ({ signal }) => {
@@ -44,13 +56,43 @@ export function GameEventsProvider({ children }: {
       useScoreboardStore.getState().invalidateRuntime();
     } else if (runtime.data) {
       useScoreboardStore.getState().setRuntime(runtime.data);
+      const current = useScoreboardStore.getState();
+      if (current.publishedGeneration !== current.generation) {
+        const cached = queryClient.getQueryData<{
+          runtime?: {
+            generation: number;
+          };
+          snapshotGeneration?: number;
+        } | null>(["scoreboardInit"]);
+        const cachedGeneration = cached
+          ? cached.snapshotGeneration ??
+            cached.runtime?.generation ??
+            current.publishedGeneration
+          : null;
+        const hasCurrentBaseline =
+          cachedGeneration !== null && cachedGeneration >= current.generation;
+        if (cached && !hasCurrentBaseline) {
+          queryClient.setQueryData(["scoreboardInit"], null);
+        }
+
+        if (!hasCurrentBaseline && !scoreboardBaselineInFlight.current) {
+          scoreboardBaselineInFlight.current = true;
+          const releaseBaseline = () => {
+            scoreboardBaselineInFlight.current = false;
+          };
+          void queryClient.refetchQueries({
+            queryKey: ["scoreboardInit"],
+            exact: true,
+          }).then(releaseBaseline, releaseBaseline);
+        }
+      }
     }
-  }, [runtime.data, runtime.dataUpdatedAt, runtime.isError]);
+  }, [queryClient, runtime.data, runtime.dataUpdatedAt, runtime.isError]);
 
   useEffect(() => {
     const snapshot = scoreboard.data;
     const current = useScoreboardStore.getState();
-    if (!snapshot || snapshot === appliedSnapshot.current || snapshot.runtime.generation < current.generation) {
+    if (!snapshot || snapshot === appliedSnapshot.current?.data) {
       return;
     }
 
@@ -58,15 +100,37 @@ export function GameEventsProvider({ children }: {
       return;
     }
 
-    appliedSnapshot.current = snapshot;
-    // HTTP scoreboards may come from another replica's short-lived cache.
-    // The separate status query owns runtime reconciliation after reconnect.
-    current.handleInitScoreboardMessage(initialSnapshotPayload(snapshot));
-    if (latestUpdate.current && snapshot.runtime.generation === current.generation) {
-      current.handleUpdateScoreboardMessage(latestUpdate.current);
+    const snapshotGeneration = snapshot.runtime.generation;
+    if (!current.handleInitScoreboardMessage(initialSnapshotPayload(snapshot))) {
+      const previous = appliedSnapshot.current;
+      const latest = useScoreboardStore.getState();
+      if (
+        previous &&
+        previous.generation === latest.generation &&
+        previous.generation === latest.publishedGeneration
+      ) {
+        setQuerySnapshot(queryClient, ["scoreboardInit"], previous.data);
+      } else {
+        queryClient.setQueryData(["scoreboardInit"], null);
+      }
+
+      return;
     }
 
-    useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshot.runtime.generation);
+    appliedSnapshot.current = {
+      data: snapshot,
+      generation: snapshotGeneration,
+    };
+    const update = latestUpdate.current;
+    if (
+      update &&
+      update.generation === snapshotGeneration &&
+      snapshotGeneration === useScoreboardStore.getState().generation
+    ) {
+      current.handleUpdateScoreboardMessage(update.data);
+    }
+
+    useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshotGeneration);
   }, [queryClient, scoreboard.data]);
 
   useEffect(() => {
@@ -92,20 +156,22 @@ export function GameEventsProvider({ children }: {
     const onInit = ({ data }: {
       data: InitScoreboardPayload
     }) => {
-      if (data.runtime && data.runtime.generation < useScoreboardStore.getState().generation) {
+      const current = useScoreboardStore.getState();
+      const snapshotGeneration =
+        data.snapshotGeneration ?? data.runtime?.generation ?? current.generation;
+      if (!current.handleInitScoreboardMessage(data)) {
         return;
       }
 
       latestUpdate.current = null;
-      appliedSnapshot.current = data;
+      appliedSnapshot.current = {
+        data,
+        generation: snapshotGeneration,
+      };
       setQuerySnapshot(queryClient, ["scoreboardInit"], data);
       if (data.runtime) {
         setQuerySnapshot(queryClient, ["game-runtime"], data.runtime);
-      }
-
-      useScoreboardStore.getState().handleInitScoreboardMessage(data);
-      if (data.runtime) {
-        useCurrentScoreboardStore.getState().noteSnapshotGeneration(data.runtime.generation);
+        useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshotGeneration);
       }
 
       refreshGameQueries(queryClient);
@@ -113,8 +179,15 @@ export function GameEventsProvider({ children }: {
     const onUpdate = ({ data }: {
       data: GameStatePayload
     }) => {
-      latestUpdate.current = data;
-      useScoreboardStore.getState().handleUpdateScoreboardMessage(data);
+      const current = useScoreboardStore.getState();
+      if (!current.handleUpdateScoreboardMessage(data)) {
+        return;
+      }
+
+      latestUpdate.current = {
+        data,
+        generation: useScoreboardStore.getState().generation,
+      };
       refreshGameQueries(queryClient);
     };
     socket.on("connect", onConnect);

@@ -42,7 +42,9 @@ flowchart LR
 
 If a claim, renewal or deadline update loses its commit response, the worker rereads the committed state under a separate timeout. It continues only for the same token and generation, a live job and the expected update. The read does not renew the lease or retry PUT.
 
-**Scoreboard.** Public cells come from completed-round snapshots; runtime status shows pending checks. Overlapping scoreboard reads share a load on each API replica and read one database snapshot. Runtime status coalesces concurrent reads without caching completed results. One caller canceling does not cancel a shared read. After a WebSocket reconnect, the browser fetches a new REST snapshot; scoring does not depend on event delivery.
+**Scoreboard.** The REST snapshot contains the last published round. Between publications the public table overlays live FP, check counts, flags and service status from a single database snapshot, sampled at most once per second across tickers. History still shows completed rounds. Within one game generation the browser ignores snapshots older than the last published round; a rollback starts a new generation and can move the round backwards.
+
+Overlapping REST scoreboard reads share a load on each API replica. Runtime status coalesces concurrent reads without caching completed results. One caller canceling does not cancel a shared read. After a WebSocket reconnect the browser fetches a new baseline; scoring does not depend on event delivery.
 
 In a service's checker history, expand a completed round to see which teams
 submitted its flags, how many they submitted, and how much FP they earned.

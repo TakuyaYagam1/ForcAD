@@ -212,6 +212,33 @@ test("zero-observation live cells keep full score without inventing status or ch
   resetStores();
 });
 
+test("unrelated scoreboard updates do not notify current-table subscribers", () => {
+  resetStores();
+  const { context } = setBaseline();
+  const store = useCurrentScoreboardStore;
+  store.getState().receiveFrame(liveFrame());
+  let updates = 0;
+  const unsubscribe = store.subscribe(() => {
+    updates += 1;
+  });
+
+  try {
+    store.getState().setContext({
+      ...context
+    });
+    assert.equal(updates, 0);
+    store.getState().setContext({
+      ...context,
+      round: 13,
+    });
+    assert.equal(store.getState().frame, null);
+    assert.ok(updates > 0);
+  } finally {
+    unsubscribe();
+    resetStores();
+  }
+});
+
 test("a frame received before its generation baseline stays hidden until inventories and runtime match", () => {
   resetStores();
   useCurrentScoreboardStore.getState().receiveFrame({

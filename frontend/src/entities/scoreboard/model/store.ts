@@ -10,6 +10,7 @@ import { finiteNumber } from "@/shared/lib/numbers";
 import type { GamePhase } from "@/shared/lib/gameStatus";
 import { compareUuid } from "@/shared/lib/uuid";
 import {
+  acceptsPublishedSnapshot,
   getActiveTeamTasks,
   mapRawTeamTask,
   recalculateTeamScores,
@@ -39,9 +40,11 @@ export interface InitScoreboardPayload {
     rounds: number | null;
   };
   runtime?: GameRuntimeStatus;
+  snapshotGeneration?: number;
 }
 interface ScoreboardState {
   round: number;
+  publishedGeneration: number | null;
   roundLimit: number | null;
   roundStart: number | null;
   snapshotEpoch: number;
@@ -71,14 +74,15 @@ interface ScoreboardState {
   setRoundTime(roundTime: number | null): void;
   setRuntime(runtime: GameRuntimeStatus): void;
   invalidateRuntime(): void;
-  handleInitScoreboardMessage(payload: InitScoreboardPayload): void;
-  handleUpdateScoreboardMessage(payload: GameStatePayload): void;
+  handleInitScoreboardMessage(payload: InitScoreboardPayload): boolean;
+  handleUpdateScoreboardMessage(payload: GameStatePayload): boolean;
 }
 
 export const useScoreboardStore = create<ScoreboardState>()(
   devtools((set, get) => {
     return {
       round: 0,
+      publishedGeneration: null,
       roundLimit: null,
       roundStart: null,
       snapshotEpoch: 0,
@@ -160,7 +164,22 @@ export const useScoreboardStore = create<ScoreboardState>()(
             : {}),
         })
       },
-      handleInitScoreboardMessage: ({ state, teams, tasks, config, runtime }) => {
+      handleInitScoreboardMessage: (payload) => {
+        const { state, teams, tasks, config, runtime } = payload;
+        const current = get();
+        const snapshotGeneration =
+          payload.snapshotGeneration ?? runtime?.generation ?? current.generation;
+        if (!acceptsPublishedSnapshot({
+          generation: current.generation,
+          publishedGeneration: current.publishedGeneration,
+          round: current.round,
+        }, {
+          generation: snapshotGeneration,
+          round: state?.round ?? null,
+        })) {
+          return false;
+        }
+
         const activeTeams = teams.filter((team) => {
           return team.active !== false
         });
@@ -184,6 +203,8 @@ export const useScoreboardStore = create<ScoreboardState>()(
             tasks: activeTasks,
             teamTasks,
             round: finiteNumber(state?.round),
+            publishedGeneration: snapshotGeneration,
+            generation: Math.max(current.generation, snapshotGeneration),
             roundLimit: config.rounds,
             roundStart: state?.round_start ?? null,
             snapshotEpoch: current.snapshotEpoch + 1,
@@ -198,15 +219,33 @@ export const useScoreboardStore = create<ScoreboardState>()(
         if (runtime) {
           get().setRuntime(runtime);
         }
+
+        return true;
       },
       handleUpdateScoreboardMessage: (payload) => {
-        const { teams, tasks } = get();
-        const teamTasks =
-        teams && tasks
+        const current = get();
+        const round = finiteNumber(payload.round);
+        if (
+          current.publishedGeneration !== null &&
+          current.publishedGeneration !== current.generation
+        ) {
+          return false;
+        }
+
+        if (
+          current.publishedGeneration === current.generation &&
+          round < current.round
+        ) {
+          return false;
+        }
+
+        const { teams, tasks } = current;
+        const teamTasks = teams && tasks
           ? getActiveTeamTasks(payload.team_tasks ?? [], teams, tasks)
           : (payload.team_tasks ?? []).map(mapRawTeamTask);
         set({
-          round: finiteNumber(payload.round),
+          round,
+          publishedGeneration: current.publishedGeneration ?? current.generation,
           roundStart: payload.round_start ?? null,
           teamTasks,
           ...(teams ? {
@@ -214,6 +253,7 @@ export const useScoreboardStore = create<ScoreboardState>()(
           } : {}),
           error: null,
         });
+        return true;
       },
     }
   }),

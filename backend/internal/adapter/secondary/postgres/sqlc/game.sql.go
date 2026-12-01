@@ -555,6 +555,95 @@ func (q *Queries) ReadGameLifecycle(ctx context.Context, withSnapshot bool) (Rea
 	return i, err
 }
 
+const readLiveScoreboard = `-- name: ReadLiveScoreboard :many
+WITH lifecycle AS (
+    SELECT COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
+           COALESCE(game.real_round, 0)::INTEGER AS round,
+           session.reset_pending, session.generation
+    FROM GameConfig AS game
+    JOIN GameSession AS session ON session.id = game.id
+    WHERE game.id = 1
+), live_cells AS MATERIALIZED (
+    -- Keep the eligibility check ahead of the cell scan, even for an idle game.
+    SELECT tt.team_id, tt.task_id, tt.status, tt.stolen, tt.lost,
+           tt.score, tt.checks, tt.checks_passed
+    FROM TeamTasks AS tt
+    JOIN Teams AS team ON team.id = tt.team_id
+    JOIN Tasks AS task ON task.id = tt.task_id
+    WHERE EXISTS (
+        SELECT 1 FROM lifecycle
+        WHERE game_running AND NOT reset_pending AND round > 0
+          AND generation BETWEEN 0 AND 9007199254740991
+    )
+      AND team.active
+      AND COALESCE(team.kind, 'player') = 'player'
+      AND task.active
+)
+SELECT lifecycle.game_running, lifecycle.round, lifecycle.reset_pending, lifecycle.generation,
+       CASE WHEN live_cell.team_id IS NULL THEN FALSE ELSE TRUE END::BOOLEAN AS has_cell,
+       COALESCE(live_cell.team_id, '00000000-0000-0000-0000-000000000000'::UUID) AS team_id,
+       COALESCE(live_cell.task_id, '00000000-0000-0000-0000-000000000000'::UUID) AS task_id,
+       COALESCE(live_cell.status, -1)::INTEGER AS status,
+       COALESCE(live_cell.stolen, 0)::INTEGER AS stolen,
+       COALESCE(live_cell.lost, 0)::INTEGER AS lost,
+       COALESCE(live_cell.score, 0)::DOUBLE PRECISION AS score,
+       COALESCE(live_cell.checks, 0)::INTEGER AS checks,
+       COALESCE(live_cell.checks_passed, 0)::INTEGER AS checks_passed
+FROM lifecycle
+LEFT JOIN live_cells AS live_cell ON TRUE
+ORDER BY live_cell.team_id, live_cell.task_id
+`
+
+type ReadLiveScoreboardRow struct {
+	GameRunning  bool      `json:"game_running"`
+	Round        int32     `json:"round"`
+	ResetPending bool      `json:"reset_pending"`
+	Generation   int64     `json:"generation"`
+	HasCell      bool      `json:"has_cell"`
+	TeamID       uuid.UUID `json:"team_id"`
+	TaskID       uuid.UUID `json:"task_id"`
+	Status       int32     `json:"status"`
+	Stolen       int32     `json:"stolen"`
+	Lost         int32     `json:"lost"`
+	Score        float64   `json:"score"`
+	Checks       int32     `json:"checks"`
+	ChecksPassed int32     `json:"checks_passed"`
+}
+
+func (q *Queries) ReadLiveScoreboard(ctx context.Context) ([]ReadLiveScoreboardRow, error) {
+	rows, err := q.db.Query(ctx, readLiveScoreboard)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReadLiveScoreboardRow{}
+	for rows.Next() {
+		var i ReadLiveScoreboardRow
+		if err := rows.Scan(
+			&i.GameRunning,
+			&i.Round,
+			&i.ResetPending,
+			&i.Generation,
+			&i.HasCell,
+			&i.TeamID,
+			&i.TaskID,
+			&i.Status,
+			&i.Stolen,
+			&i.Lost,
+			&i.Score,
+			&i.Checks,
+			&i.ChecksPassed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const readPublicCheckerLogs = `-- name: ReadPublicCheckerLogs :many
 SELECT id, round, action, stage, started_at, finished_at, duration_ms,
        timed_out, status, public_message

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 )
@@ -72,17 +71,17 @@ func (g *Game) sampleLiveScoreboard(ctx context.Context, trySample func(context.
 		return err
 	}
 
-	board, err := g.repo.Board(sampleCtx)
+	data, err := g.repo.LiveScoreboard(sampleCtx)
 
 	if err != nil {
-		return fmt.Errorf("%s - read committed board: %w", location, err)
+		return fmt.Errorf("%s - read live scoreboard projection: %w", location, err)
 	}
 
 	if err := sampleCtx.Err(); err != nil {
 		return err
 	}
 
-	frame, active := liveScoreboardFrame(board, time.Now())
+	frame, active := liveScoreboardFrame(data)
 
 	if !active {
 		return nil
@@ -95,58 +94,21 @@ func (g *Game) sampleLiveScoreboard(ctx context.Context, trySample func(context.
 	return nil
 }
 
-func liveScoreboardFrame(board domain.BoardData, now time.Time) (domain.LiveScoreboardFrame, bool) {
-	runtime := board.Lifecycle.Runtime(now)
-
-	if !board.Lifecycle.Config.GameRunning || runtime.ResetPending ||
-		runtime.Round <= 0 || runtime.Generation < 0 || runtime.Generation > maxSafeJSONInteger {
+func liveScoreboardFrame(data domain.LiveScoreboardData) (domain.LiveScoreboardFrame, bool) {
+	if !data.GameRunning || data.ResetPending ||
+		data.Round <= 0 || data.Generation < 0 || data.Generation > maxSafeJSONInteger {
 		return domain.LiveScoreboardFrame{}, false
 	}
 
-	players := make(map[uuid.UUID]struct{}, len(board.Teams))
+	teamTasks := data.TeamTasks
 
-	for _, team := range board.Teams {
-		if team.Active && team.Public().Kind == domain.TeamKindPlayer {
-			players[team.ID] = struct{}{}
-		}
+	if teamTasks == nil {
+		teamTasks = []domain.LiveScoreboardCell{}
 	}
 
-	tasks := make(map[uuid.UUID]struct{}, len(board.Tasks))
-
-	for _, task := range board.Tasks {
-		if task.Active {
-			tasks[task.ID] = struct{}{}
-		}
-	}
-
-	cellCapacity := min(len(board.Cells), len(players)*len(tasks))
-
-	frame := domain.LiveScoreboardFrame{
-		Generation: runtime.Generation,
-		Round:      runtime.Round,
-		TeamTasks:  make([]domain.LiveScoreboardCell, 0, cellCapacity),
-	}
-
-	for _, cell := range board.Cells {
-		if _, ok := players[cell.TeamID]; !ok {
-			continue
-		}
-
-		if _, ok := tasks[cell.TaskID]; !ok {
-			continue
-		}
-
-		frame.TeamTasks = append(frame.TeamTasks, domain.LiveScoreboardCell{
-			TeamID:       cell.TeamID,
-			TaskID:       cell.TaskID,
-			Score:        cell.Score,
-			Checks:       cell.Checks,
-			ChecksPassed: cell.ChecksPassed,
-			Stolen:       cell.Stolen,
-			Lost:         cell.Lost,
-			Status:       cell.Status,
-		})
-	}
-
-	return frame, true
+	return domain.LiveScoreboardFrame{
+		Generation: data.Generation,
+		Round:      data.Round,
+		TeamTasks:  teamTasks,
+	}, true
 }

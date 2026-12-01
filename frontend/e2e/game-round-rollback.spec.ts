@@ -127,6 +127,235 @@ test("public round counter follows limit changes and rollback without a reload",
   await expect(counter).toHaveText("Раунд 120");
 });
 
+test("public snapshots follow generation and published-round order", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "ru");
+  });
+  let board = scoreboard("running", 127, 7);
+  board.config.rounds = 300;
+  let runtimeStatus = board.runtime;
+  const sockets: WebSocketRoute[] = [];
+  let scoreboardRequests = 0;
+  let delayScoreboardResponse = false;
+  let markDelayedScoreboardStarted!: () => void;
+  let releaseDelayedScoreboard!: () => void;
+  const delayedScoreboardStarted = new Promise<void>((resolve) => {
+    markDelayedScoreboardStarted = resolve;
+  });
+  const delayedScoreboardRelease = new Promise<void>((resolve) => {
+    releaseDelayedScoreboard = resolve;
+  });
+
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+  });
+  await page.route("**/api/v1/client/scoreboard/", async (route) => {
+    scoreboardRequests += 1;
+    const responseBoard = board;
+    if (delayScoreboardResponse) {
+      delayScoreboardResponse = false;
+      markDelayedScoreboardStarted();
+      await delayedScoreboardRelease;
+    }
+
+    return route.fulfill({
+      json: responseBoard,
+    });
+  });
+  await page.route("**/api/v1/client/status/", (route) => {
+    return route.fulfill({
+      json: runtimeStatus,
+    });
+  });
+
+  await page.goto("/?demo=0");
+  const counter = page.getByRole("banner").locator(".header-round");
+  await expect(counter).toHaveText("Раунд 127/300");
+  await expect.poll(() => {
+    return sockets.length;
+  }).toBeGreaterThan(0);
+
+  const sendInit = (data: Scoreboard) => {
+    sockets.at(-1)!.send(JSON.stringify({
+      type: "init_scoreboard",
+      payload: {
+        data,
+      },
+      timestamp: "2026-11-01T04:15:00Z",
+    }));
+  };
+  board = scoreboard("running", 127, 7);
+  board.config.rounds = 360;
+  sendInit(board);
+  await expect(counter).toHaveText("Раунд 127/360");
+
+  const score = page.locator(".scoreboard-table tbody tr")
+    .first()
+    .locator(".service-cell .service-metric")
+    .nth(1)
+    .locator("strong");
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("12700");
+
+  const staleBoard = scoreboard("running", 126, 7);
+  staleBoard.config.rounds = 300;
+  sendInit(staleBoard);
+  await expect(counter).toHaveText("Раунд 127/360");
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("12700");
+
+  board = staleBoard;
+  const firstSocket = sockets.at(-1)!;
+  const requestBeforeReconnect = scoreboardRequests;
+  const staleSameGenerationResponse = page.waitForResponse((response) => {
+    return new URL(response.url()).pathname === "/api/v1/client/scoreboard/";
+  });
+  await firstSocket.close({
+    code: 4001,
+    reason: "Stale HTTP snapshot coverage",
+  });
+  await expect.poll(() => {
+    return sockets.length;
+  }).toBeGreaterThan(1);
+  await expect.poll(() => {
+    return scoreboardRequests;
+  }).toBeGreaterThan(requestBeforeReconnect);
+  await staleSameGenerationResponse;
+  await expect(counter).toHaveText("Раунд 127/360");
+
+  runtimeStatus = runtime("paused", 2, 8);
+  const secondSocket = sockets.at(-1)!;
+  delayScoreboardResponse = true;
+  const delayedStaleHttpResponse = page.waitForResponse((response) => {
+    return new URL(response.url()).pathname === "/api/v1/client/scoreboard/";
+  });
+  await secondSocket.close({
+    code: 4001,
+    reason: "Generation reconciliation coverage",
+  });
+  await expect.poll(() => {
+    return sockets.length;
+  }).toBeGreaterThan(2);
+  await delayedScoreboardStarted;
+  await expect(counter).toHaveText("Раунд 2/360");
+  releaseDelayedScoreboard();
+  await delayedStaleHttpResponse;
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("12700");
+
+
+  board = scoreboard("paused", 2, 8);
+  board.config.rounds = 360;
+  sendInit(board);
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("200");
+  await expect(counter).toHaveText("Раунд 2/360");
+});
+
+
+test("runtime generation polling fetches a current HTTP snapshot without reconnecting", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "ru");
+  });
+  let board = scoreboard("running", 127, 7);
+  board.config.rounds = 300;
+  let runtimeStatus = board.runtime;
+  const sockets: WebSocketRoute[] = [];
+  let scoreboardRequests = 0;
+  let runtimeRequests = 0;
+
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/api/v1/client/scoreboard/") {
+      scoreboardRequests += 1;
+      return route.fulfill({
+        json: board,
+      });
+    }
+
+    if (pathname === "/api/v1/client/status/") {
+      runtimeRequests += 1;
+      return route.fulfill({
+        json: runtimeStatus,
+      });
+    }
+
+    return route.abort();
+  });
+
+  await page.goto("/?demo=0");
+  const counter = page.getByRole("banner").locator(".header-round");
+  const score = page.locator(".scoreboard-table tbody tr")
+    .first()
+    .locator(".service-cell .service-metric")
+    .nth(1)
+    .locator("strong");
+  await expect(counter).toHaveText("Раунд 127/300");
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("12700");
+  await expect.poll(() => {
+    return sockets.length;
+  }).toBe(1);
+
+  const staleSnapshot = scoreboard("running", 127, 7);
+  staleSnapshot.config.rounds = 300;
+  staleSnapshot.state.team_tasks[0]!.score = 99_999;
+  board = staleSnapshot;
+  const runtimeRequestsBeforeTransition = runtimeRequests;
+  const staleSnapshotResponse = page.waitForResponse((response) => {
+    return new URL(response.url()).pathname === "/api/v1/client/scoreboard/";
+  });
+  runtimeStatus = runtime("paused", 2, 8);
+  await expect.poll(() => {
+    return runtimeRequests;
+  }, {
+    timeout: 10_000,
+  }).toBeGreaterThan(runtimeRequestsBeforeTransition);
+  await expect(counter).toHaveText("Раунд 2/300");
+  await staleSnapshotResponse;
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("12700");
+
+  const staleSnapshotRequests = scoreboardRequests;
+  board = scoreboard("paused", 2, 8);
+  board.config.rounds = 300;
+  const runtimeRequestsBeforeRecovery = runtimeRequests;
+  await expect.poll(() => {
+    return runtimeRequests;
+  }, {
+    timeout: 10_000,
+  }).toBeGreaterThan(runtimeRequestsBeforeRecovery);
+  await expect.poll(() => {
+    return scoreboardRequests;
+  }, {
+    timeout: 5_000,
+  }).toBeGreaterThan(staleSnapshotRequests);
+  await expect.poll(async () => {
+    return (await score.textContent() ?? "").replace(/\D/g, "");
+  }).toBe("200");
+  await expect(counter).toHaveText("Раунд 2/300");
+
+  const currentSnapshotRequests = scoreboardRequests;
+  const runtimeRequestsBeforeStablePoll = runtimeRequests;
+  await expect.poll(() => {
+    return runtimeRequests;
+  }, {
+    timeout: 10_000,
+  }).toBeGreaterThan(runtimeRequestsBeforeStablePoll);
+  expect(scoreboardRequests).toBe(currentSnapshotRequests);
+  expect(sockets).toHaveLength(1);
+});
+
 test("paused game downloads a backup before rollback and stays paused", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "ru");

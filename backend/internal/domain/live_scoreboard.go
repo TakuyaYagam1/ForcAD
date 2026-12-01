@@ -2,6 +2,15 @@ package domain
 
 import "uuid"
 
+// LiveScoreboardData is the minimal projection needed to construct a live frame.
+type LiveScoreboardData struct {
+	GameRunning  bool
+	ResetPending bool
+	Round        int32
+	Generation   int64
+	TeamTasks    []LiveScoreboardCell
+}
+
 type LiveScoreboardFrame struct {
 	Generation int64                `json:"generation"`
 	Round      int32                `json:"round"`

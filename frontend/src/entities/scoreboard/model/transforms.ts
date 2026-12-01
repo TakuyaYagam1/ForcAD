@@ -9,6 +9,35 @@ import { finiteNumber } from "../../../shared/lib/numbers.ts";
 import { getSlaPercent } from "../../../shared/lib/sla.ts";
 import { compareUuid } from "../../../shared/lib/uuid.ts";
 
+export function acceptsPublishedSnapshot(
+  current: {
+    generation: number;
+    publishedGeneration: number | null;
+    round: number;
+  },
+  incoming: {
+    generation: number;
+    round: number | null;
+  },
+): boolean {
+  const newestGeneration = Math.max(
+    current.generation,
+    current.publishedGeneration ?? current.generation,
+  );
+  if (incoming.generation < newestGeneration) {
+    return false;
+  }
+
+  if (
+    incoming.generation === current.publishedGeneration &&
+    (incoming.round ?? 0) < current.round
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 export function mapRawTeamTask(rawTeamTask: RawTeamTask): TeamTask {
   const checks = Math.max(0, Math.trunc(finiteNumber(rawTeamTask.checks)));
   const checksPassed = Math.min(

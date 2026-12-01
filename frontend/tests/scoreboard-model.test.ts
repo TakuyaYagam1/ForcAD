@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  acceptsPublishedSnapshot,
   getActiveTeamTasks,
   mapRawTeamTask,
   recalculateTeamScores,
@@ -218,5 +219,64 @@ test("NPC stays outside the ranked teams even when its service has a score", () 
       return id;
     }),
     [teamTwoId, teamOneId],
+  );
+});
+
+test("published snapshots reject older rounds and empty results in one generation", () => {
+  const current = {
+    generation: 7,
+    publishedGeneration: 7,
+    round: 127,
+  };
+
+  assert.equal(
+    acceptsPublishedSnapshot(current, {
+      generation: 7,
+      round: 126,
+    }),
+    false,
+  );
+  assert.equal(
+    acceptsPublishedSnapshot(current, {
+      generation: 7,
+      round: null,
+    }),
+    false,
+  );
+});
+
+test("published snapshots accept a new generation rollback and same-round refresh", () => {
+  assert.equal(
+    acceptsPublishedSnapshot({
+      generation: 8,
+      publishedGeneration: 7,
+      round: 127,
+    }, {
+      generation: 8,
+      round: 2,
+    }),
+    true,
+  );
+  assert.equal(
+    acceptsPublishedSnapshot({
+      generation: 7,
+      publishedGeneration: 7,
+      round: 127,
+    }, {
+      generation: 7,
+      round: 127,
+    }),
+    true,
+  );
+  assert.equal(
+    acceptsPublishedSnapshot({
+      generation: 8,
+      publishedGeneration: 7,
+      round: 127,
+    }, {
+      generation: 7,
+      round: 128,
+    }),
+    false,
   );
 });

@@ -18,112 +18,84 @@ import (
 type liveScoreboardTestRepository struct {
 	outbound.GameRepository
 
-	board domain.BoardData
+	data  domain.LiveScoreboardData
 	reads int
 	order chan<- string
 }
 
-func (r *liveScoreboardTestRepository) Board(context.Context) (domain.BoardData, error) {
+func (r *liveScoreboardTestRepository) LiveScoreboard(context.Context) (domain.LiveScoreboardData, error) {
 	r.reads++
 
 	if r.order != nil {
-		r.order <- "board"
+		r.order <- "projection"
 	}
 
-	return r.board, nil
+	return r.data, nil
 }
 
-func TestLiveScoreboardFrameUsesCurrentActivePlayerCells(t *testing.T) {
-	playerID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
-	npcID := uuid.MustParse("00000000-0000-7000-8000-000000000002")
-	inactiveID := uuid.MustParse("00000000-0000-7000-8000-000000000003")
+func TestLiveScoreboardFramePreservesProjectedCellOrderAndMetrics(t *testing.T) {
+	teamOneID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	teamTwoID := uuid.MustParse("00000000-0000-7000-8000-000000000002")
 	taskID := uuid.MustParse("00000000-0000-7000-8000-000000000004")
-	inactiveTaskID := uuid.MustParse("00000000-0000-7000-8000-000000000005")
-	data := domain.BoardData{
-		Lifecycle: domain.Lifecycle{
-			Config: domain.GameConfig{
-				RealRound:   3,
-				GameRunning: true,
-			},
-			Session: domain.Session{
-				Generation: 7,
-				Snapshot:   json.RawMessage(`{"round":2,"team_tasks":[{"score":99}]}`),
-			},
-		},
-		Teams: []domain.Team{
+	data := domain.LiveScoreboardData{
+		GameRunning: true,
+		Round:       3,
+		Generation:  7,
+		TeamTasks: []domain.LiveScoreboardCell{
 			{
-				ID:     playerID,
-				Kind:   domain.TeamKindPlayer,
-				Active: true,
+				TeamID:       teamOneID,
+				TaskID:       taskID,
+				Score:        12.5,
+				Checks:       4,
+				ChecksPassed: 3,
+				Stolen:       6,
+				Lost:         7,
+				Status:       101,
 			},
 			{
-				ID:     npcID,
-				Kind:   domain.TeamKindNPC,
-				Active: true,
-			},
-			{
-				ID:   inactiveID,
-				Kind: domain.TeamKindPlayer,
-			},
-		},
-		Tasks: []domain.Task{
-			{
-				ID:     taskID,
-				Active: true,
-			},
-			{
-				ID: inactiveTaskID,
-			},
-		},
-		Cells: []domain.Cell{
-			{
-				TeamID:        playerID,
-				TaskID:        taskID,
-				Score:         12.5,
-				Checks:        4,
-				ChecksPassed:  3,
-				Stolen:        6,
-				Lost:          7,
-				Status:        101,
-				PublicMessage: "not part of this frame",
-			},
-			{
-				TeamID: playerID,
-				TaskID: inactiveTaskID,
-				Score:  20,
-			},
-			{
-				TeamID: npcID,
-				TaskID: taskID,
-				Score:  30,
-			},
-			{
-				TeamID: inactiveID,
-				TaskID: taskID,
-				Score:  40,
+				TeamID:       teamTwoID,
+				TaskID:       taskID,
+				Score:        22.5,
+				Checks:       5,
+				ChecksPassed: 4,
+				Stolen:       8,
+				Lost:         9,
+				Status:       102,
 			},
 		},
 	}
 
-	got, active := liveScoreboardFrame(data, time.Unix(1_800_000_000, 0))
+	got, active := liveScoreboardFrame(data)
 
 	if !active {
-		t.Fatal("running final game was treated as inactive")
+		t.Fatal("running game was treated as inactive")
 	}
 
 	want := domain.LiveScoreboardFrame{
 		Generation: 7,
 		Round:      3,
-		TeamTasks: []domain.LiveScoreboardCell{{
-			TeamID:       playerID,
-			TaskID:       taskID,
-			Score:        12.5,
-			Checks:       4,
-			ChecksPassed: 3,
-			Stolen:       6,
-			Lost:         7,
-			Status:       101,
-		}},
+		TeamTasks: []domain.LiveScoreboardCell{
+			{
+				TeamID:       teamOneID,
+				TaskID:       taskID,
+				Score:        12.5,
+				Checks:       4,
+				ChecksPassed: 3,
+				Stolen:       6,
+				Lost:         7,
+				Status:       101,
+			},
+			{
+				TeamID:       teamTwoID,
+				TaskID:       taskID,
+				Score:        22.5,
+				Checks:       5,
+				ChecksPassed: 4,
+				Stolen:       8,
+				Lost:         9,
+				Status:       102,
+			},
+		},
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -136,7 +108,7 @@ func TestLiveScoreboardFrameUsesCurrentActivePlayerCells(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantJSON := `{"generation":7,"round":3,"revision":0,"team_tasks":[{"team_id":"00000000-0000-7000-8000-000000000001","task_id":"00000000-0000-7000-8000-000000000004","score":12.5,"checks":4,"checks_passed":3,"stolen":6,"lost":7,"status":101}]}`
+	wantJSON := `{"generation":7,"round":3,"revision":0,"team_tasks":[{"team_id":"00000000-0000-7000-8000-000000000001","task_id":"00000000-0000-7000-8000-000000000004","score":12.5,"checks":4,"checks_passed":3,"stolen":6,"lost":7,"status":101},{"team_id":"00000000-0000-7000-8000-000000000002","task_id":"00000000-0000-7000-8000-000000000004","score":22.5,"checks":5,"checks_passed":4,"stolen":8,"lost":9,"status":102}]}`
 
 	if string(encoded) != wantJSON {
 		t.Fatalf("live frame JSON = %s, want %s", encoded, wantJSON)
@@ -144,19 +116,12 @@ func TestLiveScoreboardFrameUsesCurrentActivePlayerCells(t *testing.T) {
 }
 
 func TestLiveScoreboardFrameKeepsEmptyMatrixAndRejectsInactiveStates(t *testing.T) {
-	now := time.Unix(1_800_000_000, 0)
-	base := domain.BoardData{
-		Lifecycle: domain.Lifecycle{
-			Config: domain.GameConfig{
-				RealRound:   1,
-				GameRunning: true,
-			},
-			Session: domain.Session{
-				Generation: 1,
-			},
-		},
+	base := domain.LiveScoreboardData{
+		GameRunning: true,
+		Round:       1,
+		Generation:  1,
 	}
-	frame, active := liveScoreboardFrame(base, now)
+	frame, active := liveScoreboardFrame(base)
 
 	if !active {
 		t.Fatal("active game with no cells was treated as inactive")
@@ -168,44 +133,43 @@ func TestLiveScoreboardFrameKeepsEmptyMatrixAndRejectsInactiveStates(t *testing.
 
 	cases := []struct {
 		name string
-		edit func(*domain.BoardData)
+		edit func(*domain.LiveScoreboardData)
 	}{
 		{
 			name: "waiting",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Config.GameRunning = false
-				data.Lifecycle.Config.RealRound = 0
+			edit: func(data *domain.LiveScoreboardData) {
+				data.GameRunning = false
+				data.Round = 0
 			},
 		},
 		{
 			name: "reset pending",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Session.ResetPending = true
+			edit: func(data *domain.LiveScoreboardData) {
+				data.ResetPending = true
 			},
 		},
 		{
 			name: "finished",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Config.GameRunning = false
-				data.Lifecycle.Config.RealRound = 1
+			edit: func(data *domain.LiveScoreboardData) {
+				data.GameRunning = false
 			},
 		},
 		{
 			name: "nonpositive round",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Config.RealRound = 0
+			edit: func(data *domain.LiveScoreboardData) {
+				data.Round = 0
 			},
 		},
 		{
 			name: "negative generation",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Session.Generation = -1
+			edit: func(data *domain.LiveScoreboardData) {
+				data.Generation = -1
 			},
 		},
 		{
 			name: "unsafe generation",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Session.Generation = 1 << 53
+			edit: func(data *domain.LiveScoreboardData) {
+				data.Generation = 1 << 53
 			},
 		},
 	}
@@ -215,80 +179,24 @@ func TestLiveScoreboardFrameKeepsEmptyMatrixAndRejectsInactiveStates(t *testing.
 			data := base
 			test.edit(&data)
 
-			if _, active := liveScoreboardFrame(data, now); active {
+			if _, active := liveScoreboardFrame(data); active {
 				t.Fatal("inactive lifecycle produced a live frame")
 			}
 		})
 	}
 }
 
-func TestLiveScoreboardFrameIncludesPausedAndRehearsalRounds(t *testing.T) {
-	now := time.Unix(1_800_000_000, 0)
-	pausedAt := now.Add(-time.Minute)
-	practiceAt := now.Add(-time.Minute)
-	base := domain.BoardData{
-		Lifecycle: domain.Lifecycle{
-			Config: domain.GameConfig{
-				RealRound:   1,
-				GameRunning: true,
-			},
-			Session: domain.Session{
-				Generation: 1,
-			},
-		},
-	}
-	cases := []struct {
-		name string
-		edit func(*domain.BoardData)
-	}{
-		{
-			name: "paused",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Session.PausedAt = &pausedAt
-			},
-		},
-		{
-			name: "rehearsal",
-			edit: func(data *domain.BoardData) {
-				data.Lifecycle.Session.PracticeStart = &practiceAt
-			},
-		},
-	}
-
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			data := base
-			test.edit(&data)
-			frame, active := liveScoreboardFrame(data, now)
-
-			if !active {
-				t.Fatal("active round was treated as inactive")
-			}
-
-			if frame.Generation != 1 || frame.Round != 1 {
-				t.Fatalf("active frame metadata = generation %d round %d", frame.Generation, frame.Round)
-			}
-		})
-	}
-}
-
 func TestLiveScoreboardSampleDoesNotPublishInactiveState(t *testing.T) {
-	activeBoard := domain.BoardData{
-		Lifecycle: domain.Lifecycle{
-			Config: domain.GameConfig{
-				RealRound:   1,
-				GameRunning: true,
-			},
-			Session: domain.Session{
-				Generation: 2,
-			},
-		},
+	activeData := domain.LiveScoreboardData{
+		GameRunning: true,
+		Round:       1,
+		Generation:  2,
 	}
-	inactiveBoard := activeBoard
-	inactiveBoard.Lifecycle.Config.RealRound = 0
-	inactiveBoard.Lifecycle.Config.GameRunning = false
+	inactiveData := activeData
+	inactiveData.Round = 0
+	inactiveData.GameRunning = false
 	repo := &liveScoreboardTestRepository{
-		board: activeBoard,
+		data: activeData,
 	}
 	game := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
 	publishCalls := 0
@@ -310,13 +218,13 @@ func TestLiveScoreboardSampleDoesNotPublishInactiveState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	repo.board = inactiveBoard
+	repo.data = inactiveData
 
 	if err := sample(); err != nil {
 		t.Fatal(err)
 	}
 
-	repo.board = activeBoard
+	repo.data = activeData
 
 	if err := sample(); err != nil {
 		t.Fatal(err)
@@ -330,26 +238,11 @@ func TestLiveScoreboardSampleDoesNotPublishInactiveState(t *testing.T) {
 func TestRunLiveScoreboardRetriesFailedPublish(t *testing.T) {
 	teamID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
 	taskID := uuid.MustParse("00000000-0000-7000-8000-000000000002")
-	board := domain.BoardData{
-		Lifecycle: domain.Lifecycle{
-			Config: domain.GameConfig{
-				RealRound:   2,
-				GameRunning: true,
-			},
-			Session: domain.Session{
-				Generation: 3,
-			},
-		},
-		Teams: []domain.Team{{
-			ID:     teamID,
-			Kind:   domain.TeamKindPlayer,
-			Active: true,
-		}},
-		Tasks: []domain.Task{{
-			ID:     taskID,
-			Active: true,
-		}},
-		Cells: []domain.Cell{{
+	data := domain.LiveScoreboardData{
+		GameRunning: true,
+		Round:       2,
+		Generation:  3,
+		TeamTasks: []domain.LiveScoreboardCell{{
 			TeamID: teamID,
 			TaskID: taskID,
 			Score:  5,
@@ -357,7 +250,7 @@ func TestRunLiveScoreboardRetriesFailedPublish(t *testing.T) {
 	}
 	order := make(chan string, 12)
 	repo := &liveScoreboardTestRepository{
-		board: board,
+		data:  data,
 		order: order,
 	}
 	game := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
@@ -415,7 +308,7 @@ func TestRunLiveScoreboardRetriesFailedPublish(t *testing.T) {
 	<-done
 
 	if repo.reads != 3 {
-		t.Fatalf("board reads = %d, want 3 samples", repo.reads)
+		t.Fatalf("projection reads = %d, want 3 samples", repo.reads)
 	}
 
 	if publishCalls != 3 {
@@ -431,9 +324,9 @@ func TestRunLiveScoreboardRetriesFailedPublish(t *testing.T) {
 	}
 
 	wantOrder := []string{
-		"permit", "board", "publish",
-		"permit", "board", "publish",
-		"permit", "board", "publish",
+		"permit", "projection", "publish",
+		"permit", "projection", "publish",
+		"permit", "projection", "publish",
 	}
 
 	for i, want := range wantOrder {
@@ -443,7 +336,7 @@ func TestRunLiveScoreboardRetriesFailedPublish(t *testing.T) {
 	}
 }
 
-func TestLiveScoreboardSampleRequiresPermitBeforeReadingBoard(t *testing.T) {
+func TestLiveScoreboardSampleRequiresPermitBeforeReadingProjection(t *testing.T) {
 	repo := &liveScoreboardTestRepository{}
 	game := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
 	publishCalls := 0
@@ -470,16 +363,10 @@ func TestLiveScoreboardSampleRequiresPermitBeforeReadingBoard(t *testing.T) {
 func TestRunLiveScoreboardSamplesAtOneSecondIntervals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		repo := &liveScoreboardTestRepository{
-			board: domain.BoardData{
-				Lifecycle: domain.Lifecycle{
-					Config: domain.GameConfig{
-						RealRound:   1,
-						GameRunning: true,
-					},
-					Session: domain.Session{
-						Generation: 1,
-					},
-				},
+			data: domain.LiveScoreboardData{
+				GameRunning: true,
+				Round:       1,
+				Generation:  1,
 			},
 		}
 		game := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))

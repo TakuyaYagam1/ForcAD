@@ -193,6 +193,56 @@ func readCells(ctx context.Context, q *sqlc.Queries) ([]domain.Cell, error) {
 	return result, nil
 }
 
+// LiveScoreboard reads the lifecycle gate and participating cell metrics in one
+// statement so the projection is from a single MVCC snapshot.
+func (g *GameStore) LiveScoreboard(ctx context.Context) (domain.LiveScoreboardData, error) {
+	const location = "postgres.GameStore.LiveScoreboard"
+
+	rows, err := g.queries.ReadLiveScoreboard(ctx)
+
+	if err != nil {
+		return domain.LiveScoreboardData{}, fmt.Errorf("%s - read live scoreboard projection: %w", location, err)
+	}
+
+	if len(rows) == 0 {
+		return domain.LiveScoreboardData{}, fmt.Errorf("%s - read lifecycle: %w", location, pgx.ErrNoRows)
+	}
+
+	first := rows[0]
+	cellCapacity := len(rows)
+
+	if !first.HasCell {
+		cellCapacity = 0
+	}
+
+	data := domain.LiveScoreboardData{
+		GameRunning:  first.GameRunning,
+		ResetPending: first.ResetPending,
+		Round:        first.Round,
+		Generation:   first.Generation,
+		TeamTasks:    make([]domain.LiveScoreboardCell, 0, cellCapacity),
+	}
+
+	for _, row := range rows {
+		if !row.HasCell {
+			continue
+		}
+
+		data.TeamTasks = append(data.TeamTasks, domain.LiveScoreboardCell{
+			TeamID:       row.TeamID,
+			TaskID:       row.TaskID,
+			Score:        row.Score,
+			Checks:       row.Checks,
+			ChecksPassed: row.ChecksPassed,
+			Stolen:       row.Stolen,
+			Lost:         row.Lost,
+			Status:       row.Status,
+		})
+	}
+
+	return data, nil
+}
+
 func (g *GameStore) Board(ctx context.Context) (domain.BoardData, error) {
 	const location = "postgres.GameStore.Board"
 
