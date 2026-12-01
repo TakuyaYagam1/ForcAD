@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
+	"github.com/TakuyaYagam1/ForcAD/internal/port/outbound"
 )
 
 const (
@@ -25,15 +26,6 @@ const (
 	firstBloodLoadTimeout      = 5 * time.Second
 )
 
-type EventRepository interface {
-	ListEvents(ctx context.Context, after string, limit int) ([]domain.Event, error)
-	ListFirstBlood(ctx context.Context, generation int64) ([]domain.Event, error)
-	CreateAnnouncement(
-		ctx context.Context,
-		title, markdown, author string,
-	) (domain.Event, error)
-}
-
 type firstBloodSnapshot struct {
 	generation int64
 	expiresAt  time.Time
@@ -45,7 +37,7 @@ type EventPublisher interface {
 }
 
 type Events struct {
-	repository       EventRepository
+	repository       outbound.EventRepository
 	publisher        EventPublisher
 	logger           *slog.Logger
 	firstBloodMu     sync.Mutex
@@ -53,7 +45,7 @@ type Events struct {
 	firstBloodFlight singleflight.Group
 }
 
-func NewEvents(repository EventRepository, publisher EventPublisher, logger *slog.Logger) *Events {
+func NewEvents(repository outbound.EventRepository, publisher EventPublisher, logger *slog.Logger) *Events {
 	return &Events{
 		repository: repository,
 		publisher:  publisher,

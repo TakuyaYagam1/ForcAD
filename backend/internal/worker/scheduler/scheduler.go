@@ -19,10 +19,24 @@ const maxPublishBatch int32 = 256
 
 const defaultRecoveryGrace = 30 * time.Second
 
+type taskLister interface {
+	Tasks(ctx context.Context, active bool) ([]domain.Task, error)
+}
+
+type gameReader interface {
+	taskLister
+	Lifecycle(ctx context.Context) (domain.Lifecycle, error)
+}
+
 type Repository interface {
-	outbound.SchedulerRepository
+	outbound.GameMaintenanceRepository
+	outbound.JobRecoveryRepository
 	outbound.OutboxRepository
-	outbound.JobRepository
+
+	Prepare(ctx context.Context, request domain.ScheduleRequest) (*domain.DispatchRun, error)
+	Finish(ctx context.Context, runID uuid.UUID, at time.Time) (bool, error)
+	LastRun(ctx context.Context, scheduleID string) (*time.Time, error)
+	Expire(ctx context.Context, jobID uuid.UUID, at time.Time) (bool, error)
 }
 
 type Options struct {
@@ -36,7 +50,7 @@ type Options struct {
 
 type Scheduler struct {
 	repository Repository
-	lifecycle  outbound.GameRepository
+	lifecycle  gameReader
 	publisher  outbound.JobPublisher
 	logger     *slog.Logger
 	options    Options
@@ -44,7 +58,7 @@ type Scheduler struct {
 
 func New(
 	repository Repository,
-	lifecycle outbound.GameRepository,
+	lifecycle gameReader,
 	publisher outbound.JobPublisher,
 	logger *slog.Logger,
 	options Options,
@@ -304,7 +318,7 @@ func schedulerTime(life domain.Lifecycle, at time.Time) time.Time {
 
 func scheduleRequests(
 	ctx context.Context,
-	lifecycle outbound.GameRepository,
+	taskReader taskLister,
 	life domain.Lifecycle,
 	at, startAt time.Time,
 ) ([]domain.ScheduleRequest, error) {
@@ -337,7 +351,7 @@ func scheduleRequests(
 			AdvancesRound: true,
 			Workflow:      domain.JobActionPutsOnly,
 		}}
-		tasks, err := lifecycle.Tasks(ctx, true)
+		tasks, err := taskReader.Tasks(ctx, true)
 
 		if err != nil {
 			return nil, fmt.Errorf("%s - list blitz tasks: %w", location, err)

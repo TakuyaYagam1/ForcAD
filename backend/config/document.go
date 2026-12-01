@@ -7,7 +7,6 @@ import (
 	"io"
 	"math"
 	"net/netip"
-	"net/url"
 	"os"
 	"path"
 	"regexp"
@@ -15,6 +14,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/TakuyaYagam1/ForcAD/internal/teamlogo"
 )
 
 const (
@@ -23,7 +24,6 @@ const (
 	maxCheckerPath    = 1024
 	maxCheckerActions = 1024
 	maxCheckerType    = 32
-	maxLogoLength     = 255
 )
 
 const (
@@ -442,7 +442,7 @@ func validateTeamDetails(t Team, index int, tokens map[string]bool) (bool, error
 		return false, fmt.Errorf("%s - teams[%d].kind must be player or npc", location, index)
 	}
 
-	if !ValidLogoPath(t.LogoPath) {
+	if !teamlogo.ValidPath(t.LogoPath) {
 		return false, fmt.Errorf("%s - teams[%d].logo_path must be a safe path or HTTP(S) URL", location, index)
 	}
 
@@ -498,78 +498,4 @@ func (t Task) validateActionLimits(index int) error {
 	}
 
 	return nil
-}
-
-func ValidLogoPath(value string) bool {
-	if value == "" {
-		return true
-	}
-
-	if len(value) > maxLogoLength || unsafePathCharacters(value) {
-		return false
-	}
-
-	u, err := url.Parse(value)
-
-	if err != nil || !validLogoOrigin(u) {
-		return false
-	}
-
-	decoded, err := unescapeLogoPath(u.EscapedPath())
-
-	if err != nil || unsafePathCharacters(decoded) || strings.HasPrefix(decoded, "//") {
-		return false
-	}
-
-	for _, part := range strings.Split(decoded, "/") {
-		if part == ".." {
-			return false
-		}
-	}
-
-	return true
-}
-
-func validLogoOrigin(u *url.URL) bool {
-	if u.User != nil {
-		return false
-	}
-
-	if u.Scheme != "" {
-		return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
-	}
-
-	return u.Host == "" && strings.HasPrefix(u.Path, "/")
-}
-
-func unescapeLogoPath(value string) (string, error) {
-	const location = "config.unescapeLogoPath"
-
-	for {
-		next, err := url.PathUnescape(value)
-
-		if err != nil {
-			return "", fmt.Errorf("%s - decode URL path: %w", location, err)
-		}
-
-		if next == value {
-			return value, nil
-		}
-
-		value = next
-	}
-}
-
-func unsafePathCharacters(value string) bool {
-	if strings.Contains(value, "\\") {
-		return true
-	}
-
-	for _, c := range value {
-		if c < 32 || c == 127 {
-			return true
-		}
-	}
-
-	return false
 }

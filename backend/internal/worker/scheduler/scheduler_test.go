@@ -10,7 +10,6 @@ import (
 	"uuid"
 
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
-	"github.com/TakuyaYagam1/ForcAD/internal/port/outbound"
 )
 
 var testJobID = uuid.MustParse("11111111-1111-4111-8111-111111111111")
@@ -151,8 +150,6 @@ func TestEffectiveStartPrefersSessionStart(t *testing.T) {
 }
 
 type taskListingRepository struct {
-	outbound.GameRepository
-
 	tasks []domain.Task
 }
 

@@ -165,20 +165,6 @@ func TestDocumentRejectsSilentCoercionAndMissingChecker(t *testing.T) {
 	}
 }
 
-func TestLogoURLs(t *testing.T) {
-	for _, value := range []string{"", "/team-logos/example.svg", "https://example.org/logo.png"} {
-		if !ValidLogoPath(value) {
-			t.Fatalf("rejected %q", value)
-		}
-	}
-
-	for _, value := range []string{"//example.org/logo", "javascript:alert(1)", "https://user:password@example.org/logo", "/team-logos/%252e%252e/secret", "/x/%0aheader", "/x\\y"} {
-		if ValidLogoPath(value) {
-			t.Fatalf("accepted %q", value)
-		}
-	}
-}
-
 func TestDocumentTeamTokenTypes(t *testing.T) {
 	for _, value := range []string{"null", "'0000000000000001'"} {
 		input := strings.Replace(example, "name: Example", "name: Example\n    token: "+value, 1)

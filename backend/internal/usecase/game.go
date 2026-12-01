@@ -18,9 +18,9 @@ import (
 	cachekit "github.com/wahrwelt-kit/go-cachekit"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/TakuyaYagam1/ForcAD/config"
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 	"github.com/TakuyaYagam1/ForcAD/internal/port/outbound"
+	"github.com/TakuyaYagam1/ForcAD/internal/teamlogo"
 )
 
 const (
@@ -455,7 +455,7 @@ func (g *Game) SaveTeam(ctx context.Context, team domain.Team, create bool) (dom
 		})
 	}
 
-	if !config.ValidLogoPath(team.LogoPath) {
+	if !teamlogo.ValidPath(team.LogoPath) {
 		return domain.Team{}, fmt.Errorf("%s - invalid team logo URL: %w", location, &domain.ValidationError{
 			Message: "Invalid team logo URL",
 		})
