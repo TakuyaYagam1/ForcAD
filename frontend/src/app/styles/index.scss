@@ -762,13 +762,9 @@
 .service-cell:not(.service-cell--active) .service-metric > span {
   color: var(--soft);
 }
-.service-cell:has(> .service-first-blood) {
-  --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 48px) * 0.5), 22px);
-}
-.service-cell:has(> .service-first-blood) .service-metrics {
-  padding-inline-end: calc(var(--first-blood-size) + 2px);
-}
 .service-first-blood {
+  --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 48px) * 0.5), 22px);
+  --first-blood-center: calc((100% - var(--first-blood-size)) / 2);
   position: absolute;
   top: 3px;
   right: 4px;
@@ -793,6 +789,10 @@
   white-space: nowrap;
 }
 @container (max-width: 285px) {
+  .service-cell--wide-values .service-first-blood {
+    right: var(--first-blood-center);
+  }
+
   .service-cell--wide-values .service-metrics {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -810,6 +810,10 @@
   }
 }
 @container (max-width: 250px) {
+  .service-first-blood {
+    right: var(--first-blood-center);
+  }
+
   .service-metrics {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
