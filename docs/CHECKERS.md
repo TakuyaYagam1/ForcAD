@@ -32,6 +32,9 @@ A successful PUT stores output according to `checker_type`:
 | `pfr` | Public retrieval hint | Private retrieval data | Trimmed stderr |
 | `nfr` | Ignored for retrieval | Diagnostics | Original PUT identifier |
 
+The admin service editor offers these three types. Editing an imported service
+preserves its existing tag combination unless you choose a different type.
+
 Checker tags are separated with underscores. If both `nfr` and `pfr` are present, `nfr` takes precedence for stored data. PFR hints are exposed through `GET /api/v1/client/attack_data/`. Keep successful PUT output free of debug lines because ForcAD stores it as retrieval data.
 
 | Exit code | Meaning |
@@ -61,9 +64,9 @@ In classic mode, CHECK runs first. If it succeeds, PUT and GET branches can run 
 
 Open a service cell on the public scoreboard to browse all published verdicts for that team and service, newest first. Up to ten rounds are visible at once; scroll down to load older ones. Phones show each round as a card, with no sideways scrolling. Opening a cell in a past round starts there.
 
-Each round shows the final status code and public checker message in its original language. If the message is empty, `101 UP` shows `OK`; other statuses show `—`.
+Each round shows the final status code and public checker message in its original language. If the message is empty, `101 UP` shows `OK`; other statuses show `-`.
 
-For each submission round, `+FP` and `+FLAGS` show what the team earned and captured on that service. `-FP` and `-FLAG` show what opponents earned and captured from it. With inflation, opponents can earn more FP than the team loses. Captures count in the round they were accepted, not the round the flag was planted. `0` is a known zero; `—` means the historical value is unavailable.
+For each submission round, `+FP` and `+FLAGS` show what the team earned and captured on that service. `-FP` and `-FLAG` show what opponents earned and captured from it. With inflation, opponents can earn more FP than the team loses. Captures count in the round they were accepted, not the round the flag was planted. `0` is a known zero; `-` means the historical value is unavailable.
 
 The admin scoreboard shows CHECK, PUT, and GET outcomes separately for the selected team's service and current round. For example, `PUT 5/5` means five recorded results out of five scheduled PUTs for that service, regardless of team count. Before round 1, the panel shows configuration limits rather than completed work.
 

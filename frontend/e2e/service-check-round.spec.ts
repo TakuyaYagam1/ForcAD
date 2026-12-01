@@ -28,31 +28,37 @@ const scoreboard: Scoreboard = {
   state: {
     round: 12,
     round_start: 1660,
-    team_tasks: [{
-      team_id: teamId,
-      task_id: taskId,
-      status: 101,
-      stolen: 0,
-      lost: 0,
-      score: 1000,
-      checks: 8,
-      checks_passed: 8,
-      message: "Current state text should not be repeated",
-    }],
+    team_tasks: [
+      {
+        team_id: teamId,
+        task_id: taskId,
+        status: 101,
+        stolen: 0,
+        lost: 0,
+        score: 1000,
+        checks: 8,
+        checks_passed: 8,
+        message: "Current state text should not be repeated",
+      },
+    ],
   },
-  teams: [{
-    id: teamId,
-    name: "Round Test Team",
-    ip: "192.0.2.1",
-    kind: "player",
-    highlighted: false,
-    active: true,
-    logo_path: "",
-  }],
-  tasks: [{
-    id: taskId,
-    name: "Vault",
-  }],
+  teams: [
+    {
+      id: teamId,
+      name: "Round Test Team",
+      ip: "192.0.2.1",
+      kind: "player",
+      highlighted: false,
+      active: true,
+      logo_path: "",
+    },
+  ],
+  tasks: [
+    {
+      id: taskId,
+      name: "Vault",
+    },
+  ],
   config: {
     id: 1,
     flag_lifetime: 3,
@@ -106,17 +112,20 @@ const history: ParticipantTeamTaskHistory[] = [
     round_flags_captured: 3,
     round_flags_lost: 2,
     round_opponent_fp: null,
-    round_attackers: [{
-      team_id: "0199f7c0-0000-7000-8000-000000000002",
-      name: "Second Team",
-      flags: 1,
-      fp: 17.25,
-    }, {
-      team_id: "0199f7c0-0000-7000-8000-000000000003",
-      name: "Third Team",
-      flags: 1,
-      fp: null,
-    }],
+    round_attackers: [
+      {
+        team_id: "0199f7c0-0000-7000-8000-000000000002",
+        name: "Second Team",
+        flags: 1,
+        fp: 17.25,
+      },
+      {
+        team_id: "0199f7c0-0000-7000-8000-000000000003",
+        name: "Third Team",
+        flags: 1,
+        fp: null,
+      },
+    ],
   },
   historyEntry(2, 104, "Connection refused", "200-1"),
   historyEntry(12, 104, "Older duplicate should be hidden", "1200-1"),
@@ -135,15 +144,25 @@ const history: ParticipantTeamTaskHistory[] = [
   historyEntry(7, 103, "Round 7 is MUMBLE", "700-1"),
   historyEntry(6, 110, "Round 6 checker failed", "600-1"),
   historyEntry(3, 101, "Round 3 is UP", "300-1"),
-  historyEntry(12, 104, "Other service should be hidden", "1202-1", otherTaskId),
+  historyEntry(
+    12,
+    104,
+    "Other service should be hidden",
+    "1202-1",
+    otherTaskId,
+  ),
 ];
 
-test("a demo event updates every service and records both sides of each capture", async ({ page }) => {
+test("a demo event updates every service and records both sides of each capture", async ({
+  page,
+}) => {
   await page.emulateMedia({
     reducedMotion: "reduce",
   });
   await page.goto("/?demo=1");
-  const round = await page.locator(".header-round").innerText();
+  const counter = page.locator(".header-round");
+  const initialCounter = await counter.innerText();
+  const [round] = initialCounter.split("/");
   const cells = page.locator(".scoreboard-table tbody .service-cell");
   const readCells = () => {
     return cells.evaluateAll((elements) => {
@@ -151,7 +170,7 @@ test("a demo event updates every service and records both sides of each capture"
         const name = cell.getAttribute("aria-label")?.split(":")[0];
         const color = getComputedStyle(cell).backgroundColor;
         const metrics = [...cell.querySelectorAll("strong")].map((metric) => {
-          return metric.textContent
+          return metric.textContent;
         });
         return [name, [color, ...metrics]] as const;
       });
@@ -159,11 +178,13 @@ test("a demo event updates every service and records both sides of each capture"
   };
   const before = new Map(await readCells());
   expect(before.size).toBe(20 * 5);
-  await page.getByRole("button", {
-    name: "Новое событие",
-    exact: true,
-  }).click();
-  await expect(page.locator(".header-round")).not.toHaveText(round);
+  await page
+    .getByRole("button", {
+      name: "Новое событие",
+      exact: true,
+    })
+    .click();
+  await expect(counter).not.toHaveText(initialCounter);
   const after = new Map(await readCells());
   expect(after.size).toBe(before.size);
   for (const [name, [color, sla, fp, flags]] of before) {
@@ -172,9 +193,11 @@ test("a demo event updates every service and records both sides of each capture"
     expect(after.get(name)?.[2]).not.toBe(fp);
     expect(after.get(name)?.[3]).not.toBe(flags);
   }
-  await page.getByRole("button", {
-    name: /Byteforge · Vault/,
-  }).click();
+  await page
+    .getByRole("button", {
+      name: /Byteforge · Vault/,
+    })
+    .click();
   const row = page.getByRole("dialog").getByRole("row").nth(1);
   const metrics = row.locator(".checker-round-metric");
   await expect(row.getByRole("rowheader")).toHaveText(round);
@@ -183,9 +206,11 @@ test("a demo event updates every service and records both sides of each capture"
   expect(earned).toMatch(/[1-9]/);
   await expect(metrics.nth(3)).toHaveText("1");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", {
-    name: /Northstar · Vault/,
-  }).click();
+  await page
+    .getByRole("button", {
+      name: /Northstar · Vault/,
+    })
+    .click();
   await expect(row.getByRole("rowheader")).toHaveText(round);
   await expect(metrics.nth(1)).toHaveText("1");
   await expect(metrics.nth(2)).toHaveText(earned);
@@ -200,16 +225,20 @@ test("a demo event updates every service and records both sides of each capture"
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(breakdown.getByText("Byteforge", {
-    exact: true,
-  })).toBeVisible();
+  await expect(
+    breakdown.getByText("Byteforge", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(breakdown.getByText("Флаги: 1")).toBeVisible();
   await expect(breakdown.getByText(`FP: ${earned}`)).toBeVisible();
   await toggle.click();
   await expect(breakdown).toHaveCount(0);
 });
 
-test("the checker message column stays aligned across service statuses", async ({ page }) => {
+test("the checker message column stays aligned across service statuses", async ({
+  page,
+}) => {
   await page.emulateMedia({
     reducedMotion: "reduce",
   });
@@ -217,15 +246,22 @@ test("the checker message column stays aligned across service statuses", async (
   const dialog = page.getByRole("dialog");
   const offsets: number[] = [];
   for (const team of ["Northstar", "Stackline", "Null Route", "Kernel Club"]) {
-    await page.getByRole("button", {
-      name: new RegExp(`${team} · Market`),
-    }).click();
-    const message = dialog.getByText("OK", {
-      exact: true,
-    }).first();
+    await page
+      .getByRole("button", {
+        name: new RegExp(`${team} · Market`),
+      })
+      .click();
+    const message = dialog
+      .getByText("OK", {
+        exact: true,
+      })
+      .first();
     await expect(message).toBeVisible();
     const offset = await message.evaluate((label) => {
-      return label.getBoundingClientRect().left - label.closest("tr")!.getBoundingClientRect().left
+      return (
+        label.getBoundingClientRect().left -
+        label.closest("tr")!.getBoundingClientRect().left
+      );
     });
     offsets.push(offset);
     await page.keyboard.press("Escape");
@@ -233,14 +269,18 @@ test("the checker message column stays aligned across service statuses", async (
   expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
 });
 
-test("desktop capture headers fit on one line and align with their values", async ({ page }) => {
+test("desktop capture headers fit on one line and align with their values", async ({
+  page,
+}) => {
   await page.emulateMedia({
     reducedMotion: "reduce",
   });
   await page.goto("/?demo=1");
-  await page.getByRole("button", {
-    name: /Kernel Club · Market/,
-  }).click();
+  await page
+    .getByRole("button", {
+      name: /Kernel Club · Market/,
+    })
+    .click();
   const dialog = page.getByRole("dialog");
   const history = dialog.getByRole("table");
   await expect(history.getByRole("rowheader").first()).toBeVisible();
@@ -262,7 +302,7 @@ test("desktop capture headers fit on one line and align with their values", asyn
       const lines = await header.evaluate((cell) => {
         const range = document.createRange();
         range.selectNodeContents(cell);
-        return range.getClientRects().length
+        return range.getClientRects().length;
       });
       expect(lines).toBe(1);
     }
@@ -277,35 +317,49 @@ test("desktop capture headers fit on one line and align with their values", asyn
       const range = document.createRange();
       const bounds = (cell: HTMLTableCellElement) => {
         range.selectNodeContents(cell);
-        return range.getBoundingClientRect()
+        return range.getBoundingClientRect();
       };
       const rows = Array.from(table.rows);
       const columns = [3, 4, 5, 6];
       return {
-        clearance: Math.min(...rows.map((row) => {
-          return rail - bounds(row.cells[6]).right
-        })),
-        alignment: Math.max(...rows.flatMap((row) => {
-          return columns.map((i) => {
-            const cell = row.cells[i];
-            const box = cell.getBoundingClientRect();
-            const text = bounds(cell);
-            return Math.abs((text.left + text.right - box.left - box.right) / 2)
-          })
-        })),
-      }
+        clearance: Math.min(
+          ...rows.map((row) => {
+            return rail - bounds(row.cells[6]).right;
+          }),
+        ),
+        alignment: Math.max(
+          ...rows.flatMap((row) => {
+            return columns.map((i) => {
+              const cell = row.cells[i];
+              const box = cell.getBoundingClientRect();
+              const text = bounds(cell);
+              return Math.abs(
+                (text.left + text.right - box.left - box.right) / 2,
+              );
+            });
+          }),
+        ),
+      };
     });
     expect(geometry.clearance).toBeGreaterThanOrEqual(16);
     expect(geometry.alignment).toBeLessThan(1);
     const fits = await dialog.evaluate((el) => {
-      return el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth
+      return (
+        el.scrollWidth <= el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth
+      );
     });
     expect(fits).toBe(true);
   }
 });
 
-for (const [width, language] of [[320, "ru"], [390, "en"]] as const) {
-  test(`each round fits across a ${width}px phone in ${language} without sideways scrolling`, async ({ page }) => {
+for (const [width, language] of [
+  [320, "ru"],
+  [390, "en"],
+] as const) {
+  test(`each round fits across a ${width}px phone in ${language} without sideways scrolling`, async ({
+    page,
+  }) => {
     await page.setViewportSize({
       width,
       height: 844,
@@ -314,15 +368,24 @@ for (const [width, language] of [[320, "ru"], [390, "en"]] as const) {
       localStorage.setItem("forcad-language", lang);
     }, language);
     await page.goto("/?demo=1");
-    await page.getByRole("button", {
-      name: /Kernel Club · Market/,
-    }).click();
+    await page
+      .getByRole("button", {
+        name: /Kernel Club · Market/,
+      })
+      .click();
     const list = page.getByRole("dialog").locator(".checker-round-list");
-    const card = list.getByRole("row").filter({
-      hasText: "110 CHECK FAILED",
-    }).first();
-    await expect(card.getByRole("rowheader")).toContainText(language === "ru" ? "Раунд" : "Round");
-    await expect(card.getByText("The checker could not complete the check")).toBeInViewport({
+    const card = list
+      .getByRole("row")
+      .filter({
+        hasText: "110 CHECK FAILED",
+      })
+      .first();
+    await expect(card.getByRole("rowheader")).toContainText(
+      language === "ru" ? "Раунд" : "Round",
+    );
+    await expect(
+      card.getByText("The checker could not complete the check"),
+    ).toBeInViewport({
       ratio: 1,
     });
     await expect(card.locator(".checker-round-metric")).toHaveCount(4);
@@ -331,15 +394,22 @@ for (const [width, language] of [[320, "ru"], [390, "en"]] as const) {
         ratio: 1,
       });
     }
-    await list.getByRole("button", {
-      name: language === "ru" ? "Раунд 127" : "Round 127",
-      exact: true,
-    }).click();
-    await expect(list.getByText("Null Route", {
-      exact: true,
-    })).toBeVisible();
+    await list
+      .getByRole("button", {
+        name: language === "ru" ? "Раунд 127" : "Round 127",
+        exact: true,
+      })
+      .click();
+    await expect(
+      list.getByText("Null Route", {
+        exact: true,
+      }),
+    ).toBeVisible();
     const sizes = await list.evaluate((element) => {
-      return [element.scrollWidth - element.clientWidth, document.documentElement.scrollWidth - innerWidth]
+      return [
+        element.scrollWidth - element.clientWidth,
+        document.documentElement.scrollWidth - innerWidth,
+      ];
     });
     expect(sizes).toEqual([0, 0]);
   });
@@ -351,17 +421,19 @@ const preStartScoreboard: Scoreboard = {
     ...scoreboard.state,
     round: 0,
     round_start: 0,
-    team_tasks: [{
-      team_id: teamId,
-      task_id: taskId,
-      status: -1,
-      stolen: 0,
-      lost: 0,
-      score: 0,
-      checks: 0,
-      checks_passed: 0,
-      message: null,
-    }],
+    team_tasks: [
+      {
+        team_id: teamId,
+        task_id: taskId,
+        status: -1,
+        stolen: 0,
+        lost: 0,
+        score: 0,
+        checks: 0,
+        checks_passed: 0,
+        message: null,
+      },
+    ],
   },
   config: {
     ...scoreboard.config,
@@ -376,7 +448,9 @@ const preStartScoreboard: Scoreboard = {
   },
 };
 
-test("scrolling a 140-round game reaches the first published result", async ({ page }) => {
+test("scrolling a 140-round game reaches the first published result", async ({
+  page,
+}) => {
   await page.setViewportSize({
     width: 1280,
     height: 800,
@@ -419,12 +493,15 @@ test("scrolling a 140-round game reaches the first published result", async ({ p
     if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
       const through = Number(url.searchParams.get("through_round") ?? 140);
       requestedRounds.push(through);
-      const rounds = Array.from({
-        length: Math.min(50, through),
-      }, (_, index) => {
-        const round = through - index;
-        return historyEntry(round, 101, `Report ${round}`, `${round}-1`)
-      });
+      const rounds = Array.from(
+        {
+          length: Math.min(50, through),
+        },
+        (_, index) => {
+          const round = through - index;
+          return historyEntry(round, 101, `Report ${round}`, `${round}-1`);
+        },
+      );
       return route.fulfill({
         json: rounds,
       });
@@ -445,21 +522,28 @@ test("scrolling a 140-round game reaches the first published result", async ({ p
   await expect(rows.nth(10)).not.toBeInViewport();
 
   await list.press("End");
-  await expect(list.getByRole("rowheader", {
-    name: "Round 90",
-    exact: true,
-  })).toBeAttached();
+  await expect(
+    list.getByRole("rowheader", {
+      name: "Round 90",
+      exact: true,
+    }),
+  ).toBeAttached();
   await list.press("End");
   await expect(rows.last()).toHaveText("Round 1");
   await list.press("End");
   await expect(rows.last()).toBeInViewport({
     ratio: 1,
   });
-  await expect(rows).toHaveText(Array.from({
-    length: 140,
-  }, (_, index) => {
-    return `Round ${140 - index}`
-  }));
+  await expect(rows).toHaveText(
+    Array.from(
+      {
+        length: 140,
+      },
+      (_, index) => {
+        return `Round ${140 - index}`;
+      },
+    ),
+  );
   await list.press("Home");
   await expect(rows.first()).toBeInViewport({
     ratio: 1,
@@ -467,7 +551,9 @@ test("scrolling a 140-round game reaches the first published result", async ({ p
   expect(requestedRounds).toEqual([140, 90, 40]);
 });
 
-test("service history shows the latest published snapshots for the selected task", async ({ browser }) => {
+test("service history shows the latest published snapshots for the selected task", async ({
+  browser,
+}) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   const apiRequests: string[] = [];
@@ -513,7 +599,9 @@ test("service history shows the latest published snapshots for the selected task
     });
 
     await page.goto("/?demo=0");
-    const currentCell = page.locator(".scoreboard-reveal .service-cell").first();
+    const currentCell = page
+      .locator(".scoreboard-reveal .service-cell")
+      .first();
     await expect(currentCell).toBeVisible();
     expect(historyRequests).toEqual([]);
 
@@ -524,8 +612,12 @@ test("service history shows the latest published snapshots for the selected task
     const entries = list.locator(".checker-round-entry");
     await expect(entries).toHaveCount(12);
 
-    for (const [index, round] of [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].entries()) {
-      await expect(entries.nth(index).getByRole("rowheader")).toHaveText(`Round ${round}`);
+    for (const [index, round] of [
+      12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+    ].entries()) {
+      await expect(entries.nth(index).getByRole("rowheader")).toHaveText(
+        `Round ${round}`,
+      );
     }
     await expect(entries.nth(0)).toContainText("101");
     await expect(entries.nth(0)).toContainText("UP");
@@ -535,11 +627,22 @@ test("service history shows the latest published snapshots for the selected task
     await expect(summary.getByText(/^(PUT|GET|CHECK)$/)).toHaveCount(0);
     await expect(summary.getByRole("button")).toHaveCount(1);
     await expect(summary.getByRole("columnheader")).toHaveText([
-      "Round", "Status", "Checker response", "+FP", "+FLAGS", "-FP", "-FLAG",
+      "Round",
+      "Status",
+      "Checker response",
+      "+FP",
+      "+FLAGS",
+      "-FP",
+      "-FLAG",
     ]);
     await expect(entries.nth(0)).toContainText("Публичный текст раунда 12");
     await expect(entries.nth(0).getByRole("cell")).toHaveText([
-      "101 UP", "Публичный текст раунда 12", "37.5", "3", "—", "2",
+      "101 UP",
+      "Публичный текст раунда 12",
+      "37.5",
+      "3",
+      "-",
+      "2",
     ]);
     const firstRound = summary.getByRole("button", {
       name: "Round 12",
@@ -550,54 +653,91 @@ test("service history shows the latest published snapshots for the selected task
     });
     await expect(attackers.getByRole("listitem")).toHaveText([
       /Second Team.*Flags: 1.*FP: 17\.25/,
-      /Third Team.*Flags: 1.*FP: —/,
+      /Third Team.*Flags: 1.*FP: -/,
     ]);
     await firstRound.click();
-    await expect(entries.nth(1).getByRole("cell")).toHaveText(["No data", "—", "—", "—", "—", "—"]);
-    await expect(entries.nth(8).getByRole("cell")).toHaveText(["104 DOWN", "—", "0", "0", "0", "0"]);
+    await expect(entries.nth(1).getByRole("cell")).toHaveText([
+      "No data",
+      "-",
+      "-",
+      "-",
+      "-",
+      "-",
+    ]);
+    await expect(entries.nth(8).getByRole("cell")).toHaveText([
+      "104 DOWN",
+      "-",
+      "0",
+      "0",
+      "0",
+      "0",
+    ]);
     await expect(list).not.toContainText("Older duplicate should be hidden");
-    await expect(dialog).not.toContainText("Current state text should not be repeated");
-    await expect(list).not.toContainText("Future published round should be hidden");
+    await expect(dialog).not.toContainText(
+      "Current state text should not be repeated",
+    );
+    await expect(list).not.toContainText(
+      "Future published round should be hidden",
+    );
     await expect(list).not.toContainText("Other service should be hidden");
     await expect(entries.last()).toContainText("First published result");
 
     await expect(entries.nth(1)).toContainText("No data");
-    await expect(entries.nth(1)).toContainText("—");
+    await expect(entries.nth(1)).toContainText("-");
     await expect(entries.nth(1)).not.toContainText("UP");
     await expect(entries.nth(1)).not.toContainText("OK");
-    await expect(entries.nth(7).getByText("OK", {
-      exact: true,
-    })).toBeVisible();
+    await expect(
+      entries.nth(7).getByText("OK", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(entries.nth(8)).not.toContainText("OK");
-    await expect(entries.nth(8)).toContainText("—");
+    await expect(entries.nth(8)).toContainText("-");
 
     const upColor = await currentCell.evaluate((cell) => {
-      return getComputedStyle(cell).backgroundColor
+      return getComputedStyle(cell).backgroundColor;
     });
     await expect(entries.first()).toHaveCSS("background-color", upColor);
     const neutralColor = await entries.nth(1).evaluate((entry) => {
-      return getComputedStyle(entry).backgroundColor
+      return getComputedStyle(entry).backgroundColor;
     });
     expect(neutralColor).not.toBe(upColor);
     await expect(entries.nth(2)).toHaveCSS("background-color", neutralColor);
     await expect(entries.nth(3)).not.toHaveCSS("background-color", upColor);
     await list.focus();
     await page.keyboard.press("End");
-    await expect.poll(() => {
-      return list.evaluate((element) => {
-        return element.scrollTop
-      })
-    }).toBeGreaterThan(0);
-    await expect.poll(() => {
-      return summary.getByRole("columnheader").evaluateAll((headers) => {
-        const listTop = headers[0]?.closest(".checker-round-list")?.getBoundingClientRect().top;
-        return listTop !== undefined && headers.every((header) => {
-          const { left, top, width, height } = header.getBoundingClientRect();
-          const hit = document.elementFromPoint(left + width / 2, top + height / 2);
-          return Math.abs(top - listTop) <= 2 && hit !== null && header.contains(hit);
+    await expect
+      .poll(() => {
+        return list.evaluate((element) => {
+          return element.scrollTop;
         });
-      });
-    }).toBe(true);
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => {
+        return summary.getByRole("columnheader").evaluateAll((headers) => {
+          const listTop = headers[0]
+            ?.closest(".checker-round-list")
+            ?.getBoundingClientRect().top;
+          return (
+            listTop !== undefined &&
+            headers.every((header) => {
+              const { left, top, width, height } =
+                header.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                left + width / 2,
+                top + height / 2,
+              );
+              return (
+                Math.abs(top - listTop) <= 2 &&
+                hit !== null &&
+                header.contains(hit)
+              );
+            })
+          );
+        });
+      })
+      .toBe(true);
 
     expect(historyRequests).toEqual([
       {
@@ -605,26 +745,35 @@ test("service history shows the latest published snapshots for the selected task
         through: "12",
       },
     ]);
-    expect(apiRequests.some((request) => {
-      return request.includes("/checks/")
-    })).toBe(false);
+    expect(
+      apiRequests.some((request) => {
+        return request.includes("/checks/");
+      }),
+    ).toBe(false);
 
     await dialog.press("Escape");
     await page.locator(".team-identity").click();
-    await expect(page.getByRole("heading", {
-      name: "Round Test Team",
-      exact: true,
-    })).toBeVisible();
-    await expect(page.locator(".history-table tbody tr").nth(0).locator(".history-round"))
-      .toHaveText("13");
-    await expect(page.locator(".history-table tbody tr").nth(2).locator(".history-round"))
-      .toHaveText("11");
+    await expect(
+      page.getByRole("heading", {
+        name: "Round Test Team",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.locator(".history-table tbody tr").nth(0).locator(".history-round"),
+    ).toHaveText("13");
+    await expect(
+      page.locator(".history-table tbody tr").nth(2).locator(".history-round"),
+    ).toHaveText("11");
     expect(historyRequests.at(-1)).toEqual({
       task: null,
       through: null,
     });
 
-    const oldRoundCell = page.locator(".history-table tbody tr").nth(2).locator(".service-cell");
+    const oldRoundCell = page
+      .locator(".history-table tbody tr")
+      .nth(2)
+      .locator(".service-cell");
     await oldRoundCell.click();
     const historicalDialog = page.getByRole("dialog");
     const historicalEntries = historicalDialog.locator(
@@ -632,9 +781,13 @@ test("service history shows the latest published snapshots for the selected task
     );
     await expect(historicalEntries).toHaveCount(11);
     await expect(historicalEntries.first()).toContainText("Round 11");
-    await expect(historicalEntries.last().getByRole("rowheader")).toHaveText("Round 1");
+    await expect(historicalEntries.last().getByRole("rowheader")).toHaveText(
+      "Round 1",
+    );
     await expect(historicalDialog).not.toContainText("Round 12");
-    await expect(historicalDialog).not.toContainText("Future published round should be hidden");
+    await expect(historicalDialog).not.toContainText(
+      "Future published round should be hidden",
+    );
     expect(historyRequests.at(-1)).toEqual({
       task: taskId,
       through: "11",
@@ -643,12 +796,18 @@ test("service history shows the latest published snapshots for the selected task
     await historicalDialog.press("Escape");
     activeScoreboard = preStartScoreboard;
     await page.goto("/?demo=0");
-    const preStartCell = page.locator(".scoreboard-reveal .service-cell").first();
+    const preStartCell = page
+      .locator(".scoreboard-reveal .service-cell")
+      .first();
     await expect(preStartCell).toBeVisible();
     await preStartCell.click();
     const preStartDialog = page.getByRole("dialog");
-    await expect(preStartDialog.getByRole("status")).toHaveText("The game has not started");
-    await expect(preStartDialog.locator(".checker-round-list .checker-round-entry")).toHaveCount(0);
+    await expect(preStartDialog.getByRole("status")).toHaveText(
+      "The game has not started",
+    );
+    await expect(
+      preStartDialog.locator(".checker-round-list .checker-round-entry"),
+    ).toHaveCount(0);
     await expect(preStartDialog).not.toContainText("UP");
     await expect(preStartDialog).not.toContainText("OK");
   } finally {

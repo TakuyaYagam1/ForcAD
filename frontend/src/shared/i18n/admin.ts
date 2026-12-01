@@ -54,8 +54,10 @@ export const adminRu = {
     round: "Раунд {{round}}",
     selectRound: "Раунд для просмотра",
     allRounds: "Все раунды",
-    allRoundsBasis: "Запланированные действия и записанные результаты по всем раундам текущей игры. Отсутствие результата не означает, что сервис недоступен.",
-    basis: "Ответы / максимум по расписанию. Часть действий может не выполниться.",
+    allRoundsBasis:
+      "Запланированные действия и записанные результаты по всем раундам текущей игры. Отсутствие результата не означает, что сервис недоступен.",
+    basis:
+      "Ответы / максимум по расписанию. Часть действий может не выполниться.",
     loading: "Загружаем результаты проверок...",
     error: "Не удалось загрузить результаты проверок.",
     noTeams: "Нет команд.",
@@ -66,8 +68,10 @@ export const adminRu = {
     timedOut: "таймаутов: {{count}}",
     diagnostic: "Последняя ошибка запуска",
     noTelemetry: "За этот раунд нет данных о запусках чекеров.",
-    noAggregateTelemetry: "Нет данных о запусках чекера. Выберите сервис, чтобы посмотреть опубликованную историю раундов.",
-    publishedHistoryOnly: "Данных о запусках чекера нет. Ниже — опубликованные итоги раундов.",
+    noAggregateTelemetry:
+      "Нет данных о запусках чекера. Выберите сервис, чтобы посмотреть опубликованную историю раундов.",
+    publishedHistoryOnly:
+      "Данных о запусках чекера нет. Ниже - опубликованные итоги раундов.",
     snapshotOnly: "Итоговый статус раунда. Данных о запуске чекера нет.",
     noPublishedSnapshot: "В этом раунде статус сервиса не опубликован.",
     failedCount: "ошибок: {{count}}",
@@ -84,10 +88,12 @@ export const adminRu = {
     sla: "SLA",
     scoreboardLoading: "Загружаем опубликованную статистику…",
     scoreboardError: "Опубликованная статистика недоступна.",
-    scoreboardReconnecting: "Нет соединения. Показаны последние опубликованные данные.",
+    scoreboardReconnecting:
+      "Нет соединения. Показаны последние опубликованные данные.",
     noPublishedStats: "Опубликованной статистики пока нет.",
     recentCaptures: "Недавние захваты",
-    recentCapturesHint: "Показаны только недавние захваты, не вся история игры.",
+    recentCapturesHint:
+      "Показаны только недавние захваты, не вся история игры.",
     noRecentCaptures: "Недавних захватов нет.",
     eventsRegion: "Недавние события",
     eventsHint: "В ленте показаны только недавние события.",
@@ -101,7 +107,8 @@ export const adminRu = {
     historyLoading: "Загружаем историю…",
     olderRounds: "Загрузить более ранние раунды",
     historyError: "Не удалось загрузить историю.",
-    pickService: "Выберите сервис, чтобы увидеть, какие команды забирали его флаги.",
+    pickService:
+      "Выберите сервис, чтобы увидеть, какие команды забирали его флаги.",
   },
   entities: {
     teamsTitle: "Все команды",
@@ -116,12 +123,16 @@ export const adminRu = {
     deactivateSelected: "Отключить выбранные ({{count}})",
     activateSelected: "Включить выбранные ({{count}})",
     batchLimit: "За один раз можно выбрать не более {{count}} записей.",
-    activateError: "Не удалось включить выбранные записи. Проверьте список и повторите.",
-    deactivateError: "Не удалось отключить выбранные записи. Проверьте список и повторите.",
+    activateError:
+      "Не удалось включить выбранные записи. Проверьте список и повторите.",
+    deactivateError:
+      "Не удалось отключить выбранные записи. Проверьте список и повторите.",
     confirmActivateTitle: "Включить выбранные записи ({{count}})?",
-    confirmActivateDescription: "Команды или сервисы снова станут активными и будут участвовать в новых проверках.",
+    confirmActivateDescription:
+      "Команды или сервисы снова станут активными и будут участвовать в новых проверках.",
     confirmDeactivateTitle: "Отключить выбранные записи ({{count}})?",
-    confirmDeactivateDescription: "Команды или сервисы станут неактивными, но история и данные сохранятся. Их можно снова включить в редакторе.",
+    confirmDeactivateDescription:
+      "Команды или сервисы станут неактивными, но история и данные сохранятся. Их можно снова включить в редакторе.",
     deactivating: "Отключаем...",
     activating: "Включаем...",
     confirmDeactivate: "Отключить ({{count}})",
@@ -141,7 +152,8 @@ export const adminRu = {
     kind: "Тип команды",
     kindPlayer: "Команда",
     kindNpc: "NPC",
-    npcDescription: "NPC - тестовая цель с собственным доступным vulnbox, которая не участвует в подсчёте очков. Создать можно только одну NPC-команду.",
+    npcDescription:
+      "NPC - тестовая цель с собственным доступным vulnbox, которая не участвует в подсчёте очков. Создать можно только одну NPC-команду.",
     logoPreview: "Так логотип будет выглядеть в профиле.",
     logoInstructions: "Укажи ссылку или путь к изображению в поле ниже.",
     name: "Название команды",
@@ -175,7 +187,8 @@ export const adminRu = {
     places: "Места",
     checkerType: "Тип чекера",
     environmentFile: "Каталог окружения",
-    environmentPathHelp: "Каталог с исполняемыми файлами внутри контейнера воркера, который добавляется в PATH чекера. Это не путь к чекеру и не файл окружения.",
+    environmentPathHelp:
+      "Каталог с исполняемыми файлами внутри контейнера воркера, который добавляется в PATH чекера. Это не путь к чекеру и не файл окружения.",
     timeout: "Таймаут, с",
     getPeriod: "Период GET",
     initialScore: "Начальные очки",
@@ -190,16 +203,19 @@ export const adminRu = {
   },
   gameBackup: {
     title: "Резервная копия",
-    description: "Снимок можно экспортировать в любой момент, в том числе до старта. Для импорта нужен чистый стенд без сыгранных раундов и объявлений.",
+    description:
+      "Снимок можно экспортировать в любой момент, в том числе до старта. Для импорта нужен чистый стенд без сыгранных раундов и объявлений.",
     name: "Короткое имя события (латиница, цифры, дефис или подчёркивание)",
     export: "Экспорт .tar.gz",
     import: "Импорт .tar.gz",
     invalidFile: "Выберите архив .tar.gz размером до 256 МБ.",
     exportFailed: "Не удалось выгрузить резервную копию.",
     inspectFailed: "Архив повреждён, несовместим или не удалось его прочитать.",
-    restoreFailed: "Не удалось восстановить игру. Проверьте, что борда чистая, а архив совместим.",
+    restoreFailed:
+      "Не удалось восстановить игру. Проверьте, что борда чистая, а архив совместим.",
     preview: "{{name}}. Раунд {{round}}, архив от {{date}}.",
-    warning: "Архив заменит начальные настройки, команды и сервисы. Расписание из архива сохранится: если время финала уже наступило, финал может начаться сразу, даже вместо восстановленной тренировки.",
+    warning:
+      "Архив заменит начальные настройки, команды и сервисы. Расписание из архива сохранится: если время финала уже наступило, финал может начаться сразу, даже вместо восстановленной тренировки.",
     confirm: "Восстановить игру",
     pending: "Обрабатываем архив...",
     restored: "Соревнование восстановлено из резервной копии.",
@@ -208,20 +224,26 @@ export const adminRu = {
   gameRollback: {
     open: "Откатить раунд",
     title: "Откат раунда",
-    description: "Точки восстановления доступны только для завершенных раундов текущей игры. Перед подтверждением игра должна оставаться на паузе.",
+    description:
+      "Точки восстановления доступны только для завершенных раундов текущей игры. Перед подтверждением игра должна оставаться на паузе.",
     loading: "Загружаем доступные завершенные раунды...",
     noRounds: "Нет завершенных раундов, доступных для отката.",
     target: "Откатить до конца раунда",
     roundOption: "Раунд {{round}}",
     backupTitle: "Сначала скачайте полную резервную копию",
-    backupDescription: "Экспортируйте полный архив административной резервной копии до подтверждения отката.",
+    backupDescription:
+      "Экспортируйте полный архив административной резервной копии до подтверждения отката.",
     downloadBackup: "Скачать резервную копию",
-    downloadStarted: "Браузер начал скачивание полного архива .tar.gz. Интерфейс не может подтвердить, что файл сохранен.",
+    downloadStarted:
+      "Браузер начал скачивание полного архива .tar.gz. Интерфейс не может подтвердить, что файл сохранен.",
     backupSaved: "Я сохранил резервную копию",
     backupBeforeContinue: "Убедитесь, что полный архив сохранен.",
-    warning: "После выбранного раунда {{round}} будут безвозвратно удалены очки, события и флаги.",
-    externalServices: "Внешние сервисы команд не откатываются, включая их уязвимые стенды.",
-    pausedNote: "После отката игра останется на паузе. Для продолжения ее нужно возобновить отдельно.",
+    warning:
+      "После выбранного раунда {{round}} будут безвозвратно удалены очки, события и флаги.",
+    externalServices:
+      "Внешние сервисы команд не откатываются, включая их уязвимые стенды.",
+    pausedNote:
+      "После отката игра останется на паузе. Для продолжения ее нужно возобновить отдельно.",
     confirm: "Подтвердить откат",
     pending: "Откатываем игру...",
     retry: "Повторить",
@@ -230,8 +252,10 @@ export const adminRu = {
       backupFailed: "Не удалось начать скачивание резервной копии.",
       loadFailed: "Не удалось загрузить доступные раунды.",
       rollbackFailed: "Не удалось откатить игру.",
-      stateChanged: "Состояние игры изменилось. Точки восстановления обновлены; проверьте их и скачайте новую резервную копию.",
-      unexpectedPhase: "После отката игра не осталась на паузе. Проверьте текущее состояние игры.",
+      stateChanged:
+        "Состояние игры изменилось. Точки восстановления обновлены; проверьте их и скачайте новую резервную копию.",
+      unexpectedPhase:
+        "После отката игра не осталась на паузе. Проверьте текущее состояние игры.",
     },
   },
   gameSettings: {
@@ -241,8 +265,10 @@ export const adminRu = {
     description: "Изменения сохраняются в базе без перезапуска ForcAD.",
     loading: "Загружаем настройки...",
     retry: "Повторить",
-    resetWarning: "Настройки сохраняются после обычного перезапуска и ./control.sh setup с существующей БД. Команды ./control.sh reset --confirm и clean очищают БД; при следующей инициализации значения снова берутся из config.yml.",
-    runtimeLocked: "После старта можно изменить только лимит и длительность раундов.",
+    resetWarning:
+      "Настройки сохраняются после обычного перезапуска и ./control.sh setup с существующей БД. Команды ./control.sh reset --confirm и clean очищают БД; при следующей инициализации значения снова берутся из config.yml.",
+    runtimeLocked:
+      "После старта можно изменить только лимит и длительность раундов.",
     finishedLocked: "Игра завершена: менять параметры нельзя.",
     success: "Настройки сохранены.",
     cancel: "Закрыть",
@@ -291,12 +317,15 @@ export const adminRu = {
       help: "Включает правила начисления очков за атаки Volga; менять только до старта.",
     },
     errors: {
-      stale: "Игра изменилась. Настройки обновлены, проверьте их и сохраните заново.",
+      stale:
+        "Игра изменилась. Настройки обновлены, проверьте их и сохраните заново.",
       updateFailed: "Не удалось сохранить настройки.",
       loadFailed: "Не удалось загрузить настройки игры.",
       invalidFields: "Исправьте значения в выделенных полях.",
-      lockedFields: "После старта можно изменить только лимит и длительность раундов.",
-      roundSettingsLocked: "После завершения игры лимит и длительность раундов не меняются.",
+      lockedFields:
+        "После старта можно изменить только лимит и длительность раундов.",
+      roundSettingsLocked:
+        "После завершения игры лимит и длительность раундов не меняются.",
       unchanged: "Нет изменений для сохранения.",
     },
     validation: {
@@ -324,8 +353,7 @@ export const adminRu = {
       "Можно начать финал сейчас. Его результаты сохранятся после завершения.",
     paused:
       "Раунды приостановлены, прием флагов закрыт. Можно продолжить игру.",
-    running:
-      "Пауза временно останавливает новые раунды и прием флагов.",
+    running: "Пауза временно останавливает новые раунды и прием флагов.",
     scheduledStart: "Старт по расписанию: {{date}}.",
     scheduleUnavailable: "не задан",
     resume: "Продолжить",
@@ -363,7 +391,8 @@ export const adminRu = {
     captured: "Флаги +",
     lost: "Флаги −",
     checks: "Проверки за раунд",
-    roundTotalsNote: "Очки, флаги и проверки показаны за раунд по опубликованным итогам. Прочерк означает, что данных для расчёта нет.",
+    roundTotalsNote:
+      "Очки, флаги и проверки показаны за раунд по опубликованным итогам. Прочерк означает, что данных для расчёта нет.",
     publicMessage: "Публичное сообщение",
     privateMessage: "Приватное сообщение",
     command: "Команда запуска",
@@ -381,8 +410,7 @@ export const adminRu = {
     task: {
       nameAndChecker:
         "Название и путь чекера должны быть заполнены (максимум 255 и 1024 символа).",
-      checkerType:
-        "Тип чекера: строка до 32 символов; может быть пустой.",
+      checkerType: "Тип чекера: строка до 32 символов; может быть пустой.",
       environmentPath: "Путь к окружению: максимум 1024 символа.",
       integerRange: "{{field}}: целое число от {{min}} до {{max}}.",
       fields: {
@@ -455,8 +483,7 @@ export const adminEn: typeof adminRu = {
   },
   scoreboard: {
     title: "Competition management",
-    description:
-      "Choose a team or service to edit, or a cell to view its log.",
+    description: "Choose a team or service to edit, or a cell to view its log.",
     addTeam: "Add team",
     addService: "Add service",
     logout: "Sign out",
@@ -468,7 +495,8 @@ export const adminEn: typeof adminRu = {
     round: "Round {{round}}",
     selectRound: "Round to inspect",
     allRounds: "All rounds",
-    allRoundsBasis: "Scheduled actions and recorded results across all rounds of this game. A missing result does not mean the service is unreachable.",
+    allRoundsBasis:
+      "Scheduled actions and recorded results across all rounds of this game. A missing result does not mean the service is unreachable.",
     basis: "Results / scheduled maximum. Some actions may not run.",
     loading: "Loading checker results...",
     error: "Could not load checker results.",
@@ -480,9 +508,12 @@ export const adminEn: typeof adminRu = {
     timedOut: "timeouts: {{count}}",
     diagnostic: "Latest workflow error",
     noTelemetry: "No checker execution data for this round.",
-    noAggregateTelemetry: "No checker execution data is available. Select a service to see its published round history.",
-    publishedHistoryOnly: "No checker execution data is available. Showing published round results below.",
-    snapshotOnly: "Published round status only. No checker execution data is available.",
+    noAggregateTelemetry:
+      "No checker execution data is available. Select a service to see its published round history.",
+    publishedHistoryOnly:
+      "No checker execution data is available. Showing published round results below.",
+    snapshotOnly:
+      "Published round status only. No checker execution data is available.",
     noPublishedSnapshot: "No published service status for this round.",
     failedCount: "failed: {{count}}",
   },
@@ -498,7 +529,8 @@ export const adminEn: typeof adminRu = {
     sla: "SLA",
     scoreboardLoading: "Loading published statistics…",
     scoreboardError: "Published statistics are unavailable.",
-    scoreboardReconnecting: "Connection lost. Showing the latest published data.",
+    scoreboardReconnecting:
+      "Connection lost. Showing the latest published data.",
     noPublishedStats: "No published statistics yet.",
     recentCaptures: "Recent captures",
     recentCapturesHint: "Shows recent captures, not the full match history.",
@@ -530,12 +562,16 @@ export const adminEn: typeof adminRu = {
     deactivateSelected: "Disable selected ({{count}})",
     activateSelected: "Enable selected ({{count}})",
     batchLimit: "Select at most {{count}} records per batch.",
-    activateError: "Could not enable selected records. Review the list and retry.",
-    deactivateError: "Could not disable selected records. Review the list and retry.",
+    activateError:
+      "Could not enable selected records. Review the list and retry.",
+    deactivateError:
+      "Could not disable selected records. Review the list and retry.",
     confirmActivateTitle: "Enable selected records ({{count}})?",
-    confirmActivateDescription: "Teams or services become active again and participate in new checks.",
+    confirmActivateDescription:
+      "Teams or services become active again and participate in new checks.",
     confirmDeactivateTitle: "Disable selected records ({{count}})?",
-    confirmDeactivateDescription: "Teams or services become inactive, but their data and history remain. You can re-enable them in the editor.",
+    confirmDeactivateDescription:
+      "Teams or services become inactive, but their data and history remain. You can re-enable them in the editor.",
     deactivating: "Disabling...",
     activating: "Enabling...",
     confirmDeactivate: "Disable ({{count}})",
@@ -555,7 +591,8 @@ export const adminEn: typeof adminRu = {
     kind: "Team kind",
     kindPlayer: "Team",
     kindNpc: "NPC",
-    npcDescription: "An NPC is a test target with its own reachable vulnbox and no scoring. Only one NPC team can be created.",
+    npcDescription:
+      "An NPC is a test target with its own reachable vulnbox and no scoring. Only one NPC team can be created.",
     logoPreview: "This is how the logo will look on the profile.",
     logoInstructions: "Enter an image URL or path in the field below.",
     name: "Team name",
@@ -589,7 +626,8 @@ export const adminEn: typeof adminRu = {
     places: "Places",
     checkerType: "Checker type",
     environmentFile: "Environment directory",
-    environmentPathHelp: "Directory of executables inside the worker container added to the checker's PATH. This is not the checker path or an environment file.",
+    environmentPathHelp:
+      "Directory of executables inside the worker container added to the checker's PATH. This is not the checker path or an environment file.",
     timeout: "Timeout, seconds",
     getPeriod: "GET period",
     initialScore: "Starting score",
@@ -604,16 +642,20 @@ export const adminEn: typeof adminRu = {
   },
   gameBackup: {
     title: "Backup",
-    description: "Export a snapshot at any time, even before the game starts. Import requires a clean board with no previous game or announcements.",
+    description:
+      "Export a snapshot at any time, even before the game starts. Import requires a clean board with no previous game or announcements.",
     name: "Short event name (letters, digits, hyphen or underscore)",
     export: "Export .tar.gz",
     import: "Import .tar.gz",
     invalidFile: "Choose a .tar.gz archive of up to 256 MB.",
     exportFailed: "Could not export the backup.",
-    inspectFailed: "Could not read the backup, or its format is damaged or incompatible.",
-    restoreFailed: "Could not restore the game. Check that the board is clean and the backup format is compatible.",
+    inspectFailed:
+      "Could not read the backup, or its format is damaged or incompatible.",
+    restoreFailed:
+      "Could not restore the game. Check that the board is clean and the backup format is compatible.",
     preview: "{{name}}. Round {{round}}, backed up at {{date}}.",
-    warning: "The archive replaces this board's settings, teams and services. Its schedule still applies: if the final start time has passed, the final can start immediately, replacing a restored practice game.",
+    warning:
+      "The archive replaces this board's settings, teams and services. Its schedule still applies: if the final start time has passed, the final can start immediately, replacing a restored practice game.",
     confirm: "Restore game",
     pending: "Processing the archive...",
     restored: "Competition restored from backup.",
@@ -622,20 +664,26 @@ export const adminEn: typeof adminRu = {
   gameRollback: {
     open: "Roll back round",
     title: "Round rollback",
-    description: "Recovery points include only completed rounds in the current game. The game must remain paused before confirmation.",
+    description:
+      "Recovery points include only completed rounds in the current game. The game must remain paused before confirmation.",
     loading: "Loading available completed rounds...",
     noRounds: "No completed rounds are available for rollback.",
     target: "Roll back to the end of round",
     roundOption: "Round {{round}}",
     backupTitle: "Download a complete backup first",
-    backupDescription: "Export the complete existing admin backup archive before confirming the rollback.",
+    backupDescription:
+      "Export the complete existing admin backup archive before confirming the rollback.",
     downloadBackup: "Download backup",
-    downloadStarted: "The browser started downloading the complete .tar.gz archive. The UI cannot verify whether it was saved.",
+    downloadStarted:
+      "The browser started downloading the complete .tar.gz archive. The UI cannot verify whether it was saved.",
     backupSaved: "I saved the backup archive",
     backupBeforeContinue: "Make sure the complete archive is saved.",
-    warning: "Scores, events, and flags after the end of round {{round}} will be permanently deleted.",
-    externalServices: "External team services and their vulnboxes are not rolled back.",
-    pausedNote: "The game will remain paused after rollback. Resume it separately when ready.",
+    warning:
+      "Scores, events, and flags after the end of round {{round}} will be permanently deleted.",
+    externalServices:
+      "External team services and their vulnboxes are not rolled back.",
+    pausedNote:
+      "The game will remain paused after rollback. Resume it separately when ready.",
     confirm: "Confirm rollback",
     pending: "Rolling back game...",
     retry: "Retry",
@@ -644,8 +692,10 @@ export const adminEn: typeof adminRu = {
       backupFailed: "Could not start the backup download.",
       loadFailed: "Could not load available rounds.",
       rollbackFailed: "Could not roll back the game.",
-      stateChanged: "The game state changed. Recovery points were refreshed; review them and download a new backup.",
-      unexpectedPhase: "The game did not remain paused after rollback. Check the current game state.",
+      stateChanged:
+        "The game state changed. Recovery points were refreshed; review them and download a new backup.",
+      unexpectedPhase:
+        "The game did not remain paused after rollback. Check the current game state.",
     },
   },
   gameSettings: {
@@ -655,8 +705,10 @@ export const adminEn: typeof adminRu = {
     description: "Save changes to the database without restarting ForcAD.",
     loading: "Loading settings...",
     retry: "Retry",
-    resetWarning: "Settings survive ordinary restarts and ./control.sh setup with an initialized database. ./control.sh reset --confirm and clean erase the database; the next initialization loads initial values from config.yml.",
-    runtimeLocked: "After game start, only the round limit and duration can change.",
+    resetWarning:
+      "Settings survive ordinary restarts and ./control.sh setup with an initialized database. ./control.sh reset --confirm and clean erase the database; the next initialization loads initial values from config.yml.",
+    runtimeLocked:
+      "After game start, only the round limit and duration can change.",
     finishedLocked: "The game has finished: settings can no longer be changed.",
     success: "Settings saved.",
     cancel: "Close",
@@ -705,12 +757,15 @@ export const adminEn: typeof adminRu = {
       help: "Apply Volga attack scoring rules; editable only before start.",
     },
     errors: {
-      stale: "The game changed. Settings have been refreshed; review them and save again.",
+      stale:
+        "The game changed. Settings have been refreshed; review them and save again.",
       updateFailed: "Could not save game settings.",
       loadFailed: "Could not load game settings.",
       invalidFields: "Correct the highlighted fields.",
-      lockedFields: "After game start, only the round limit and duration can change.",
-      roundSettingsLocked: "The round limit and duration cannot change after the game has finished.",
+      lockedFields:
+        "After game start, only the round limit and duration can change.",
+      roundSettingsLocked:
+        "The round limit and duration cannot change after the game has finished.",
       unchanged: "No changes to save.",
     },
     validation: {
@@ -738,8 +793,7 @@ export const adminEn: typeof adminRu = {
       "You can start the final game now. Results will be saved when it ends.",
     paused:
       "Rounds are paused and flag submissions are closed. You can resume the game.",
-    running:
-      "Pausing stops new rounds and flag submissions for now.",
+    running: "Pausing stops new rounds and flag submissions for now.",
     scheduledStart: "Scheduled start: {{date}}.",
     scheduleUnavailable: "not set",
     resume: "Resume",
@@ -777,7 +831,8 @@ export const adminEn: typeof adminRu = {
     captured: "Flags +",
     lost: "Flags −",
     checks: "Checks this round",
-    roundTotalsNote: "Points, flags and checks are changes for the round, based on published results. A dash means the change cannot be calculated.",
+    roundTotalsNote:
+      "Points, flags and checks are changes for the round, based on published results. A dash means the change cannot be calculated.",
     publicMessage: "Public message",
     privateMessage: "Private message",
     command: "Run command",
@@ -789,13 +844,15 @@ export const adminEn: typeof adminRu = {
     team: {
       nameLength: "Team name must contain 1 to 255 characters.",
       ip: "Enter a valid IPv4 or IPv6 address.",
-      token: "Token must contain exactly 16 lowercase hexadecimal characters (0-9 and a-f).",
+      token:
+        "Token must contain exactly 16 lowercase hexadecimal characters (0-9 and a-f).",
       logoLength: "Logo URL must be at most 255 characters.",
     },
     task: {
       nameAndChecker:
         "Enter a name and checker path (up to 255 and 1024 characters).",
-      checkerType: "Checker type must be a string of up to 32 characters; it may be empty.",
+      checkerType:
+        "Checker type must be a string of up to 32 characters; it may be empty.",
       environmentPath: "Environment path must be at most 1024 characters.",
       integerRange: "{{field}}: enter a whole number from {{min}} to {{max}}.",
       fields: {

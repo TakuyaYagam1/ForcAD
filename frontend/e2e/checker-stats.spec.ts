@@ -14,20 +14,28 @@ function count(maximum: number, reported = 0, failed = 0, noResult = 0) {
   };
 }
 
-test("checker stats default to all rounds and apply exact rounds on Enter", async ({ page }) => {
-  const teams: Scoreboard["teams"] = Array.from({
-    length: 20
-  }, (_, i) => {
-    return {
-      id: `0199f7c0-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
-      name: i === 19 ? "International University Championship Infrastructure Research Team" : `Team ${i + 1}`,
-      ip: `192.0.2.${i + 1}`,
-      kind: "player",
-      highlighted: false,
-      active: true,
-      logo_path: "",
-    };
-  });
+test("checker stats default to all rounds and apply exact rounds on Enter", async ({
+  page,
+}) => {
+  const teams: Scoreboard["teams"] = Array.from(
+    {
+      length: 20,
+    },
+    (_, i) => {
+      return {
+        id: `0199f7c0-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+        name:
+          i === 19
+            ? "International University Championship Infrastructure Research Team"
+            : `Team ${i + 1}`,
+        ip: `192.0.2.${i + 1}`,
+        kind: "player",
+        highlighted: false,
+        active: true,
+        logo_path: "",
+      };
+    },
+  );
   const runtime: Scoreboard["runtime"] = {
     phase: "running",
     practice: false,
@@ -47,13 +55,16 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   const board: Scoreboard = {
     runtime,
     teams,
-    tasks: [{
-      id: taskId,
-      name: "Vault",
-    }, {
-      id: marketId,
-      name: "Market",
-    }],
+    tasks: [
+      {
+        id: taskId,
+        name: "Vault",
+      },
+      {
+        id: marketId,
+        name: "Market",
+      },
+    ],
     state: {
       round: 6,
       round_start: 940,
@@ -78,11 +89,11 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   let restoredGame = false;
   const statsRequests: Array<{
     team: string | null;
-    round: number
+    round: number;
   }> = [];
   const historyRequests: Array<{
     task: string | null;
-    through: string | null
+    through: string | null;
   }> = [];
   await page.routeWebSocket("**/api/v1/events/ws", () => {
     // Keep the HTTP fixtures authoritative for the test.
@@ -101,9 +112,9 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
       json: teams.map((team) => {
         return {
           ...team,
-          token: "0".repeat(16)
-        }
-      })
+          token: "0".repeat(16),
+        };
+      }),
     });
   });
   await page.route("**/api/v1/admin/tasks/", (route) => {
@@ -127,55 +138,60 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   });
   await page.route("**/api/v1/client/scoreboard/", (route) => {
     return route.fulfill({
-      json: board
+      json: board,
     });
   });
   await page.route("**/api/v1/client/status/", (route) => {
     return route.fulfill({
-      json: runtime
+      json: runtime,
     });
   });
-  await page.route((url) => {
-    return url.pathname === `/api/v1/client/teams/${teams[1].id}/`;
-  }, (route) => {
-    const url = new URL(route.request().url());
-    historyRequests.push({
-      task: url.searchParams.get("task_id"),
-      through: url.searchParams.get("through_round"),
-    });
-    return route.fulfill({
-      json: [{
-        team_id: teams[1].id,
-        task_id: taskId,
-        round: Number(url.searchParams.get("through_round")),
-        status: 104,
-        stolen: 0,
-        lost: 0,
-        round_flags_lost: null,
-        round_flags_captured: null,
-        round_opponent_fp: null,
-        round_fp_gained: null,
-        score: 0,
-        checks: 0,
-        checks_passed: 0,
-        timestamp: "2026-01-01T00:00:00Z",
-        message: "Published round snapshot",
-      }],
-    });
-  });
+  await page.route(
+    (url) => {
+      return url.pathname === `/api/v1/client/teams/${teams[1].id}/`;
+    },
+    (route) => {
+      const url = new URL(route.request().url());
+      historyRequests.push({
+        task: url.searchParams.get("task_id"),
+        through: url.searchParams.get("through_round"),
+      });
+      return route.fulfill({
+        json: [
+          {
+            team_id: teams[1].id,
+            task_id: taskId,
+            round: Number(url.searchParams.get("through_round")),
+            status: 104,
+            stolen: 0,
+            lost: 0,
+            round_flags_lost: null,
+            round_flags_captured: null,
+            round_opponent_fp: null,
+            round_fp_gained: null,
+            score: 0,
+            checks: 0,
+            checks_passed: 0,
+            timestamp: "2026-01-01T00:00:00Z",
+            message: "Published round snapshot",
+          },
+        ],
+      });
+    },
+  );
   await page.route("**/api/v1/admin/checker-stats/**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     const team = params.get("team_id");
     const round = Number(params.get("round"));
     statsRequests.push({
       team,
-      round
+      round,
     });
     if (team !== teams[0].id && team !== teams[1].id) {
       return route.fulfill({
         status: 503,
         json: {
-          error: "Unavailable"
+          error: "Unavailable",
         },
       });
     }
@@ -184,44 +200,61 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
     const first = team === teams[0].id && (round === 7 || allRounds);
     const snapshotOnly = team === teams[1].id && (round === 5 || restoredGame);
     const reported = allRounds
-      ? team === teams[0].id ? 8 : secondTeamReports
-      : first ? 5 : round === 7 ? secondTeamReports : round === 6 ? 3 : 0;
+      ? team === teams[0].id
+        ? 8
+        : secondTeamReports
+      : first
+        ? 5
+        : round === 7
+          ? secondTeamReports
+          : round === 6
+            ? 3
+            : 0;
     const stats: AdminCheckerStats = {
       team_id: team,
       round,
-      tasks: [{
-        task_id: taskId,
-        name: "Vault",
-        check: snapshotOnly ? count(0) : count(allRounds ? 2 : 1, 1),
-        put: {
-          ...count(snapshotOnly ? 0 : allRounds ? 10 : 5, snapshotOnly ? 0 : reported, first ? 1 : 0),
+      tasks: [
+        {
+          task_id: taskId,
+          name: "Vault",
+          check: snapshotOnly ? count(0) : count(allRounds ? 2 : 1, 1),
+          put: {
+            ...count(
+              snapshotOnly ? 0 : allRounds ? 10 : 5,
+              snapshotOnly ? 0 : reported,
+              first ? 1 : 0,
+            ),
+            ...(first && {
+              statuses: [
+                {
+                  status: 104,
+                  count: 1,
+                },
+              ],
+            }),
+          },
+          get: {
+            ...count(snapshotOnly ? 0 : allRounds ? 4 : 2, 0, 0, first ? 2 : 0),
+            timed_out: first ? 1 : 0,
+            ...(first && {
+              failure_message: "service did not respond",
+            }),
+          },
           ...(first && {
-            statuses: [{
-              status: 104,
-              count: 1,
-            }]
+            diagnostic: "workflow timed out",
           }),
         },
-        get: {
-          ...count(snapshotOnly ? 0 : allRounds ? 4 : 2, 0, 0, first ? 2 : 0),
-          timed_out: first ? 1 : 0,
-          ...(first && {
-            failure_message: "service did not respond",
-          }),
+        {
+          task_id: marketId,
+          name: "Market",
+          check: count(1, 1),
+          put: count(1, 1),
+          get: count(0),
         },
-        ...(first && {
-          diagnostic: "workflow timed out"
-        }),
-      }, {
-        task_id: marketId,
-        name: "Market",
-        check: count(1, 1),
-        put: count(1, 1),
-        get: count(0),
-      }],
+      ],
     };
     return route.fulfill({
-      json: stats
+      json: stats,
     });
   });
 
@@ -229,50 +262,68 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
     localStorage.setItem("forcad-language", "ru");
   });
   await page.goto("/admin/scoreboard");
-  await expect(page.getByRole("navigation", {
-    name: "Разделы админки"
-  })).toBeVisible();
-  await expect(page.getByRole("region", {
-    name: "Чекеры"
-  })).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", {
+      name: "Разделы админки",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", {
+      name: "Чекеры",
+    }),
+  ).toHaveCount(0);
   await page.goto("/admin/services");
   const panel = page.getByRole("region", {
-    name: "Чекеры"
+    name: "Чекеры",
   });
   const select = panel.getByRole("combobox", {
-    name: "Команда / сервер"
+    name: "Команда / сервер",
   });
-  const counts = panel.getByRole("article", {
-    name: "Vault"
-  }).getByRole("definition");
+  const counts = panel
+    .getByRole("article", {
+      name: "Vault",
+    })
+    .getByRole("definition");
   const roundInput = panel.getByRole("spinbutton", {
-    name: "Раунд для просмотра"
+    name: "Раунд для просмотра",
   });
   await expect(select.locator("option")).toHaveCount(20);
   await expect(roundInput).toHaveValue("");
   await expect(roundInput).toHaveAttribute("placeholder", "Все раунды");
-  await expect(panel.getByRole("article", {
-    name: "Market"
-  })).toBeVisible();
-  await expect.poll(() => {
-    return statsRequests.some(({ team, round }) => {
-      return team === teams[0].id && round === -1
-    });
-  }).toBe(true);
+  await expect(
+    panel.getByRole("article", {
+      name: "Market",
+    }),
+  ).toBeVisible();
+  await expect
+    .poll(() => {
+      return statsRequests.some(({ team, round }) => {
+        return team === teams[0].id && round === -1;
+      });
+    })
+    .toBe(true);
   expect(historyRequests).toEqual([]);
   const service = panel.getByRole("combobox", {
-    name: "Сервис"
+    name: "Сервис",
   });
   const teamBounds = (await select.boundingBox())!;
   const serviceBounds = (await service.boundingBox())!;
   const roundBounds = (await roundInput.boundingBox())!;
   expect(serviceBounds.x - teamBounds.x - teamBounds.width).toBeCloseTo(12, 0);
-  expect(roundBounds.x - serviceBounds.x - serviceBounds.width).toBeCloseTo(12, 0);
-  expect(teamBounds.y + teamBounds.height).toBeCloseTo(roundBounds.y + roundBounds.height, 0);
+  expect(roundBounds.x - serviceBounds.x - serviceBounds.width).toBeCloseTo(
+    12,
+    0,
+  );
+  expect(teamBounds.y + teamBounds.height).toBeCloseTo(
+    roundBounds.y + roundBounds.height,
+    0,
+  );
   await service.selectOption(taskId);
-  await expect(panel.getByRole("article", {
-    name: "Market"
-  })).toHaveCount(0);
+  await expect(
+    panel.getByRole("article", {
+      name: "Market",
+    }),
+  ).toHaveCount(0);
   await expect(counts.nth(1)).toContainText("Сохранено: 8/10");
   await expect(counts.nth(1)).toContainText("ошибок: 1");
   await expect(counts.nth(1)).toContainText("104 DOWN × 1");
@@ -293,10 +344,12 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   await roundInput.press("Enter");
   await expect(panel).toContainText("Данных о запуске чекера нет.");
   await expect(panel).toContainText("104 DOWN");
-  expect(historyRequests).toEqual([{
-    task: taskId,
-    through: "5",
-  }]);
+  expect(historyRequests).toEqual([
+    {
+      task: taskId,
+      through: "5",
+    },
+  ]);
   await roundInput.fill("");
   await expect(counts.nth(1)).toContainText("2/10");
   expect(historyRequests).toHaveLength(1);
@@ -305,12 +358,20 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   await expect(counts).toHaveCount(0);
   restoredGame = true;
   await select.selectOption(teams[1].id);
-  await expect(panel.getByText("Данных о запусках чекера нет. Ниже — опубликованные итоги раундов.")).toBeVisible();
-  await expect(panel.getByRole("rowheader", {
-    name: "Раунд 6",
-    exact: true,
-  })).toBeVisible();
-  await expect(panel.getByText("Published round snapshot", {
-    exact: true,
-  })).toBeVisible();
+  await expect(
+    panel.getByText(
+      "Данных о запусках чекера нет. Ниже - опубликованные итоги раундов.",
+    ),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("rowheader", {
+      name: "Раунд 6",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("Published round snapshot", {
+      exact: true,
+    }),
+  ).toBeVisible();
 });

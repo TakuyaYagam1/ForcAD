@@ -1,10 +1,10 @@
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
-import type { ParticipantTeamTaskHistory } from "@/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
 import { roundHistoryQueryOptions } from "@/entities/team-scoreboard/api";
+import type { ParticipantTeamTaskHistory } from "@/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
 import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { formatScore } from "@/shared/lib/formatScore";
-import { ChevronDown } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,11 +28,13 @@ function compareTimestamps(first: string, second: string): number {
     (Number(first.slice(0, firstSeparator)) || 0) -
     (Number(second.slice(0, secondSeparator)) || 0);
   if (secondsDifference !== 0) {
-    return secondsDifference
+    return secondsDifference;
   }
 
-  return (Number(first.slice(firstSeparator + 1)) || 0) -
-    (Number(second.slice(secondSeparator + 1)) || 0);
+  return (
+    (Number(first.slice(firstSeparator + 1)) || 0) -
+    (Number(second.slice(secondSeparator + 1)) || 0)
+  );
 }
 
 function latestSnapshots(
@@ -50,17 +52,20 @@ function latestSnapshots(
         snapshot.round <= 0 ||
         snapshot.round > maxRound
       ) {
-        continue
+        continue;
       }
 
       const current = latestByRound.get(snapshot.round);
-      if (!current || compareTimestamps(snapshot.timestamp, current.timestamp) > 0) {
+      if (
+        !current ||
+        compareTimestamps(snapshot.timestamp, current.timestamp) > 0
+      ) {
         latestByRound.set(snapshot.round, snapshot);
       }
     }
   }
   return [...latestByRound.values()].sort((first, second) => {
-    return second.round - first.round
+    return second.round - first.round;
   });
 }
 
@@ -71,42 +76,56 @@ export function ServiceCheckerSummary({
 }: ServiceCheckerSummaryProps) {
   const { t } = useTranslation("common");
   const publishedRound = useScoreboardStore((state) => {
-    return state.round
+    return state.round;
   });
   const runtimeRound = useScoreboardStore((state) => {
-    return state.runtimeRound
+    return state.runtimeRound;
   });
   const generation = useScoreboardStore((state) => {
-    return state.generation
+    return state.generation;
   });
   const latestRound = snapshotRound ?? publishedRound;
   // A newly published round must not move the reader back to the first page.
   const [scrollAnchor, setScrollAnchor] = useState<number | null>(null);
   const [openRoundKey, setOpenRoundKey] = useState<string | null>(null);
   const maxRound = Math.min(scrollAnchor ?? latestRound, latestRound);
-  const historyQuery = useInfiniteQuery(roundHistoryQueryOptions(teamId, taskId, maxRound, generation));
+  const historyQuery = useInfiniteQuery(
+    roundHistoryQueryOptions(teamId, taskId, maxRound, generation),
+  );
   const pages = historyQuery.data?.pages;
   const rounds = useMemo(() => {
     if (!pages || !teamId || !taskId || maxRound <= 0) {
-      return []
+      return [];
     }
 
-    return latestSnapshots(pages, teamId, taskId, maxRound)
+    return latestSnapshots(pages, teamId, taskId, maxRound);
   }, [maxRound, pages, taskId, teamId]);
-  const retry = historyQuery.isFetchNextPageError ? historyQuery.fetchNextPage : historyQuery.refetch;
+  const retry = historyQuery.isFetchNextPageError
+    ? historyQuery.fetchNextPage
+    : historyQuery.refetch;
   const readError = historyQuery.isError && (
-    <div className="checker-round-state checker-round-state--error" role="alert">
+    <div
+      className="checker-round-state checker-round-state--error"
+      role="alert"
+    >
       <span>{t("service.checkerHistoryError")}</span>
-      <button type="button" className="text-link" onClick={() => {
-        void retry()
-      }}>
+      <button
+        type="button"
+        className="text-link"
+        onClick={() => {
+          void retry();
+        }}
+      >
         {t("service.retry")}
       </button>
     </div>
   );
 
   return (
-    <section className="checker-round-summary" aria-label={t("service.checkerHistory")}>
+    <section
+      className="checker-round-summary"
+      aria-label={t("service.checkerHistory")}
+    >
       <span className="eyebrow">{t("service.checkerHistory")}</span>
 
       {!teamId || !taskId ? (
@@ -115,10 +134,18 @@ export function ServiceCheckerSummary({
         </p>
       ) : maxRound <= 0 ? (
         <p className="checker-round-state" role="status">
-          {t((runtimeRound ?? 0) > 0 ? "service.noCheckerHistory" : "service.roundNotStarted")}
+          {t(
+            (runtimeRound ?? 0) > 0
+              ? "service.noCheckerHistory"
+              : "service.roundNotStarted",
+          )}
         </p>
       ) : !pages ? (
-        readError || <p className="checker-round-state" role="status">{t("service.loadingCheckerHistory")}</p>
+        readError || (
+          <p className="checker-round-state" role="status">
+            {t("service.loadingCheckerHistory")}
+          </p>
+        )
       ) : rounds.length === 0 ? (
         <p className="checker-round-state" role="status">
           {t("service.noCheckerHistory")}
@@ -136,8 +163,11 @@ export function ServiceCheckerSummary({
             }
 
             if (
-              scrollTop > 0 && scrollHeight - scrollTop - clientHeight < clientHeight / 2 &&
-              historyQuery.hasNextPage && !historyQuery.isFetchingNextPage && !historyQuery.isFetchNextPageError
+              scrollTop > 0 &&
+              scrollHeight - scrollTop - clientHeight < clientHeight / 2 &&
+              historyQuery.hasNextPage &&
+              !historyQuery.isFetchingNextPage &&
+              !historyQuery.isFetchNextPageError
             ) {
               void historyQuery.fetchNextPage({
                 cancelRefetch: false,
@@ -153,22 +183,30 @@ export function ServiceCheckerSummary({
                 <th scope="col">{t("service.messageColumn")}</th>
                 {roundMetrics.map(([field, label, description]) => {
                   return (
-                    <th key={field} scope="col" className="checker-round-metric" title={t(description)}>
+                    <th
+                      key={field}
+                      scope="col"
+                      className="checker-round-metric"
+                      title={t(description)}
+                    >
                       {label}
                     </th>
-                  )
+                  );
                 })}
               </tr>
             </thead>
             <tbody>
               {rounds.map((snapshot) => {
                 const statusMeta = STATUS_META_BY_CODE[snapshot.status];
-                const statusLabel = snapshot.status === -1
-                  ? t("service.noStatusData")
-                  : `${snapshot.status} ${statusMeta?.label ?? t("service.unknownStatus")}`;
+                const statusLabel =
+                  snapshot.status === -1
+                    ? t("service.noStatusData")
+                    : `${snapshot.status} ${statusMeta?.label ?? t("service.unknownStatus")}`;
                 const message = snapshot.message?.trim()
                   ? snapshot.message
-                  : snapshot.status === STATUS_OK ? "OK" : "—";
+                  : snapshot.status === STATUS_OK
+                    ? "OK"
+                    : "-";
                 const attackers = snapshot.round_attackers;
                 const roundLabel = t("service.round", {
                   round: snapshot.round,
@@ -180,9 +218,13 @@ export function ServiceCheckerSummary({
                   <Fragment key={key}>
                     <tr
                       className={`checker-round-entry${statusMeta ? " checker-round-entry--colored" : ""}`}
-                      style={statusMeta ? {
-                        backgroundColor: statusMeta.color,
-                      } : undefined}
+                      style={
+                        statusMeta
+                          ? {
+                            backgroundColor: statusMeta.color,
+                          }
+                          : undefined
+                      }
                     >
                       <th scope="row">
                         {attackers?.length ? (
@@ -197,17 +239,31 @@ export function ServiceCheckerSummary({
                             {roundLabel}
                             <ChevronDown size={14} aria-hidden="true" />
                           </button>
-                        ) : roundLabel}
+                        ) : (
+                          roundLabel
+                        )}
                       </th>
-                      <td className="checker-round-entry-status">{statusLabel}</td>
-                      <td className="checker-round-entry-message" dir="auto" title={message}>{message}</td>
+                      <td className="checker-round-entry-status">
+                        {statusLabel}
+                      </td>
+                      <td
+                        className="checker-round-entry-message"
+                        dir="auto"
+                        title={message}
+                      >
+                        {message}
+                      </td>
                       {roundMetrics.map(([field, label]) => {
                         const value = snapshot[field];
                         return (
-                          <td key={field} className="checker-round-metric" data-label={label}>
-                            {value == null ? "—" : formatScore(value)}
+                          <td
+                            key={field}
+                            className="checker-round-metric"
+                            data-label={label}
+                          >
+                            {value == null ? "-" : formatScore(value)}
                           </td>
-                        )
+                        );
                       })}
                     </tr>
                     {expanded && !!attackers?.length && (
@@ -220,14 +276,21 @@ export function ServiceCheckerSummary({
                                 return (
                                   <li key={attacker.team_id}>
                                     <span dir="auto">{attacker.name}</span>
-                                    <span>{t("service.attackFlags", {
-                                      flags: formatScore(attacker.flags),
-                                    })}</span>
-                                    <span>{t("service.attackFp", {
-                                      fp: attacker.fp == null ? "—" : formatScore(attacker.fp),
-                                    })}</span>
+                                    <span>
+                                      {t("service.attackFlags", {
+                                        flags: formatScore(attacker.flags),
+                                      })}
+                                    </span>
+                                    <span>
+                                      {t("service.attackFp", {
+                                        fp:
+                                          attacker.fp == null
+                                            ? "-"
+                                            : formatScore(attacker.fp),
+                                      })}
+                                    </span>
                                   </li>
-                                )
+                                );
                               })}
                             </ul>
                           </section>
@@ -235,12 +298,14 @@ export function ServiceCheckerSummary({
                       </tr>
                     )}
                   </Fragment>
-                )
+                );
               })}
             </tbody>
           </table>
           {historyQuery.isFetchingNextPage && (
-            <p className="checker-round-state" role="status">{t("service.loadingCheckerHistory")}</p>
+            <p className="checker-round-state" role="status">
+              {t("service.loadingCheckerHistory")}
+            </p>
           )}
           {historyQuery.isFetchNextPageError && readError}
         </div>

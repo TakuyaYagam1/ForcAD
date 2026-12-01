@@ -21,7 +21,7 @@ export function AdminEntitiesPage({ kind }: AdminEntitiesPageProps) {
 
   return (
     <AdminShell>
-      <div className="admin-page">
+      <div className={isTeams ? "admin-page" : "admin-page admin-page--services"}>
         <div className="admin-heading">
           <div>
             <p className="eyebrow">{t("common.organizerPanel")}</p>

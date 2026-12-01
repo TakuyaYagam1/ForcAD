@@ -88,7 +88,7 @@ test("team creation and edits show distinct confirmation after navigation", asyn
 test("service creation and edits show distinct confirmation after navigation", async ({ browser }) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();
-  let task: Record<string, unknown> | null = null;
+  let task: Record<string, unknown> = {};
 
   try {
     await loginAsAdmin(page, await readAdminCredentials());
@@ -119,6 +119,11 @@ test("service creation and edits show distinct confirmation after navigation", a
       });
     });
     await page.goto("/admin/task/create");
+    const checkerType = page.getByRole("combobox", {
+      name: "Тип чекера",
+    });
+    await expect(checkerType).toHaveValue("hackerdom");
+    await checkerType.selectOption("pfr");
     await page.getByLabel("Название сервиса", {
       exact: true
     }).fill("Service test");
@@ -130,6 +135,12 @@ test("service creation and edits show distinct confirmation after navigation", a
     }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/task/${taskId}$`));
     await expect(page.getByTestId("admin-notification")).toContainText("Сервис добавлен");
+    await expect(checkerType).toHaveValue("pfr");
+
+    // Imported games can use the worker's underscore-separated tags.
+    task.checker_type = "hackerdom_nfr";
+    await page.reload();
+    await expect(checkerType).toHaveValue("hackerdom_nfr");
 
     await page.getByLabel("Название сервиса", {
       exact: true
@@ -138,6 +149,9 @@ test("service creation and edits show distinct confirmation after navigation", a
       name: "Сохранить"
     }).click();
     await expect(page.getByTestId("admin-notification")).toContainText("Сервис сохранён");
+    await page.reload();
+    await expect(checkerType).toHaveValue("hackerdom_nfr");
+    await checkerType.selectOption("nfr");
     await page.getByLabel("Сервис активен").uncheck();
     await page.getByRole("button", {
       name: "Сохранить"

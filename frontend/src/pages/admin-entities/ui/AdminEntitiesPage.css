@@ -201,6 +201,31 @@
 }
 
 @media (min-width: 801px) {
+  .site-main:has(> .admin-page--services),
+  .admin-page--services,
+  .admin-page--services .checker-status:has(> .checker-round-summary),
+  .admin-page--services .checker-round-summary {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .admin-page--services,
+  .admin-page--services .admin-entities-layout,
+  .admin-page--services .checker-round-summary {
+    flex: 1;
+  }
+
+  .admin-page--services .checker-status:has(> .checker-round-summary) {
+    align-self: stretch;
+  }
+
+  .admin-page--services .checker-round-list {
+    contain: size;
+    flex: 1;
+    min-block-size: 12rem;
+    max-block-size: none;
+  }
+
   .admin-entities-layout--teams {
     align-items: stretch;
   }

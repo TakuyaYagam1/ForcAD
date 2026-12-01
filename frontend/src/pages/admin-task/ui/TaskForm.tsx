@@ -16,8 +16,10 @@ import {
   MAX_TASK_INTEGER_VALUE,
   MAX_TASK_NAME_LENGTH,
 } from "@/shared/lib/adminValidation";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+
+const checkerTypes = ["hackerdom", "pfr", "nfr"];
 
 type TaskFieldChange = <Field extends keyof Task>(
   field: Field,
@@ -90,6 +92,8 @@ export function TaskForm({
   onCancel,
 }: TaskFormProps) {
   const { t } = useTranslation("admin");
+  const [originalCheckerType] = useState(task.checker_type);
+
   return (
     <form onSubmit={onSubmit} noValidate>
       <Card className="admin-form admin-form--editor !p-0">
@@ -165,15 +169,22 @@ export function TaskForm({
 
           <div className="space-y-2">
             <Label htmlFor="checker_type">{t("task.checkerType")}</Label>
-            <Input
+            <select
+              className="w-full rounded-md border border-input bg-[#101f2e] px-3 py-1 [color-scheme:dark] focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
               disabled={saving}
               id="checker_type"
-              maxLength={32}
-              value={task.checker_type}
+              value={task.checker_type || "hackerdom"}
               onChange={(event) => {
-                return onChange("checker_type", event.target.value)
+                onChange("checker_type", event.currentTarget.value);
               }}
-            />
+            >
+              {checkerTypes.map((type) => {
+                return <option key={type} value={type}>{type}</option>;
+              })}
+              {originalCheckerType && !checkerTypes.includes(originalCheckerType) && (
+                <option value={originalCheckerType}>{originalCheckerType}</option>
+              )}
+            </select>
           </div>
 
           <div className="space-y-2">

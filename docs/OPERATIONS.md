@@ -128,7 +128,8 @@ opponents earned, not necessarily what the team lost. **Events** shows the
 recent feed for all teams or for the selected team as attacker or victim.
 
 The **Game** scoreboard opens the same completed-round history when you
-select a service cell. In **Teams**, scroll down to load older rounds.
+select a service cell. In **Teams** and **Services**, scroll the history
+to load older rounds without moving the filters.
 
 The checker log shows net FP and flag/check count changes between published
 round snapshots, not cumulative totals. Unpublished rounds and missing
