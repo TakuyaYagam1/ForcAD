@@ -123,6 +123,25 @@ func TestMigrateFreshSchema(t *testing.T) {
 	`).Scan(&statsIndexes); err != nil || statsIndexes != 2 {
 		t.Fatalf("checker statistics indexes on fresh schema: got %d, want 2; err=%v", statsIndexes, err)
 	}
+
+	var appliedRoundNullable, recoverySnapshotNullable, appliedRoundIndex bool
+
+	if err := fixture.conn.QueryRow(fixture.ctx, `
+		SELECT (SELECT is_nullable = 'YES' FROM information_schema.columns
+		        WHERE table_schema = current_schema() AND table_name = 'stolenflags'
+		          AND column_name = 'applied_round'),
+		       (SELECT is_nullable = 'YES' FROM information_schema.columns
+		        WHERE table_schema = current_schema() AND table_name = 'gameroundsnapshots'
+		          AND column_name = 'recovery_snapshot'),
+		       to_regclass('idx_stolenflags_applied_round') IS NOT NULL`).
+		Scan(&appliedRoundNullable, &recoverySnapshotNullable, &appliedRoundIndex); err != nil {
+		t.Fatal(err)
+	}
+
+	if !appliedRoundNullable || !recoverySnapshotNullable || !appliedRoundIndex {
+		t.Fatalf("round rollback schema: applied_round_nullable=%t recovery_snapshot_nullable=%t applied_round_index=%t",
+			appliedRoundNullable, recoverySnapshotNullable, appliedRoundIndex)
+	}
 }
 
 func TestUUIDv7DefaultsAndRelationships(t *testing.T) {

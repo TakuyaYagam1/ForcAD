@@ -166,9 +166,10 @@ func (b *attackBatch) apply(ctx context.Context, queries *sqlc.Queries) ([]domai
 
 	if len(ids) > 0 {
 		rows, err := queries.InsertStolenFlags(ctx, sqlc.InsertStolenFlagsParams{
-			AttackerID: b.submission.TeamID,
-			FlagIds:    ids,
-			ReceivedAt: timestamp(b.submission.ReceivedAt),
+			AttackerID:   b.submission.TeamID,
+			FlagIds:      ids,
+			ReceivedAt:   timestamp(b.submission.ReceivedAt),
+			AppliedRound: b.state.game.RealRound,
 		})
 
 		if err != nil {

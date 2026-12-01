@@ -30,8 +30,9 @@ ORDER BY t.team_id, t.task_id
 FOR NO KEY UPDATE OF t;
 
 -- name: InsertStolenFlags :many
-INSERT INTO StolenFlags (attacker_id, flag_id, submit_time)
-SELECT sqlc.arg(attacker_id), id, sqlc.arg(received_at)::TIMESTAMPTZ
+INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, applied_round)
+SELECT sqlc.arg(attacker_id), id, sqlc.arg(received_at)::TIMESTAMPTZ,
+       sqlc.arg(applied_round)::INTEGER
 FROM UNNEST(sqlc.arg(flag_ids)::UUID[]) AS flags(id)
 ORDER BY id
 ON CONFLICT (flag_id, attacker_id) DO NOTHING
@@ -73,9 +74,10 @@ WITH flag_changes AS (
     SELECT UNNEST(sqlc.arg(flag_ids)::UUID[]) AS flag_id,
            UNNEST(sqlc.arg(deltas)::DOUBLE PRECISION[]) AS attacker_delta
 ), inserted AS (
-    INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, attacker_delta)
+    INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, attacker_delta, applied_round)
     SELECT sqlc.arg(attacker_id)::UUID, flag_id,
-           sqlc.arg(received_at)::TIMESTAMPTZ, attacker_delta
+           sqlc.arg(received_at)::TIMESTAMPTZ, attacker_delta,
+           sqlc.arg(applied_round)::INTEGER
     FROM flag_changes
     ORDER BY flag_id
     ON CONFLICT (flag_id, attacker_id) DO NOTHING

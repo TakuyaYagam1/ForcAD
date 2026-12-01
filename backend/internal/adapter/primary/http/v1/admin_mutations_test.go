@@ -56,6 +56,93 @@ func (g *adminMutationGame) DeactivateTasks(_ context.Context, ids []uuid.UUID) 
 	return int32(len(ids)), nil
 }
 
+type rollbackMutationGame struct {
+	GameService
+
+	request domain.RoundRollbackRequest
+	calls   int
+}
+
+func (*rollbackMutationGame) RoundRollbackPreview(context.Context) (domain.RoundRollbackPreview, error) {
+	return domain.RoundRollbackPreview{
+		Generation:      7,
+		CurrentRound:    9,
+		AvailableRounds: []int32{8, 7},
+	}, nil
+}
+
+func (g *rollbackMutationGame) RollbackRound(_ context.Context, input domain.RoundRollbackRequest) (domain.RuntimeStatus, error) {
+	g.calls++
+	g.request = input
+
+	if input.Generation != 7 {
+		return domain.RuntimeStatus{}, domain.ErrRoundRollbackConflict
+	}
+
+	return domain.RuntimeStatus{
+		Phase:      "paused",
+		Round:      input.Round,
+		Generation: 8,
+	}, nil
+}
+
+func TestAdminRoundRollbackAuthorizationAndConfirmation(t *testing.T) {
+	game := &rollbackMutationGame{}
+	router := testRouter(t, "api", game, testAuth{}, &testFlags{})
+
+	const path = "/api/v1/admin/game/round-rollback/"
+
+	cookie := map[string]string{
+		"Cookie": "session=valid",
+	}
+	admin := map[string]string{
+		"Cookie":       "session=valid",
+		"X-CSRF-Token": strings.Repeat("c", 64),
+	}
+
+	if got := performRequest(router, http.MethodGet, path, "", nil); got.Code != http.StatusForbidden {
+		t.Fatalf("anonymous rollback preview: %d", got.Code)
+	}
+
+	got := performRequest(router, http.MethodGet, path, "", cookie)
+
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"available_rounds":[8,7]`) {
+		t.Fatalf("rollback preview: %d %s", got.Code, got.Body)
+	}
+
+	const confirmed = `{"generation":7,"current_round":9,"round":8,"confirm":true}`
+
+	for _, test := range []struct {
+		name    string
+		headers map[string]string
+		body    string
+		want    int
+	}{
+		{"anonymous", nil, confirmed, http.StatusForbidden},
+		{"missing CSRF", cookie, confirmed, http.StatusForbidden},
+		{"no confirmation", admin, `{"generation":7,"current_round":9,"round":8,"confirm":false}`, http.StatusBadRequest},
+		{"not an earlier round", admin, `{"generation":7,"current_round":9,"round":9,"confirm":true}`, http.StatusBadRequest},
+		{"stale", admin, `{"generation":6,"current_round":9,"round":8,"confirm":true}`, http.StatusConflict},
+		{"confirmed", admin, confirmed, http.StatusOK},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := performRequest(router, http.MethodPost, path, test.body, test.headers)
+
+			if got.Code != test.want || test.want == http.StatusOK && !strings.Contains(got.Body.String(), `"phase":"paused"`) {
+				t.Fatalf("rollback response: %d %s", got.Code, got.Body)
+			}
+		})
+	}
+
+	if game.calls != 2 || game.request != (domain.RoundRollbackRequest{
+		Generation:   7,
+		CurrentRound: 9,
+		Round:        8,
+	}) {
+		t.Fatalf("unexpected rollback calls: %d, %+v", game.calls, game.request)
+	}
+}
+
 func TestAdminGameSettingsRouteAndCSRF(t *testing.T) {
 	game := &adminMutationGame{}
 	router := testRouter(t, "api", game, testAuth{}, &testFlags{})

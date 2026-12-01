@@ -24,3 +24,25 @@ func GameAction(req api.OptGameActionRequest, action string) (*int64, error) {
 
 	return nil, nil
 }
+
+func RoundRollback(req *api.AdminRoundRollbackRequest) (domain.RoundRollbackRequest, error) {
+	const location = "httpv1.request.RoundRollback"
+
+	if !req.Confirm {
+		return domain.RoundRollbackRequest{}, fmt.Errorf("%s - require confirmation: %w", location, &domain.ValidationError{
+			Message: "Round rollback confirmation is required",
+		})
+	}
+
+	if req.Round >= req.CurrentRound {
+		return domain.RoundRollbackRequest{}, fmt.Errorf("%s - require an earlier round: %w", location, &domain.ValidationError{
+			Message: "Rollback round must be earlier than the current round",
+		})
+	}
+
+	return domain.RoundRollbackRequest{
+		Generation:   req.Generation,
+		CurrentRound: req.CurrentRound,
+		Round:        req.Round,
+	}, nil
+}

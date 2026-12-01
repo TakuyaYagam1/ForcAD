@@ -119,10 +119,11 @@ type Gameconfig struct {
 }
 
 type Gameroundsnapshot struct {
-	Round      int32              `json:"round"`
-	RoundStart float64            `json:"round_start"`
-	Snapshot   []byte             `json:"snapshot"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	Round            int32              `json:"round"`
+	RoundStart       float64            `json:"round_start"`
+	Snapshot         []byte             `json:"snapshot"`
+	RecoverySnapshot []byte             `json:"recovery_snapshot"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 }
 
 type Gamesession struct {
@@ -157,6 +158,7 @@ type Stolenflag struct {
 	FlagID        uuid.UUID          `json:"flag_id"`
 	AttackerID    uuid.UUID          `json:"attacker_id"`
 	SubmitTime    pgtype.Timestamptz `json:"submit_time"`
+	AppliedRound  *int32             `json:"applied_round"`
 	AttackerDelta *float64           `json:"attacker_delta"`
 }
 

@@ -69,6 +69,10 @@ type GetAdminGameSettingsRes interface {
 	getAdminGameSettingsRes()
 }
 
+type GetAdminRoundRollbackRes interface {
+	getAdminRoundRollbackRes()
+}
+
 type GetAdminSessionStatusRes interface {
 	getAdminSessionStatusRes()
 }
@@ -123,6 +127,10 @@ type GetScoreboardRes interface {
 
 type InspectAdminBackupRes interface {
 	inspectAdminBackupRes()
+}
+
+type PostAdminRoundRollbackRes interface {
+	postAdminRoundRollbackRes()
 }
 
 type RestoreAdminBackupRes interface {

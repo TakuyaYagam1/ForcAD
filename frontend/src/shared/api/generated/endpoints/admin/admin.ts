@@ -33,6 +33,8 @@ import type {
   AdminGameSettings,
   AdminGameSettingsUpdate,
   AdminLoginRequest,
+  AdminRoundRollbackPreview,
+  AdminRoundRollbackRequest,
   AdminSession,
   AdminTask,
   AdminTaskWrite,
@@ -2394,6 +2396,225 @@ export const useUpdateAdminGameSettings = <TError = ApiError,
         TContext
       > => {
   return useMutation(getUpdateAdminGameSettingsMutationOptions(options), queryClient);
+}
+/**
+ * @summary List completed rounds available for rollback.
+ */
+export const getAdminRoundRollback = (
+
+  signal?: AbortSignal
+) => {
+
+
+  return axiosMutator<AdminRoundRollbackPreview>(
+    {
+      url: `/api/v1/admin/game/round-rollback/`,
+      method: 'GET',
+      signal
+    },
+  );
+}
+
+
+
+
+export const getGetAdminRoundRollbackQueryKey = () => {
+  return [
+    `/api/v1/admin/game/round-rollback/`
+  ] as const;
+}
+
+
+export const getGetAdminRoundRollbackQueryOptions = <TData = Awaited<ReturnType<typeof getAdminRoundRollback>>, TError = ApiError>( options?: {
+  query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData>>,
+}
+) => {
+
+  const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminRoundRollbackQueryKey();
+
+
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminRoundRollback>>> = ({ signal }) => {
+    return getAdminRoundRollback(signal)
+  };
+
+
+
+
+
+  return  {
+    queryKey,
+    queryFn,
+    ...queryOptions
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetAdminRoundRollbackQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminRoundRollback>>>
+export type GetAdminRoundRollbackQueryError = ApiError
+
+
+/** @summary List completed rounds available for rollback. */
+export function useGetAdminRoundRollback<TData = Awaited<ReturnType<typeof getAdminRoundRollback>>, TError = ApiError>(
+  options: {
+    query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminRoundRollback>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminRoundRollback>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary List completed rounds available for rollback. */
+export function useGetAdminRoundRollback<TData = Awaited<ReturnType<typeof getAdminRoundRollback>>, TError = ApiError>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminRoundRollback>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminRoundRollback>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary List completed rounds available for rollback. */
+export function useGetAdminRoundRollback<TData = Awaited<ReturnType<typeof getAdminRoundRollback>>, TError = ApiError>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData>>,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary List completed rounds available for rollback. */
+export function useGetAdminRoundRollback<TData = Awaited<ReturnType<typeof getAdminRoundRollback>>, TError = ApiError>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminRoundRollback>>, TError, TData>>,
+  }
+  , queryClient?: QueryClient
+):  UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+
+  const queryOptions = getGetAdminRoundRollbackQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * Requires confirmation and a matching paused game generation and current round. The game stays paused until explicitly resumed.
+ * @summary Roll a paused game back to the end of a completed round.
+ */
+export const postAdminRoundRollback = (
+  adminRoundRollbackRequest: AdminRoundRollbackRequest,
+  signal?: AbortSignal
+) => {
+
+
+  return axiosMutator<GameRuntimeStatus>(
+    {
+      url: `/api/v1/admin/game/round-rollback/`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      data: adminRoundRollbackRequest,
+      signal
+    },
+  );
+}
+
+
+
+
+export const getPostAdminRoundRollbackMutationKey = () => {
+  return ['postAdminRoundRollback'] as const
+};
+
+export const getPostAdminRoundRollbackMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: {
+      mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAdminRoundRollback>>, TError,PostAdminRoundRollbackMutationVariables, TContext>,
+    }
+  ): UseMutationOptions<Awaited<ReturnType<typeof postAdminRoundRollback>>, TError,PostAdminRoundRollbackMutationVariables, TContext> => {
+
+  const mutationKey = getPostAdminRoundRollbackMutationKey();
+  const {mutation: mutationOptions} = options ?
+    options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {
+        ...options,
+        mutation: {
+          ...options.mutation,
+          mutationKey
+        }
+      }
+    : {
+      mutation: {
+        mutationKey,
+      }
+    };
+
+
+
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAdminRoundRollback>>, PostAdminRoundRollbackMutationVariables> = (props) => {
+    const {data} = props ?? {};
+
+    return  postAdminRoundRollback(data,)
+  }
+
+
+
+
+
+
+  return  {
+    mutationFn,
+    ...mutationOptions
+  }
+}
+
+export type PostAdminRoundRollbackMutationResult = NonNullable<Awaited<ReturnType<typeof postAdminRoundRollback>>>
+export type PostAdminRoundRollbackMutationBody = AdminRoundRollbackRequest
+export type PostAdminRoundRollbackMutationError = ApiError
+export type PostAdminRoundRollbackMutationVariables = {
+  data: AdminRoundRollbackRequest
+}
+
+/**
+ * Requires confirmation and a matching paused game generation and current round. The game stays paused until explicitly resumed.
+ * @summary Roll a paused game back to the end of a completed round.
+ */
+export const usePostAdminRoundRollback = <TError = ApiError,
+    TContext = unknown>(options?: {
+      mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAdminRoundRollback>>, TError,PostAdminRoundRollbackMutationVariables, TContext>,
+    }
+    , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postAdminRoundRollback>>,
+        TError,
+        PostAdminRoundRollbackMutationVariables,
+        TContext
+      > => {
+  return useMutation(getPostAdminRoundRollbackMutationOptions(options), queryClient);
 }
 /**
  * start_final and finish require confirm=true. generation is an optional optimistic concurrency check.

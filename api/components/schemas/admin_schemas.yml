@@ -1,4 +1,49 @@
 schemas:
+  AdminRoundRollbackPreview:
+    type: object
+    additionalProperties: false
+    required:
+    - generation
+    - current_round
+    - available_rounds
+    properties:
+      generation:
+        type: integer
+        format: int64
+        minimum: 0
+      current_round:
+        type: integer
+        format: int32
+        minimum: 1
+      available_rounds:
+        type: array
+        items:
+          type: integer
+          format: int32
+          minimum: 1
+  AdminRoundRollbackRequest:
+    type: object
+    additionalProperties: false
+    required:
+    - generation
+    - current_round
+    - round
+    - confirm
+    properties:
+      generation:
+        type: integer
+        format: int64
+        minimum: 0
+      current_round:
+        type: integer
+        format: int32
+        minimum: 1
+      round:
+        type: integer
+        format: int32
+        minimum: 1
+      confirm:
+        type: boolean
   AnnouncementCreate:
     type: object
     additionalProperties: false

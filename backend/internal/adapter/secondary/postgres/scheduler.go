@@ -109,7 +109,7 @@ func resolveSchedule(
 		return scheduleResolution{}, fmt.Errorf("%s - lock scheduling state: %w", location, err)
 	}
 
-	if !game.GameRunning || session.ResetPending || session.PausedAt.Valid {
+	if !canRunSchedule(game, session, request.AdvancesRound) {
 		if err := tx.Commit(ctx); err != nil {
 			return scheduleResolution{}, fmt.Errorf("%s - commit inactive schedule check: %w", location, err)
 		}
@@ -169,6 +169,11 @@ func resolveSchedule(
 		session:   session,
 		logicalAt: logicalAt,
 	}, nil
+}
+
+func canRunSchedule(game sqlc.LockSchedulerGameRow, session sqlc.LockSchedulerSessionRow, advancesRound bool) bool {
+	return game.GameRunning && !session.ResetPending && !session.PausedAt.Valid &&
+		(advancesRound || !session.ReplayPending)
 }
 
 func validateScheduleRequest(request domain.ScheduleRequest) error {
@@ -329,27 +334,54 @@ func completedSchedulerRound(
 	}
 
 	cellsSnapshot := []byte(encodedCells)
-	cells, err := decodeSnapshotCells(cellsSnapshot)
 
-	if err != nil {
-		return schedulerRoundState{}, fmt.Errorf("%s - decode completed round cells: %w", location, err)
+	var snapshot *domain.RoundSnapshot
+
+	if session.ReplayPending {
+		snapshot = new(domain.RoundSnapshot)
+
+		if err := json.Unmarshal(session.Snapshot, snapshot); err != nil {
+			return schedulerRoundState{}, fmt.Errorf("%s - decode retained public checkpoint: %w", location, err)
+		}
+
+		if snapshot.Round != currentRound {
+			return schedulerRoundState{}, fmt.Errorf("%s - retained public checkpoint does not match current round", location)
+		}
+	} else {
+		cells, err := decodeSnapshotCells(cellsSnapshot)
+
+		if err != nil {
+			return schedulerRoundState{}, fmt.Errorf("%s - decode completed round cells: %w", location, err)
+		}
+
+		completedStart := int64(0)
+
+		if session.RoundStartedAt.Valid {
+			completedStart = session.RoundStartedAt.Time.Unix()
+		}
+
+		snapshot = publicRoundSnapshot(currentRound, completedStart, cells)
 	}
-
-	completedStart := int64(0)
-
-	if session.RoundStartedAt.Valid {
-		completedStart = session.RoundStartedAt.Time.Unix()
-	}
-
-	snapshot := publicRoundSnapshot(currentRound, completedStart, cells)
 
 	if currentRound > 0 {
-		if err := insertRoundSnapshot(ctx, queries, *snapshot); err != nil {
+		var recoverySnapshot []byte
+
+		if !session.ReplayPending {
+			encodedRecovery, err := queries.GetSchedulerRecoverySnapshot(ctx)
+
+			if err != nil {
+				return schedulerRoundState{}, fmt.Errorf("%s - load private recovery state: %w", location, err)
+			}
+
+			recoverySnapshot = []byte(encodedRecovery)
+		}
+
+		if err := insertRoundSnapshot(ctx, queries, *snapshot, recoverySnapshot); err != nil {
 			return schedulerRoundState{}, fmt.Errorf("%s - save completed round snapshot: %w", location, err)
 		}
 	}
 
-	snapshotStart := float64(completedStart)
+	snapshotStart := float64(snapshot.RoundStart)
 	return schedulerRoundState{
 		snapshot:          snapshot,
 		cellsSnapshot:     cellsSnapshot,
@@ -1025,7 +1057,12 @@ func publicRoundSnapshot(round int32, roundStart int64, cells []domain.Cell) *do
 	}
 }
 
-func insertRoundSnapshot(ctx context.Context, queries *sqlc.Queries, snapshot domain.RoundSnapshot) error {
+func insertRoundSnapshot(
+	ctx context.Context,
+	queries *sqlc.Queries,
+	snapshot domain.RoundSnapshot,
+	recoverySnapshot []byte,
+) error {
 	const location = "postgres.insertRoundSnapshot"
 
 	encoded, err := json.Marshal(snapshot)
@@ -1035,9 +1072,10 @@ func insertRoundSnapshot(ctx context.Context, queries *sqlc.Queries, snapshot do
 	}
 
 	if _, err := queries.InsertCompletedRoundSnapshot(ctx, sqlc.InsertCompletedRoundSnapshotParams{
-		Round:      snapshot.Round,
-		RoundStart: float64(snapshot.RoundStart),
-		Snapshot:   encoded,
+		Round:            snapshot.Round,
+		RoundStart:       float64(snapshot.RoundStart),
+		Snapshot:         encoded,
+		RecoverySnapshot: recoverySnapshot,
 	}); err != nil {
 		return fmt.Errorf("%s - insert completed round snapshot: %w", location, err)
 	}
@@ -1071,9 +1109,35 @@ func saveLatestCompletedRound(
 		roundStart = session.RoundStartedAt.Time.Unix()
 	}
 
-	snapshot := publicRoundSnapshot(round, roundStart, cells)
+	var snapshot *domain.RoundSnapshot
 
-	if err := insertRoundSnapshot(ctx, queries, *snapshot); err != nil {
+	if session.ReplayPending {
+		snapshot = new(domain.RoundSnapshot)
+
+		if err := json.Unmarshal(session.Snapshot, snapshot); err != nil {
+			return fmt.Errorf("%s - decode retained public checkpoint: %w", location, err)
+		}
+
+		if snapshot.Round != round {
+			return fmt.Errorf("%s - retained public checkpoint does not match current round", location)
+		}
+	} else {
+		snapshot = publicRoundSnapshot(round, roundStart, cells)
+	}
+
+	var recoverySnapshot []byte
+
+	if !session.ReplayPending {
+		encodedRecovery, err := queries.GetSchedulerRecoverySnapshot(ctx)
+
+		if err != nil {
+			return fmt.Errorf("%s - load private recovery state: %w", location, err)
+		}
+
+		recoverySnapshot = []byte(encodedRecovery)
+	}
+
+	if err := insertRoundSnapshot(ctx, queries, *snapshot, recoverySnapshot); err != nil {
 		return fmt.Errorf("%s - insert completed round snapshot: %w", location, err)
 	}
 

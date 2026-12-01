@@ -422,6 +422,32 @@ func (g *Game) ChangeState(ctx context.Context, action string, generation *int64
 	return nil
 }
 
+func (g *Game) RoundRollbackPreview(ctx context.Context) (domain.RoundRollbackPreview, error) {
+	const location = "usecase.Game.RoundRollbackPreview"
+
+	preview, err := g.repo.RoundRollbackPreview(ctx)
+
+	if err != nil {
+		return preview, fmt.Errorf("%s - list recovery points: %w", location, err)
+	}
+
+	return preview, nil
+}
+
+func (g *Game) RollbackRound(ctx context.Context, input domain.RoundRollbackRequest) (domain.RuntimeStatus, error) {
+	const location = "usecase.Game.RollbackRound"
+
+	runtime, err := g.repo.RollbackRound(ctx, input)
+
+	if err != nil {
+		return runtime, fmt.Errorf("%s - restore recovery point: %w", location, err)
+	}
+
+	g.Changed()
+
+	return runtime, nil
+}
+
 func (g *Game) SaveTeam(ctx context.Context, team domain.Team, create bool) (domain.Team, error) {
 	const location = "usecase.Game.SaveTeam"
 

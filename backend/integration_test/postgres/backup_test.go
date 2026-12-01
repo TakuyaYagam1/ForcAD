@@ -142,6 +142,51 @@ func TestBackupRoundZero(t *testing.T) {
 	}
 }
 
+func TestBackupRoundTripsCheckpointColumns(t *testing.T) {
+	source, _ := testutil.Database(t)
+	ctx := t.Context()
+	game := postgres.NewGameStore(source)
+
+	if _, err := game.Initialize(ctx, gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	teamIDs, taskIDs := gameEntityIDs(ctx, t, game)
+
+	if _, err := source.Exec(ctx, `
+WITH planted AS (
+    INSERT INTO Flags (team_id, task_id, round, flag, public_flag_data, private_flag_data)
+    VALUES ($1, $3, 1, 'checkpoint-flag', '', '')
+    RETURNING id
+)
+INSERT INTO StolenFlags (flag_id, attacker_id, submit_time, attacker_delta, applied_round)
+SELECT id, $2, to_timestamp(1700000000), 12.5, 2 FROM planted`, teamIDs[0], teamIDs[1], taskIDs[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := source.Exec(ctx, `
+INSERT INTO GameRoundSnapshots (round, round_start, snapshot, recovery_snapshot)
+VALUES (1, 1700000000, '{"team_tasks":[]}'::jsonb, '{"checkpoint":"saved"}'::jsonb)`); err != nil {
+		t.Fatal(err)
+	}
+
+	target, _ := restoreBackup(t, source)
+
+	var appliedRound int32
+
+	if err := target.QueryRow(ctx, `SELECT applied_round FROM StolenFlags`).Scan(&appliedRound); err != nil || appliedRound != 2 {
+		t.Fatalf("restored applied round = %d, %v", appliedRound, err)
+	}
+
+	var recoverySnapshotPreserved bool
+
+	if err := target.QueryRow(ctx, `
+SELECT recovery_snapshot = '{"checkpoint":"saved"}'::jsonb
+FROM GameRoundSnapshots WHERE round = 1`).Scan(&recoverySnapshotPreserved); err != nil || !recoverySnapshotPreserved {
+		t.Fatalf("restored recovery snapshot = %t, %v", recoverySnapshotPreserved, err)
+	}
+}
+
 func TestBackupRestoreDuringOutboxPoll(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

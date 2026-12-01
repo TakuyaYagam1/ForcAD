@@ -57,6 +57,8 @@ paths:
     "$ref": "./routes/admin-teamtasks-by-teamtask-id.yml"
   "/api/v1/admin/game/config/":
     "$ref": "./routes/admin-game-config.yml"
+  "/api/v1/admin/game/round-rollback/":
+    "$ref": "./routes/admin-round-rollback.yml"
   "/api/v1/admin/game/{action}/":
     "$ref": "./routes/admin-game-by-action.yml"
   "/api/v1/admin/backup/export/":

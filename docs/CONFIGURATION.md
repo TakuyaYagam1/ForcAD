@@ -43,12 +43,12 @@ Set `extra_checks` before initial setup; YAML does not update an initialized gam
 Round duration can also be changed in Game settings during play; the new value
 applies from the next round.
 The demo sets `extra_checks` to `0`; `2` is a separate experiment.
-Migration 1 includes the pinned round duration, extra-CHECK columns, and NPC
-kind/index. It does not upgrade older databases. An existing database missing
-these objects is rejected without changing data. If only the pinned duration
-column is missing, export the event with the previous version and restore it
-into a separate, freshly initialized database. Do not run migration `Down`
-on an existing event; it removes all application tables.
+Migration 1 includes the pinned round duration, extra-CHECK columns, NPC
+kind/index, and round rollback data. It does not upgrade older databases.
+If required objects are missing, the board rejects the schema without changing
+data. Export the event with the previous version and restore it into a separate,
+freshly initialized database. Do not run migration `Down` on an existing event;
+it removes all application tables.
 
 ## Teams
 

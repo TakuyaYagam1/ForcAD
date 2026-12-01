@@ -15,6 +15,8 @@ type GameRepository interface {
 
 	Lifecycle(ctx context.Context) (domain.Lifecycle, error)
 	UpdateGameSettings(ctx context.Context, input domain.GameSettingsUpdate) (domain.Lifecycle, error)
+	RoundRollbackPreview(ctx context.Context) (domain.RoundRollbackPreview, error)
+	RollbackRound(ctx context.Context, request domain.RoundRollbackRequest) (domain.RuntimeStatus, error)
 	ChangeState(
 		ctx context.Context,
 		action string,

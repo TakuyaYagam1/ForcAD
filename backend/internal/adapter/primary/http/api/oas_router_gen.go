@@ -14,10 +14,10 @@ var (
 	rn24AllowedHeaders = map[string]string{
 		"GET": "If-Range,Range",
 	}
-	rn59AllowedHeaders = map[string]string{
+	rn60AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
-	rn62AllowedHeaders = map[string]string{
+	rn63AllowedHeaders = map[string]string{
 		"POST": "Content-Type,X-Forcad-Confirm",
 	}
 	rn11AllowedHeaders = map[string]string{
@@ -25,6 +25,9 @@ var (
 	}
 	rn26AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
+	}
+	rn29AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
 	}
 	rn10AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
@@ -56,10 +59,10 @@ var (
 	rn21AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-	rn31AllowedHeaders = map[string]string{
+	rn32AllowedHeaders = map[string]string{
 		"GET": "If-None-Match",
 	}
-	rn63AllowedHeaders = map[string]string{
+	rn64AllowedHeaders = map[string]string{
 		"PUT": "Content-Type,X-Team-Token",
 	}
 )
@@ -192,7 +195,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn59AllowedHeaders,
+										allowedHeaders: rn60AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -217,7 +220,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn62AllowedHeaders,
+										allowedHeaders: rn63AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -310,6 +313,34 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										allowedMethods: "GET,PUT",
 										allowedHeaders: rn26AllowedHeaders,
 										acceptPost:     "",
+										acceptPatch:    "",
+									})
+								}
+
+								return
+							}
+
+							elem = origElem
+						case 'r': // Prefix: "round-rollback/"
+							origElem := elem
+							if l := len("round-rollback/"); len(elem) >= l && elem[0:l] == "round-rollback/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "GET":
+									s.handleGetAdminRoundRollbackRequest([0]string{}, elemIsEscaped, w, r)
+								case "POST":
+									s.handlePostAdminRoundRollbackRequest([0]string{}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, notAllowedParams{
+										allowedMethods: "GET,POST",
+										allowedHeaders: rn29AllowedHeaders,
+										acceptPost:     "application/json",
 										acceptPatch:    "",
 									})
 								}
@@ -891,7 +922,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							default:
 								s.notAllowed(w, r, notAllowedParams{
 									allowedMethods: "GET",
-									allowedHeaders: rn31AllowedHeaders,
+									allowedHeaders: rn32AllowedHeaders,
 									acceptPost:     "",
 									acceptPatch:    "",
 								})
@@ -1442,7 +1473,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					default:
 						s.notAllowed(w, r, notAllowedParams{
 							allowedMethods: "PUT",
-							allowedHeaders: rn63AllowedHeaders,
+							allowedHeaders: rn64AllowedHeaders,
 							acceptPost:     "",
 							acceptPatch:    "",
 						})
@@ -1781,6 +1812,41 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									r.operationID = "updateAdminGameSettings"
 									r.operationGroup = ""
 									r.pathPattern = "/api/v1/admin/game/config/"
+									r.args = args
+									r.count = 0
+									return r, true
+								default:
+									return
+								}
+							}
+
+							elem = origElem
+						case 'r': // Prefix: "round-rollback/"
+							origElem := elem
+							if l := len("round-rollback/"); len(elem) >= l && elem[0:l] == "round-rollback/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch method {
+								case "GET":
+									r.name = GetAdminRoundRollbackOperation
+									r.summary = "List completed rounds available for rollback."
+									r.operationID = "getAdminRoundRollback"
+									r.operationGroup = ""
+									r.pathPattern = "/api/v1/admin/game/round-rollback/"
+									r.args = args
+									r.count = 0
+									return r, true
+								case "POST":
+									r.name = PostAdminRoundRollbackOperation
+									r.summary = "Roll a paused game back to the end of a completed round."
+									r.operationID = "postAdminRoundRollback"
+									r.operationGroup = ""
+									r.pathPattern = "/api/v1/admin/game/round-rollback/"
 									r.args = args
 									r.count = 0
 									return r, true

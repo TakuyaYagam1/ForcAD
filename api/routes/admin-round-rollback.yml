@@ -1,0 +1,45 @@
+get:
+  operationId: getAdminRoundRollback
+  tags:
+  - admin
+  summary: List completed rounds available for rollback.
+  security:
+  - sessionCookie: []
+  responses:
+    '200':
+      description: Available recovery points for the paused game, newest first.
+      content:
+        application/json:
+          schema:
+            "$ref": "../components/schemas.yml#/AdminRoundRollbackPreview"
+    '403':
+      "$ref": "../components/responses.yml#/ApiError"
+    '409':
+      "$ref": "../components/responses.yml#/ApiError"
+post:
+  operationId: postAdminRoundRollback
+  tags:
+  - admin
+  summary: Roll a paused game back to the end of a completed round.
+  description: Requires confirmation and a matching paused game generation and current round. The game stays paused until explicitly resumed.
+  security:
+  - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          "$ref": "../components/schemas.yml#/AdminRoundRollbackRequest"
+  responses:
+    '200':
+      description: Updated paused runtime after the rollback.
+      content:
+        application/json:
+          schema:
+            "$ref": "../components/schemas.yml#/GameRuntimeStatus"
+    '400':
+      "$ref": "../components/responses.yml#/ApiError"
+    '403':
+      "$ref": "../components/responses.yml#/ApiError"
+    '409':
+      "$ref": "../components/responses.yml#/ApiError"

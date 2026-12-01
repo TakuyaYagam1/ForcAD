@@ -115,6 +115,7 @@ CREATE TABLE StolenFlags
     flag_id        UUID NOT NULL REFERENCES Flags(id) ON DELETE RESTRICT,
     attacker_id    UUID NOT NULL REFERENCES Teams(id) ON DELETE RESTRICT,
     submit_time    TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    applied_round  INTEGER CHECK (applied_round IS NULL OR applied_round > 0),
     attacker_delta DOUBLE PRECISION,
     PRIMARY KEY (flag_id, attacker_id)
 );
@@ -215,10 +216,11 @@ CREATE TABLE CheckerJobs
 
 CREATE TABLE GameRoundSnapshots
 (
-    round       INTEGER PRIMARY KEY CHECK (round > 0),
-    round_start DOUBLE PRECISION NOT NULL CHECK (round_start >= 0),
-    snapshot    JSONB NOT NULL CHECK (jsonb_typeof(snapshot) = 'object'),
-    created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp()
+    round              INTEGER PRIMARY KEY CHECK (round > 0),
+    round_start        DOUBLE PRECISION NOT NULL CHECK (round_start >= 0),
+    snapshot           JSONB NOT NULL CHECK (jsonb_typeof(snapshot) = 'object'),
+    recovery_snapshot  JSONB CHECK (recovery_snapshot IS NULL OR jsonb_typeof(recovery_snapshot) = 'object'),
+    created_at         TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp()
 );
 
 CREATE TABLE CheckerActionLogs
@@ -311,6 +313,8 @@ CREATE INDEX checker_action_logs_team_round ON CheckerActionLogs (team_id, round
 CREATE INDEX idx_stolenflags_public_feed
     ON StolenFlags (submit_time DESC, flag_id DESC, attacker_id DESC)
     WHERE submit_time IS NOT NULL;
+CREATE INDEX idx_stolenflags_applied_round
+    ON StolenFlags (applied_round) WHERE applied_round IS NOT NULL;
 
 -- Consolidated historical PUT-log cleanup; the fresh baseline table is empty.
 -- An already applied version 1 is not replayed. Runtime writes and public HTTP

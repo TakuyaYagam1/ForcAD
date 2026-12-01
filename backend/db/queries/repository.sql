@@ -113,10 +113,22 @@ WHERE id = 1
 FOR SHARE;
 
 -- name: LockSessionForAttack :one
-SELECT generation, reset_pending, paused_at, practice_start, final_start
-FROM GameSession
-WHERE id = 1
-FOR SHARE;
+SELECT session.generation, session.reset_pending, session.paused_at,
+       session.practice_start, session.final_start,
+       COALESCE((
+           COALESCE(game.game_running, FALSE)
+           AND NOT session.reset_pending
+           AND session.snapshot_round = game.real_round
+           AND EXISTS (
+               SELECT 1 FROM GameRoundSnapshots AS snapshot
+               WHERE snapshot.round = game.real_round
+                 AND snapshot.recovery_snapshot IS NOT NULL
+           )
+       ), FALSE)::BOOLEAN AS replay_pending
+FROM GameSession AS session
+JOIN GameConfig AS game ON game.id = session.id
+WHERE session.id = 1
+FOR SHARE OF session;
 
 -- name: GetSession :one
 SELECT id, practice_start, final_start, reset_pending, generation,

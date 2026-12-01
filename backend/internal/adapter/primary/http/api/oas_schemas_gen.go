@@ -522,6 +522,94 @@ type AdminLoginUnsupportedMediaType ApiError
 func (*AdminLoginUnsupportedMediaType) adminLoginRes() {
 }
 
+// Ref: #/components/schemas/AdminRoundRollbackPreview
+type AdminRoundRollbackPreview struct {
+	Generation      int64   `json:"generation"`
+	CurrentRound    int32   `json:"current_round"`
+	AvailableRounds []int32 `json:"available_rounds"`
+}
+
+// GetGeneration returns the value of Generation.
+func (s *AdminRoundRollbackPreview) GetGeneration() int64 {
+	return s.Generation
+}
+
+// GetCurrentRound returns the value of CurrentRound.
+func (s *AdminRoundRollbackPreview) GetCurrentRound() int32 {
+	return s.CurrentRound
+}
+
+// GetAvailableRounds returns the value of AvailableRounds.
+func (s *AdminRoundRollbackPreview) GetAvailableRounds() []int32 {
+	return s.AvailableRounds
+}
+
+// SetGeneration sets the value of Generation.
+func (s *AdminRoundRollbackPreview) SetGeneration(val int64) {
+	s.Generation = val
+}
+
+// SetCurrentRound sets the value of CurrentRound.
+func (s *AdminRoundRollbackPreview) SetCurrentRound(val int32) {
+	s.CurrentRound = val
+}
+
+// SetAvailableRounds sets the value of AvailableRounds.
+func (s *AdminRoundRollbackPreview) SetAvailableRounds(val []int32) {
+	s.AvailableRounds = val
+}
+
+func (*AdminRoundRollbackPreview) getAdminRoundRollbackRes() {
+}
+
+// Ref: #/components/schemas/AdminRoundRollbackRequest
+type AdminRoundRollbackRequest struct {
+	Generation   int64 `json:"generation"`
+	CurrentRound int32 `json:"current_round"`
+	Round        int32 `json:"round"`
+	Confirm      bool  `json:"confirm"`
+}
+
+// GetGeneration returns the value of Generation.
+func (s *AdminRoundRollbackRequest) GetGeneration() int64 {
+	return s.Generation
+}
+
+// GetCurrentRound returns the value of CurrentRound.
+func (s *AdminRoundRollbackRequest) GetCurrentRound() int32 {
+	return s.CurrentRound
+}
+
+// GetRound returns the value of Round.
+func (s *AdminRoundRollbackRequest) GetRound() int32 {
+	return s.Round
+}
+
+// GetConfirm returns the value of Confirm.
+func (s *AdminRoundRollbackRequest) GetConfirm() bool {
+	return s.Confirm
+}
+
+// SetGeneration sets the value of Generation.
+func (s *AdminRoundRollbackRequest) SetGeneration(val int64) {
+	s.Generation = val
+}
+
+// SetCurrentRound sets the value of CurrentRound.
+func (s *AdminRoundRollbackRequest) SetCurrentRound(val int32) {
+	s.CurrentRound = val
+}
+
+// SetRound sets the value of Round.
+func (s *AdminRoundRollbackRequest) SetRound(val int32) {
+	s.Round = val
+}
+
+// SetConfirm sets the value of Confirm.
+func (s *AdminRoundRollbackRequest) SetConfirm(val bool) {
+	s.Confirm = val
+}
+
 // Ref: #/components/schemas/AdminSession
 type AdminSession struct {
 	Status   AdminSessionStatus `json:"status"`
@@ -2790,6 +2878,9 @@ func (s *GameRuntimeStatus) SetResultsPending(val bool) {
 func (*GameRuntimeStatus) changeAdminGameStateRes() {
 }
 
+func (*GameRuntimeStatus) postAdminRoundRollbackRes() {
+}
+
 type GameRuntimeStatusPhase string
 
 const (
@@ -2890,6 +2981,16 @@ func (*GetAdminCheckerStatsBadRequest) getAdminCheckerStatsRes() {
 type GetAdminCheckerStatsForbidden ApiError
 
 func (*GetAdminCheckerStatsForbidden) getAdminCheckerStatsRes() {
+}
+
+type GetAdminRoundRollbackConflict ApiError
+
+func (*GetAdminRoundRollbackConflict) getAdminRoundRollbackRes() {
+}
+
+type GetAdminRoundRollbackForbidden ApiError
+
+func (*GetAdminRoundRollbackForbidden) getAdminRoundRollbackRes() {
 }
 
 type GetAdminTaskForbidden ApiError
@@ -4473,6 +4574,21 @@ func (s *ParticipantTeamTaskHistoryAdditional) init() ParticipantTeamTaskHistory
 		*s = m
 	}
 	return m
+}
+
+type PostAdminRoundRollbackBadRequest ApiError
+
+func (*PostAdminRoundRollbackBadRequest) postAdminRoundRollbackRes() {
+}
+
+type PostAdminRoundRollbackConflict ApiError
+
+func (*PostAdminRoundRollbackConflict) postAdminRoundRollbackRes() {
+}
+
+type PostAdminRoundRollbackForbidden ApiError
+
+func (*PostAdminRoundRollbackForbidden) postAdminRoundRollbackRes() {
 }
 
 // Ref: #/components/schemas/PublicEvent

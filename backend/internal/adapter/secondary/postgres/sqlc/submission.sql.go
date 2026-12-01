@@ -77,22 +77,29 @@ func (q *Queries) ApplySubmissionChanges(ctx context.Context, arg ApplySubmissio
 }
 
 const insertStolenFlags = `-- name: InsertStolenFlags :many
-INSERT INTO StolenFlags (attacker_id, flag_id, submit_time)
-SELECT $1, id, $2::TIMESTAMPTZ
-FROM UNNEST($3::UUID[]) AS flags(id)
+INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, applied_round)
+SELECT $1, id, $2::TIMESTAMPTZ,
+       $3::INTEGER
+FROM UNNEST($4::UUID[]) AS flags(id)
 ORDER BY id
 ON CONFLICT (flag_id, attacker_id) DO NOTHING
 RETURNING flag_id
 `
 
 type InsertStolenFlagsParams struct {
-	AttackerID uuid.UUID          `json:"attacker_id"`
-	ReceivedAt pgtype.Timestamptz `json:"received_at"`
-	FlagIds    []uuid.UUID        `json:"flag_ids"`
+	AttackerID   uuid.UUID          `json:"attacker_id"`
+	ReceivedAt   pgtype.Timestamptz `json:"received_at"`
+	AppliedRound int32              `json:"applied_round"`
+	FlagIds      []uuid.UUID        `json:"flag_ids"`
 }
 
 func (q *Queries) InsertStolenFlags(ctx context.Context, arg InsertStolenFlagsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, insertStolenFlags, arg.AttackerID, arg.ReceivedAt, arg.FlagIds)
+	rows, err := q.db.Query(ctx, insertStolenFlags,
+		arg.AttackerID,
+		arg.ReceivedAt,
+		arg.AppliedRound,
+		arg.FlagIds,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -116,19 +123,20 @@ WITH flag_changes AS (
     SELECT UNNEST($1::UUID[]) AS flag_id,
            UNNEST($2::DOUBLE PRECISION[]) AS attacker_delta
 ), inserted AS (
-    INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, attacker_delta)
+    INSERT INTO StolenFlags (attacker_id, flag_id, submit_time, attacker_delta, applied_round)
     SELECT $3::UUID, flag_id,
-           $4::TIMESTAMPTZ, attacker_delta
+           $4::TIMESTAMPTZ, attacker_delta,
+           $5::INTEGER
     FROM flag_changes
     ORDER BY flag_id
     ON CONFLICT (flag_id, attacker_id) DO NOTHING
     RETURNING flag_id
 ), score_changes AS (
-    SELECT UNNEST($5::UUID[]) AS team_id,
-           UNNEST($6::UUID[]) AS task_id,
-           UNNEST($7::INTEGER[]) AS stolen,
-           UNNEST($8::INTEGER[]) AS lost,
-           UNNEST($9::DOUBLE PRECISION[]) AS score
+    SELECT UNNEST($6::UUID[]) AS team_id,
+           UNNEST($7::UUID[]) AS task_id,
+           UNNEST($8::INTEGER[]) AS stolen,
+           UNNEST($9::INTEGER[]) AS lost,
+           UNNEST($10::DOUBLE PRECISION[]) AS score
 ), updated_scores AS (
     UPDATE TeamTasks AS task
     SET stolen = task.stolen + score_changes.stolen,
@@ -144,15 +152,16 @@ SELECT ARRAY(SELECT flag_id FROM inserted)::UUID[] AS flag_ids,
 `
 
 type InsertSubmissionChangesParams struct {
-	FlagIds    []uuid.UUID        `json:"flag_ids"`
-	Deltas     []float64          `json:"deltas"`
-	AttackerID uuid.UUID          `json:"attacker_id"`
-	ReceivedAt pgtype.Timestamptz `json:"received_at"`
-	TeamIds    []uuid.UUID        `json:"team_ids"`
-	TaskIds    []uuid.UUID        `json:"task_ids"`
-	Stolen     []int32            `json:"stolen"`
-	Lost       []int32            `json:"lost"`
-	Scores     []float64          `json:"scores"`
+	FlagIds      []uuid.UUID        `json:"flag_ids"`
+	Deltas       []float64          `json:"deltas"`
+	AttackerID   uuid.UUID          `json:"attacker_id"`
+	ReceivedAt   pgtype.Timestamptz `json:"received_at"`
+	AppliedRound int32              `json:"applied_round"`
+	TeamIds      []uuid.UUID        `json:"team_ids"`
+	TaskIds      []uuid.UUID        `json:"task_ids"`
+	Stolen       []int32            `json:"stolen"`
+	Lost         []int32            `json:"lost"`
+	Scores       []float64          `json:"scores"`
 }
 
 type InsertSubmissionChangesRow struct {
@@ -166,6 +175,7 @@ func (q *Queries) InsertSubmissionChanges(ctx context.Context, arg InsertSubmiss
 		arg.Deltas,
 		arg.AttackerID,
 		arg.ReceivedAt,
+		arg.AppliedRound,
 		arg.TeamIds,
 		arg.TaskIds,
 		arg.Stolen,

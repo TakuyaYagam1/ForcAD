@@ -274,6 +274,63 @@ func TestPublicHistoryIncludesOnlyCompletedRoundSnapshots(t *testing.T) {
 	}
 }
 
+func TestPublicHistoryUsesAppliedRoundWithoutNextDispatch(t *testing.T) {
+	pool, _ := testutil.Database(t)
+	ctx := t.Context()
+	store := postgres.NewGameStore(pool)
+
+	if _, err := store.Initialize(ctx, gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	teams, tasks := gameEntityIDs(ctx, t, store)
+	victim, attacker, task := teams[0], teams[1], tasks[0]
+
+	if _, err := pool.Exec(ctx, `
+		WITH planted AS (
+		    INSERT INTO Flags (team_id, task_id, round, flag, public_flag_data, private_flag_data)
+		    VALUES ($1, $3, 1, 'capture-before-round-start', '', '')
+		    RETURNING id
+		)
+		INSERT INTO StolenFlags (flag_id, attacker_id, submit_time, attacker_delta, applied_round)
+		SELECT id, $2::UUID, to_timestamp(1700000059), 13.5, 2 FROM planted`, victim, attacker, task); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO GameRoundSnapshots (round, round_start, snapshot, recovery_snapshot)
+		SELECT round, started, jsonb_build_object(
+		    'team_tasks', jsonb_build_array(jsonb_build_object('team_id', $1::UUID, 'task_id', $2::UUID))
+		), '{}'::JSONB
+		FROM (VALUES (1, 1700000000), (2, 1700000060)) AS rounds(round, started)`, victim, task); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO DispatchRuns (schedule_id, round, is_round, completed, round_start)
+		VALUES ('classic_rounds', 1, TRUE, TRUE, 1700000000), ('classic_rounds', 2, TRUE, TRUE, 1700000060)`); err != nil {
+		t.Fatal(err)
+	}
+
+	history, err := store.PublicHistory(ctx, victim, &task, nil)
+
+	if err != nil || len(history) != 2 {
+		t.Fatalf("history: %+v, %v", history, err)
+	}
+
+	current, previous := history[0], history[1]
+
+	if current.Round != 2 || current.RoundFlagsLost == nil || *current.RoundFlagsLost != 1 ||
+		current.RoundOpponentFP == nil || *current.RoundOpponentFP != 13.5 ||
+		len(current.RoundAttackers) != 1 || current.RoundAttackers[0].TeamID != attacker {
+		t.Fatalf("capture not attributed to applied round: %+v", current)
+	}
+
+	if previous.Round != 1 || previous.RoundFlagsLost == nil || *previous.RoundFlagsLost != 0 {
+		t.Fatalf("capture attributed to receipt round: %+v", previous)
+	}
+}
+
 func TestPublicHistoryPagesMatchingCompletedRounds(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	ctx := t.Context()
@@ -636,5 +693,380 @@ func TestConfirmedResetPreservesSchemaAndMigrationLedger(t *testing.T) {
 
 	if err != nil || len(teams) != len(document.Teams) || teams[0].Token != document.Teams[0].Token {
 		t.Fatalf("configured teams/tokens not restored: %v %v", teams, err)
+	}
+}
+
+func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
+	pool, _ := testutil.Database(t)
+	ctx := t.Context()
+	game := postgres.NewGameStore(pool)
+
+	if _, err := game.Initialize(ctx, gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	teams, tasks := gameEntityIDs(ctx, t, game)
+	repository := postgres.New(pool)
+	start := time.Now().Add(-2 * time.Minute).Truncate(time.Second)
+
+	if err := game.ChangeState(ctx, "start_final", nil, start); err != nil {
+		t.Fatal(err)
+	}
+
+	life, err := game.Lifecycle(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	generation := life.Session.Generation
+
+	request := func(at time.Time) domain.ScheduleRequest {
+		return domain.ScheduleRequest{
+			ScheduleID:    "classic_rounds",
+			At:            at,
+			StartAt:       start,
+			Interval:      time.Minute,
+			AdvancesRound: true,
+			Workflow:      domain.JobActionClassic,
+		}
+	}
+
+	finishRun := func(run *domain.DispatchRun, at time.Time) {
+		t.Helper()
+
+		if _, err := pool.Exec(ctx, `
+			UPDATE CheckerJobs
+			SET sent_at = COALESCE(sent_at, $2), finished_at = $2, result = '{}'::JSONB
+			WHERE run_id = $1 AND finished_at IS NULL`, run.ID, at); err != nil {
+			t.Fatal(err)
+		}
+
+		if finished, err := repository.Finish(ctx, run.ID, at); err != nil || !finished {
+			t.Fatalf("finish round %d run = %t, %v", run.Round, finished, err)
+		}
+	}
+
+	firstRun, err := repository.Prepare(ctx, request(start))
+
+	if err != nil || firstRun == nil || firstRun.Round != 1 {
+		t.Fatalf("prepare round one = %+v, %v", firstRun, err)
+	}
+
+	firstFlag, err := repository.Create(ctx, domain.Flag{
+		Value:  "round-one-flag",
+		TeamID: teams[1],
+		TaskID: tasks[0],
+		Round:  1,
+	}, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lateFirstRoundFlag, err := repository.Create(ctx, domain.Flag{
+		Value:  "late-round-one-flag",
+		TeamID: teams[1],
+		TaskID: tasks[0],
+		Round:  1,
+	}, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	results, err := repository.SubmitBatch(ctx, domain.FlagSubmission{
+		TeamID:     teams[0],
+		Values:     []string{firstFlag.Value},
+		Generation: generation,
+		ReceivedAt: start.Add(30 * time.Second),
+	})
+
+	if err != nil || len(results) != 1 || results[0].Err != nil {
+		t.Fatalf("capture in round one = %+v, %v", results, err)
+	}
+
+	firstDelta := results[0].Attack.AttackerDelta
+
+	if _, err := pool.Exec(ctx, `
+		UPDATE TeamTasks SET status = 103, checks = 4, checks_passed = 2,
+		    public_message = 'round one', private_message = 'round one detail',
+		    command = 'round one command'
+		WHERE team_id = $1 AND task_id = $2`, teams[0], tasks[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	var expectedCells string
+
+	if err := pool.QueryRow(ctx, `
+		SELECT COALESCE(jsonb_agg(to_jsonb(cell) ORDER BY cell.team_id, cell.task_id), '[]'::JSONB)::TEXT
+		FROM TeamTasks AS cell`).Scan(&expectedCells); err != nil {
+		t.Fatal(err)
+	}
+
+	finishRun(firstRun, start.Add(55*time.Second))
+	secondRun, err := repository.Prepare(ctx, request(start.Add(time.Minute)))
+
+	if err != nil || secondRun == nil || secondRun.Round != 2 {
+		t.Fatalf("prepare round two = %+v, %v", secondRun, err)
+	}
+
+	secondFlag, err := repository.Create(ctx, domain.Flag{
+		Value:  "round-two-flag",
+		TeamID: teams[1],
+		TaskID: tasks[0],
+		Round:  2,
+	}, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	results, err = repository.SubmitBatch(ctx, domain.FlagSubmission{
+		TeamID:     teams[0],
+		Values:     []string{secondFlag.Value},
+		Generation: generation,
+		ReceivedAt: start.Add(75 * time.Second),
+	})
+
+	if err != nil || len(results) != 1 || results[0].Err != nil {
+		t.Fatalf("capture in round two = %+v, %v", results, err)
+	}
+
+	lateResults, err := repository.SubmitBatch(ctx, domain.FlagSubmission{
+		TeamID:     teams[0],
+		Values:     []string{lateFirstRoundFlag.Value},
+		Generation: generation,
+		ReceivedAt: start.Add(76 * time.Second),
+	})
+
+	if err != nil || len(lateResults) != 1 || lateResults[0].Err != nil {
+		t.Fatalf("capture of prior-round flag during round two = %+v, %v", lateResults, err)
+	}
+
+	var lateAppliedRound int32
+
+	if err := pool.QueryRow(ctx, `SELECT applied_round FROM StolenFlags WHERE flag_id = $1`, lateFirstRoundFlag.ID).
+		Scan(&lateAppliedRound); err != nil || lateAppliedRound != 2 {
+		t.Fatalf("prior-round flag applied round = %d, %v", lateAppliedRound, err)
+	}
+
+	thirdFlag, err := repository.Create(ctx, domain.Flag{
+		Value:  "round-three-flag",
+		TeamID: teams[1],
+		TaskID: tasks[0],
+		Round:  3,
+	}, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := repository.CreateAnnouncement(ctx, "Rollback", "Keep this message.", "admin"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO TeamTasksLog(team_id, task_id, round, status, public_message)
+		VALUES ($1, $2, 2, 103, 'canceled history')`, teams[0], tasks[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO CheckerActionLogs(team_id, task_id, round, action, stage, started_at, finished_at,
+		    duration_ms, status)
+		VALUES ($1, $2, 2, 'check', 'classic', $3, $3, 10, 101)`,
+		teams[0], tasks[0], start.Add(70*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	finishRun(secondRun, start.Add(115*time.Second))
+	thirdRun, err := repository.Prepare(ctx, request(start.Add(2*time.Minute)))
+
+	if err != nil || thirdRun == nil || thirdRun.Round != 3 {
+		t.Fatalf("prepare round three = %+v, %v", thirdRun, err)
+	}
+
+	pausedAt := start.Add(121 * time.Second)
+
+	if err := game.ChangeState(ctx, "pause", &generation, pausedAt); err != nil {
+		t.Fatal(err)
+	}
+
+	preview, err := game.RoundRollbackPreview(ctx)
+
+	if err != nil || preview.Generation != generation || preview.CurrentRound != 3 ||
+		len(preview.AvailableRounds) != 2 || preview.AvailableRounds[0] != 2 || preview.AvailableRounds[1] != 1 {
+		t.Fatalf("round rollback preview = %+v, %v", preview, err)
+	}
+
+	if _, err := game.RollbackRound(ctx, domain.RoundRollbackRequest{
+		Generation:   generation - 1,
+		CurrentRound: 3,
+		Round:        1,
+	}); !errors.Is(err, domain.ErrRoundRollbackConflict) {
+		t.Fatalf("stale rollback request error = %v, want conflict", err)
+	}
+
+	rollback := domain.RoundRollbackRequest{
+		Generation:   generation,
+		CurrentRound: 3,
+		Round:        1,
+	}
+
+	if _, err := game.RollbackRound(ctx, rollback); !errors.Is(err, domain.ErrRoundRollbackConflict) {
+		t.Fatalf("rollback with unfinished round jobs error = %v, want conflict", err)
+	}
+
+	finishRun(thirdRun, start.Add(122*time.Second))
+	checkID := uuid.NewV7()
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO CheckerJobs(id, run_id, round, payload, action, team_id, task_id,
+		    sent_at, claim_token, claim_deadline_at)
+		VALUES ($1, $2, 3, $3::JSONB, 'check_only', $4, $5,
+		    clock_timestamp(), 'active-lease', clock_timestamp() + interval '1 minute')`,
+		checkID, thirdRun.ID, `{"generation":1,"workflow":"check_only"}`, teams[0], tasks[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := game.RollbackRound(ctx, rollback); !errors.Is(err, domain.ErrRoundRollbackConflict) {
+		t.Fatalf("rollback with a live extra-check lease error = %v, want conflict", err)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE CheckerJobs SET claim_token = NULL, claim_deadline_at = NULL WHERE id = $1`, checkID); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := game.RollbackRound(ctx, rollback)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if status.Round != 1 || status.Generation != generation+1 || status.Phase != "paused" {
+		t.Fatalf("rollback runtime status = %+v", status)
+	}
+
+	life, err = game.Lifecycle(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !life.Config.GameRunning || life.Config.RealRound != 1 || life.Session.ResetPending ||
+		life.Session.PausedAt == nil || life.Session.Generation != generation+1 {
+		t.Fatalf("rollback changed active lifecycle unexpectedly: %+v", life)
+	}
+
+	var restoredCells string
+
+	if err := pool.QueryRow(ctx, `
+		SELECT COALESCE(jsonb_agg(to_jsonb(cell) ORDER BY cell.team_id, cell.task_id), '[]'::JSONB)::TEXT
+		FROM TeamTasks AS cell`).Scan(&restoredCells); err != nil {
+		t.Fatal(err)
+	}
+
+	if restoredCells != expectedCells {
+		t.Fatalf("restored team tasks differ from round one checkpoint:\n got %s\nwant %s", restoredCells, expectedCells)
+	}
+
+	var futureFlags, futureCaptures, futureJobs, futureRuns, futureTaskLogs, futureCheckerLogs, futureSnapshots, announcements int
+
+	if err := pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM Flags WHERE round > 1),
+		       (SELECT count(*) FROM StolenFlags WHERE applied_round > 1),
+		       (SELECT count(*) FROM CheckerJobs WHERE round > 1),
+		       (SELECT count(*) FROM DispatchRuns WHERE round > 1),
+		       (SELECT count(*) FROM TeamTasksLog WHERE round > 1),
+		       (SELECT count(*) FROM CheckerActionLogs WHERE round > 1),
+		       (SELECT count(*) FROM GameRoundSnapshots WHERE round > 1),
+		       (SELECT count(*) FROM PublicAnnouncements)`).Scan(
+		&futureFlags, &futureCaptures, &futureJobs, &futureRuns, &futureTaskLogs, &futureCheckerLogs, &futureSnapshots, &announcements,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if futureFlags != 0 || futureCaptures != 0 || futureJobs != 0 || futureRuns != 0 ||
+		futureTaskLogs != 0 || futureCheckerLogs != 0 || futureSnapshots != 0 || announcements != 1 {
+		t.Fatalf("rollback cleanup: flags=%d captures=%d jobs=%d runs=%d task_logs=%d checker_logs=%d snapshots=%d announcements=%d",
+			futureFlags, futureCaptures, futureJobs, futureRuns, futureTaskLogs, futureCheckerLogs, futureSnapshots, announcements)
+	}
+
+	public, err := game.PublicHistory(ctx, teams[0], &tasks[0], nil)
+
+	if err != nil || len(public) != 1 || public[0].Round != 1 ||
+		public[0].RoundFlagsCaptured == nil || *public[0].RoundFlagsCaptured != 1 ||
+		public[0].RoundFPGained == nil || *public[0].RoundFPGained != firstDelta {
+		t.Fatalf("rewound round one public history = %+v, %v", public, err)
+	}
+
+	resumeAt := pausedAt.Add(time.Second)
+
+	if err := game.ChangeState(ctx, "resume", new(generation+1), resumeAt); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := repository.SubmitBatch(ctx, domain.FlagSubmission{
+		TeamID:     teams[0],
+		Values:     []string{lateFirstRoundFlag.Value},
+		Generation: generation + 1,
+		ReceivedAt: resumeAt,
+	}); !errors.Is(err, domain.ErrGameUnavailable) {
+		t.Fatalf("submission before the next dispatch = %v, want unavailable", err)
+	}
+
+	replayedAt := resumeAt.Add(time.Second)
+	replayedRun, err := repository.Prepare(ctx, request(replayedAt))
+
+	if err != nil || replayedRun == nil || replayedRun.Round != 2 || replayedRun.Generation != generation+1 {
+		t.Fatalf("replay first round after rollback = %+v, %v", replayedRun, err)
+	}
+
+	var replayGeneration int64
+
+	if err := pool.QueryRow(ctx, `SELECT (payload->>'generation')::BIGINT FROM CheckerJobs WHERE run_id = $1 LIMIT 1`, replayedRun.ID).
+		Scan(&replayGeneration); err != nil {
+		t.Fatal(err)
+	}
+
+	if replayGeneration != generation+1 {
+		t.Fatalf("replay job generation = %d, want %d", replayGeneration, generation+1)
+	}
+
+	if _, err := repository.Create(ctx, domain.Flag{
+		Value:  "fresh-round-two-flag",
+		TeamID: teams[1],
+		TaskID: tasks[0],
+		Round:  2,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := repository.SubmitBatch(ctx, domain.FlagSubmission{
+		TeamID:     teams[0],
+		Values:     []string{firstFlag.Value},
+		Generation: generation,
+		ReceivedAt: replayedAt,
+	}); !errors.Is(err, domain.ErrGameUnavailable) {
+		t.Fatalf("old-generation submission error = %v, want unavailable", err)
+	}
+
+	var oldFlagExists bool
+
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM Flags WHERE id = $1)`, secondFlag.ID).Scan(&oldFlagExists); err != nil {
+		t.Fatal(err)
+	}
+
+	if oldFlagExists {
+		t.Fatalf("future flag %s survived rollback", secondFlag.Value)
+	}
+
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM Flags WHERE id = $1)`, thirdFlag.ID).Scan(&oldFlagExists); err != nil {
+		t.Fatal(err)
+	}
+
+	if oldFlagExists {
+		t.Fatalf("round three flag %s survived rollback", thirdFlag.Value)
 	}
 }

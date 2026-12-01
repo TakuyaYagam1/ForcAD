@@ -193,6 +193,18 @@ type RuntimeStatus struct {
 	ResultsPending   bool      `json:"results_pending"`
 }
 
+type RoundRollbackPreview struct {
+	Generation      int64
+	CurrentRound    int32
+	AvailableRounds []int32
+}
+
+type RoundRollbackRequest struct {
+	Generation   int64
+	CurrentRound int32
+	Round        int32
+}
+
 type Scoreboard struct {
 	State   GameState     `json:"state"`
 	Teams   []PublicTeam  `json:"teams"`

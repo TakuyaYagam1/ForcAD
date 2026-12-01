@@ -69,15 +69,16 @@ func (b *attackBatch) applyPredicted(ctx context.Context, queries *sqlc.Queries,
 
 	changes := prediction.changes
 	row, err := queries.InsertSubmissionChanges(ctx, sqlc.InsertSubmissionChangesParams{
-		AttackerID: b.submission.TeamID,
-		ReceivedAt: timestamp(b.submission.ReceivedAt),
-		FlagIds:    changes.FlagIds,
-		Deltas:     changes.Deltas,
-		TeamIds:    changes.TeamIds,
-		TaskIds:    changes.TaskIds,
-		Stolen:     changes.Stolen,
-		Lost:       changes.Lost,
-		Scores:     changes.Scores,
+		AttackerID:   b.submission.TeamID,
+		ReceivedAt:   timestamp(b.submission.ReceivedAt),
+		AppliedRound: b.state.game.RealRound,
+		FlagIds:      changes.FlagIds,
+		Deltas:       changes.Deltas,
+		TeamIds:      changes.TeamIds,
+		TaskIds:      changes.TaskIds,
+		Stolen:       changes.Stolen,
+		Lost:         changes.Lost,
+		Scores:       changes.Scores,
 	})
 
 	if err != nil {

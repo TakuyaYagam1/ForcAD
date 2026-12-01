@@ -105,6 +105,8 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 				('tasks', 'id', 'uuid'),
 				('flags', 'id', 'uuid'), ('flags', 'team_id', 'uuid'), ('flags', 'task_id', 'uuid'),
 				('stolenflags', 'flag_id', 'uuid'), ('stolenflags', 'attacker_id', 'uuid'),
+				('stolenflags', 'applied_round', 'integer'),
+				('gameroundsnapshots', 'recovery_snapshot', 'jsonb'),
 				('teamtasks', 'team_id', 'uuid'), ('teamtasks', 'task_id', 'uuid'),
 				('teamtaskslog', 'id', 'uuid'), ('teamtaskslog', 'team_id', 'uuid'), ('teamtaskslog', 'task_id', 'uuid'),
 				('dispatchruns', 'id', 'uuid'),
@@ -152,6 +154,16 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 
 		if !npcIndexExists {
 			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing teams_single_npc; initialize a fresh database", location)
+		}
+
+		var appliedRoundIndexExists bool
+
+		if err := database.QueryRowContext(ctx, `SELECT to_regclass('idx_stolenflags_applied_round') IS NOT NULL`).Scan(&appliedRoundIndexExists); err != nil {
+			return fmt.Errorf("%s - inspect applied-round index: %w", location, err)
+		}
+
+		if !appliedRoundIndexExists {
+			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing idx_stolenflags_applied_round; initialize a fresh database", location)
 		}
 
 		return nil

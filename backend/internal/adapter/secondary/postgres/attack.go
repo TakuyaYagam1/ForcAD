@@ -98,7 +98,7 @@ func lockSubmissionState(ctx context.Context, queries *sqlc.Queries, submission 
 		phaseStart = session.FinalStart
 	}
 
-	if !game.GameRunning || session.ResetPending || session.PausedAt.Valid ||
+	if !game.GameRunning || session.ResetPending || session.PausedAt.Valid || session.ReplayPending ||
 		session.Generation != submission.Generation || submission.ReceivedAt.IsZero() ||
 		(phaseStart.Valid && submission.ReceivedAt.Before(phaseStart.Time)) {
 		return submissionState{}, fmt.Errorf("%s - validate game availability: %w", location, domain.ErrGameUnavailable)

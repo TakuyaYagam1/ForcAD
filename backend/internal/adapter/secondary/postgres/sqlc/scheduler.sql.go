@@ -46,6 +46,36 @@ func (q *Queries) CancelPracticeOutbox(ctx context.Context, at pgtype.Timestampt
 	return err
 }
 
+const clearRoundRollbackScheduleCursors = `-- name: ClearRoundRollbackScheduleCursors :exec
+DELETE FROM ScheduleHistory
+WHERE id IN ('classic_rounds', 'blitz_rounds')
+   OR id LIKE 'blitz_check_gets_task_%'
+`
+
+func (q *Queries) ClearRoundRollbackScheduleCursors(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearRoundRollbackScheduleCursors)
+	return err
+}
+
+const completeRoundRollbackRuns = `-- name: CompleteRoundRollbackRuns :execrows
+UPDATE DispatchRuns AS run
+SET completed = TRUE
+WHERE run.round <= $1
+  AND NOT run.completed
+  AND NOT EXISTS (
+      SELECT 1 FROM CheckerJobs AS job
+      WHERE job.run_id = run.id AND job.finished_at IS NULL
+  )
+`
+
+func (q *Queries) CompleteRoundRollbackRuns(ctx context.Context, round int32) (int64, error) {
+	result, err := q.db.Exec(ctx, completeRoundRollbackRuns, round)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createSchedulerRun = `-- name: CreateSchedulerRun :one
 INSERT INTO DispatchRuns (
     id, schedule_id, round, is_round, round_start, snapshot,
@@ -172,6 +202,81 @@ func (q *Queries) DeletePracticeStolenFlags(ctx context.Context) error {
 	return err
 }
 
+const deleteRoundRollbackCaptures = `-- name: DeleteRoundRollbackCaptures :exec
+DELETE FROM StolenFlags AS stolen
+USING Flags AS flag
+WHERE stolen.flag_id = flag.id
+  AND (stolen.applied_round > $1 OR flag.round > $1)
+`
+
+func (q *Queries) DeleteRoundRollbackCaptures(ctx context.Context, round *int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackCaptures, round)
+	return err
+}
+
+const deleteRoundRollbackCheckerLogs = `-- name: DeleteRoundRollbackCheckerLogs :exec
+DELETE FROM CheckerActionLogs WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackCheckerLogs(ctx context.Context, round int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackCheckerLogs, round)
+	return err
+}
+
+const deleteRoundRollbackFlags = `-- name: DeleteRoundRollbackFlags :exec
+DELETE FROM Flags WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackFlags(ctx context.Context, round int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackFlags, round)
+	return err
+}
+
+const deleteRoundRollbackJobs = `-- name: DeleteRoundRollbackJobs :exec
+DELETE FROM CheckerJobs WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackJobs(ctx context.Context, round int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackJobs, round)
+	return err
+}
+
+const deleteRoundRollbackRuns = `-- name: DeleteRoundRollbackRuns :exec
+DELETE FROM DispatchRuns WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackRuns(ctx context.Context, round int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackRuns, round)
+	return err
+}
+
+const deleteRoundRollbackScheduleHistory = `-- name: DeleteRoundRollbackScheduleHistory :exec
+DELETE FROM ScheduleHistory
+`
+
+func (q *Queries) DeleteRoundRollbackScheduleHistory(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackScheduleHistory)
+	return err
+}
+
+const deleteRoundRollbackSnapshots = `-- name: DeleteRoundRollbackSnapshots :exec
+DELETE FROM GameRoundSnapshots WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackSnapshots(ctx context.Context, round int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackSnapshots, round)
+	return err
+}
+
+const deleteRoundRollbackTaskLogs = `-- name: DeleteRoundRollbackTaskLogs :exec
+DELETE FROM TeamTasksLog WHERE round > $1
+`
+
+func (q *Queries) DeleteRoundRollbackTaskLogs(ctx context.Context, round *int32) error {
+	_, err := q.db.Exec(ctx, deleteRoundRollbackTaskLogs, round)
+	return err
+}
+
 const expiredSchedulerJobs = `-- name: ExpiredSchedulerJobs :many
 SELECT id
 FROM CheckerJobs
@@ -209,6 +314,27 @@ func (q *Queries) ExpiredSchedulerJobs(ctx context.Context, arg ExpiredScheduler
 	return items, nil
 }
 
+const getRoundRollbackSnapshot = `-- name: GetRoundRollbackSnapshot :one
+SELECT round, snapshot, recovery_snapshot
+FROM GameRoundSnapshots
+WHERE round = $1
+  AND jsonb_typeof(recovery_snapshot -> 'team_tasks') = 'array'
+  AND jsonb_typeof(recovery_snapshot -> 'schedule_history') = 'array'
+`
+
+type GetRoundRollbackSnapshotRow struct {
+	Round            int32  `json:"round"`
+	Snapshot         []byte `json:"snapshot"`
+	RecoverySnapshot []byte `json:"recovery_snapshot"`
+}
+
+func (q *Queries) GetRoundRollbackSnapshot(ctx context.Context, round int32) (GetRoundRollbackSnapshotRow, error) {
+	row := q.db.QueryRow(ctx, getRoundRollbackSnapshot, round)
+	var i GetRoundRollbackSnapshotRow
+	err := row.Scan(&i.Round, &i.Snapshot, &i.RecoverySnapshot)
+	return i, err
+}
+
 const getSchedulerLastRun = `-- name: GetSchedulerLastRun :one
 SELECT last_run
 FROM ScheduleHistory
@@ -220,6 +346,29 @@ func (q *Queries) GetSchedulerLastRun(ctx context.Context, scheduleID string) (p
 	var last_run pgtype.Timestamptz
 	err := row.Scan(&last_run)
 	return last_run, err
+}
+
+const getSchedulerRecoverySnapshot = `-- name: GetSchedulerRecoverySnapshot :one
+SELECT jsonb_build_object(
+    'team_tasks', COALESCE((
+        SELECT jsonb_agg(to_jsonb(cell) ORDER BY cell.team_id, cell.task_id)
+        FROM TeamTasks AS cell
+    ), '[]'::JSONB),
+    'schedule_history', COALESCE((
+        SELECT jsonb_agg(to_jsonb(schedule) ORDER BY schedule.id)
+        FROM ScheduleHistory AS schedule
+    ), '[]'::JSONB),
+    'current_round_time', session.current_round_time
+)::TEXT AS recovery_snapshot
+FROM GameSession AS session
+WHERE session.id = 1
+`
+
+func (q *Queries) GetSchedulerRecoverySnapshot(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getSchedulerRecoverySnapshot)
+	var recovery_snapshot string
+	err := row.Scan(&recovery_snapshot)
+	return recovery_snapshot, err
 }
 
 const getSchedulerTeamTaskSnapshot = `-- name: GetSchedulerTeamTaskSnapshot :one
@@ -238,6 +387,26 @@ func (q *Queries) GetSchedulerTeamTaskSnapshot(ctx context.Context) (string, err
 	var snapshot string
 	err := row.Scan(&snapshot)
 	return snapshot, err
+}
+
+const hasBlockingRoundRollbackJobs = `-- name: HasBlockingRoundRollbackJobs :one
+SELECT EXISTS (
+    SELECT 1
+    FROM CheckerJobs
+    WHERE finished_at IS NULL
+      AND (
+          round <= $1
+          OR action IS DISTINCT FROM 'check_only'
+          OR (claim_token IS NOT NULL AND claim_deadline_at > clock_timestamp())
+      )
+)::BOOLEAN AS blocked
+`
+
+func (q *Queries) HasBlockingRoundRollbackJobs(ctx context.Context, round int32) (bool, error) {
+	row := q.db.QueryRow(ctx, hasBlockingRoundRollbackJobs, round)
+	var blocked bool
+	err := row.Scan(&blocked)
+	return blocked, err
 }
 
 const hasSchedulerJobsThroughRound = `-- name: HasSchedulerJobsThroughRound :one
@@ -268,19 +437,28 @@ func (q *Queries) HasUnfinishedSchedulerJobs(ctx context.Context) (bool, error) 
 }
 
 const insertCompletedRoundSnapshot = `-- name: InsertCompletedRoundSnapshot :execrows
-INSERT INTO GameRoundSnapshots (round, round_start, snapshot)
-VALUES ($1, $2, $3::JSONB)
+INSERT INTO GameRoundSnapshots (round, round_start, snapshot, recovery_snapshot)
+VALUES (
+    $1, $2, $3::JSONB,
+    $4::JSONB
+)
 ON CONFLICT (round) DO NOTHING
 `
 
 type InsertCompletedRoundSnapshotParams struct {
-	Round      int32   `json:"round"`
-	RoundStart float64 `json:"round_start"`
-	Snapshot   []byte  `json:"snapshot"`
+	Round            int32   `json:"round"`
+	RoundStart       float64 `json:"round_start"`
+	Snapshot         []byte  `json:"snapshot"`
+	RecoverySnapshot []byte  `json:"recovery_snapshot"`
 }
 
 func (q *Queries) InsertCompletedRoundSnapshot(ctx context.Context, arg InsertCompletedRoundSnapshotParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertCompletedRoundSnapshot, arg.Round, arg.RoundStart, arg.Snapshot)
+	result, err := q.db.Exec(ctx, insertCompletedRoundSnapshot,
+		arg.Round,
+		arg.RoundStart,
+		arg.Snapshot,
+		arg.RecoverySnapshot,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -414,12 +592,24 @@ func (q *Queries) LockSchedulerGame(ctx context.Context) (LockSchedulerGameRow, 
 }
 
 const lockSchedulerSession = `-- name: LockSchedulerSession :one
-SELECT practice_start, final_start, reset_pending, generation, paused_at,
-       paused_seconds, schedule_paused_seconds, round_started_at,
-       snapshot_round, snapshot, current_round_time
-FROM GameSession
-WHERE id = 1
-FOR UPDATE
+SELECT session.practice_start, session.final_start, session.reset_pending,
+       session.generation, session.paused_at, session.paused_seconds,
+       session.schedule_paused_seconds, session.round_started_at,
+       session.snapshot_round, session.snapshot, session.current_round_time,
+       COALESCE((
+           COALESCE(game.game_running, FALSE)
+           AND NOT session.reset_pending
+           AND session.snapshot_round = game.real_round
+           AND EXISTS (
+               SELECT 1 FROM GameRoundSnapshots AS snapshot
+               WHERE snapshot.round = game.real_round
+                 AND snapshot.recovery_snapshot IS NOT NULL
+           )
+       ), FALSE)::BOOLEAN AS replay_pending
+FROM GameSession AS session
+JOIN GameConfig AS game ON game.id = session.id
+WHERE session.id = 1
+FOR UPDATE OF session
 `
 
 type LockSchedulerSessionRow struct {
@@ -434,6 +624,7 @@ type LockSchedulerSessionRow struct {
 	SnapshotRound         *int32             `json:"snapshot_round"`
 	Snapshot              []byte             `json:"snapshot"`
 	CurrentRoundTime      *int32             `json:"current_round_time"`
+	ReplayPending         bool               `json:"replay_pending"`
 }
 
 func (q *Queries) LockSchedulerSession(ctx context.Context) (LockSchedulerSessionRow, error) {
@@ -451,6 +642,7 @@ func (q *Queries) LockSchedulerSession(ctx context.Context) (LockSchedulerSessio
 		&i.SnapshotRound,
 		&i.Snapshot,
 		&i.CurrentRoundTime,
+		&i.ReplayPending,
 	)
 	return i, err
 }
@@ -591,6 +783,75 @@ func (q *Queries) PendingSchedulerRun(ctx context.Context, scheduleID string) (D
 	return i, err
 }
 
+const readRoundRollbackPreview = `-- name: ReadRoundRollbackPreview :one
+SELECT session.generation,
+       COALESCE(game.real_round, 0)::INTEGER AS current_round,
+       COALESCE(
+           array_agg(snapshot.round ORDER BY snapshot.round DESC) FILTER (
+               WHERE snapshot.round < COALESCE(game.real_round, 0)
+                 AND (game.rounds IS NULL OR snapshot.round < game.rounds)
+                 AND jsonb_typeof(snapshot.recovery_snapshot -> 'team_tasks') = 'array'
+                 AND jsonb_typeof(snapshot.recovery_snapshot -> 'schedule_history') = 'array'
+           ),
+           ARRAY[]::INTEGER[]
+       )::INTEGER[] AS available_rounds
+FROM GameConfig AS game
+JOIN GameSession AS session ON session.id = game.id
+LEFT JOIN GameRoundSnapshots AS snapshot
+    ON snapshot.round > 0 AND snapshot.round < COALESCE(game.real_round, 0)
+WHERE game.id = 1
+  AND COALESCE(game.game_running, FALSE)
+  AND COALESCE(game.real_round, 0) > 0
+  AND session.paused_at IS NOT NULL
+  AND NOT session.reset_pending
+GROUP BY session.generation, game.real_round
+`
+
+type ReadRoundRollbackPreviewRow struct {
+	Generation      int64   `json:"generation"`
+	CurrentRound    int32   `json:"current_round"`
+	AvailableRounds []int32 `json:"available_rounds"`
+}
+
+func (q *Queries) ReadRoundRollbackPreview(ctx context.Context) (ReadRoundRollbackPreviewRow, error) {
+	row := q.db.QueryRow(ctx, readRoundRollbackPreview)
+	var i ReadRoundRollbackPreviewRow
+	err := row.Scan(&i.Generation, &i.CurrentRound, &i.AvailableRounds)
+	return i, err
+}
+
+const rebaseRoundRollbackBlitzSchedules = `-- name: RebaseRoundRollbackBlitzSchedules :exec
+INSERT INTO ScheduleHistory (id, last_run)
+SELECT 'blitz_check_gets_task_' || task.id::TEXT,
+       session.paused_at - session.schedule_paused_seconds * INTERVAL '1 second'
+FROM Tasks AS task
+JOIN GameConfig AS game ON game.id = 1 AND COALESCE(game.mode, 'classic') = 'blitz'
+JOIN GameSession AS session ON session.id = 1 AND session.paused_at IS NOT NULL
+WHERE task.active AND task.get_period >= 0
+ON CONFLICT (id) DO UPDATE SET last_run = EXCLUDED.last_run
+`
+
+func (q *Queries) RebaseRoundRollbackBlitzSchedules(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, rebaseRoundRollbackBlitzSchedules)
+	return err
+}
+
+const rebaseRoundRollbackScheduleCursor = `-- name: RebaseRoundRollbackScheduleCursor :exec
+INSERT INTO ScheduleHistory (id, last_run)
+SELECT CASE WHEN COALESCE(game.mode, 'classic') = 'blitz' THEN 'blitz_rounds' ELSE 'classic_rounds' END,
+       session.paused_at - session.schedule_paused_seconds * INTERVAL '1 second'
+           - $1::DOUBLE PRECISION * INTERVAL '1 second'
+FROM GameConfig AS game
+JOIN GameSession AS session ON session.id = game.id
+WHERE game.id = 1 AND session.paused_at IS NOT NULL
+ON CONFLICT (id) DO UPDATE SET last_run = EXCLUDED.last_run
+`
+
+func (q *Queries) RebaseRoundRollbackScheduleCursor(ctx context.Context, roundTime float64) error {
+	_, err := q.db.Exec(ctx, rebaseRoundRollbackScheduleCursor, roundTime)
+	return err
+}
+
 const resetPracticeGame = `-- name: ResetPracticeGame :exec
 UPDATE GameConfig SET real_round = 0, game_running = FALSE WHERE id = 1
 `
@@ -625,6 +886,95 @@ WHERE task.id = cell.task_id
 func (q *Queries) ResetPracticeTeamTasks(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, resetPracticeTeamTasks)
 	return err
+}
+
+const restoreRoundRollbackScheduleHistory = `-- name: RestoreRoundRollbackScheduleHistory :execrows
+INSERT INTO ScheduleHistory (id, last_run)
+SELECT entries.entry->>'id', (entries.entry->>'last_run')::TIMESTAMPTZ
+FROM jsonb_array_elements($1::JSONB -> 'schedule_history') AS entries(entry)
+ON CONFLICT (id) DO UPDATE SET last_run = EXCLUDED.last_run
+`
+
+func (q *Queries) RestoreRoundRollbackScheduleHistory(ctx context.Context, recoverySnapshot []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreRoundRollbackScheduleHistory, recoverySnapshot)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreRoundRollbackSession = `-- name: RestoreRoundRollbackSession :execrows
+UPDATE GameSession
+SET generation = generation + 1,
+    round_started_at = paused_at - (
+        paused_seconds + $1::INTEGER
+    ) * INTERVAL '1 second',
+    current_round_time = $1::INTEGER,
+    snapshot_round = $2,
+    snapshot = $3::JSONB
+WHERE id = 1
+  AND generation = $4
+  AND paused_at IS NOT NULL
+  AND NOT reset_pending
+`
+
+type RestoreRoundRollbackSessionParams struct {
+	RoundTime  int32  `json:"round_time"`
+	Round      *int32 `json:"round"`
+	Snapshot   []byte `json:"snapshot"`
+	Generation int64  `json:"generation"`
+}
+
+func (q *Queries) RestoreRoundRollbackSession(ctx context.Context, arg RestoreRoundRollbackSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreRoundRollbackSession,
+		arg.RoundTime,
+		arg.Round,
+		arg.Snapshot,
+		arg.Generation,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreRoundTeamTasks = `-- name: RestoreRoundTeamTasks :execrows
+WITH checkpoint AS (
+    SELECT (entries.entry->>'team_id')::UUID AS team_id,
+           (entries.entry->>'task_id')::UUID AS task_id,
+           (entries.entry->>'status')::INTEGER AS status,
+           (entries.entry->>'stolen')::INTEGER AS stolen,
+           (entries.entry->>'lost')::INTEGER AS lost,
+           (entries.entry->>'score')::DOUBLE PRECISION AS score,
+           (entries.entry->>'checks')::INTEGER AS checks,
+           (entries.entry->>'checks_passed')::INTEGER AS checks_passed,
+           entries.entry->>'public_message' AS public_message,
+           entries.entry->>'private_message' AS private_message,
+           entries.entry->>'command' AS command
+    FROM jsonb_array_elements($1::JSONB -> 'team_tasks') AS entries(entry)
+)
+UPDATE TeamTasks AS current
+SET status = CASE WHEN checkpoint.task_id IS NULL THEN -1 ELSE checkpoint.status END,
+    stolen = CASE WHEN checkpoint.task_id IS NULL THEN 0 ELSE checkpoint.stolen END,
+    lost = CASE WHEN checkpoint.task_id IS NULL THEN 0 ELSE checkpoint.lost END,
+    score = CASE WHEN checkpoint.task_id IS NULL THEN COALESCE(task.default_score, 0) ELSE checkpoint.score END,
+    checks = CASE WHEN checkpoint.task_id IS NULL THEN 0 ELSE checkpoint.checks END,
+    checks_passed = CASE WHEN checkpoint.task_id IS NULL THEN 0 ELSE checkpoint.checks_passed END,
+    public_message = CASE WHEN checkpoint.task_id IS NULL THEN '' ELSE checkpoint.public_message END,
+    private_message = CASE WHEN checkpoint.task_id IS NULL THEN '' ELSE checkpoint.private_message END,
+    command = CASE WHEN checkpoint.task_id IS NULL THEN '' ELSE checkpoint.command END
+FROM TeamTasks AS previous
+JOIN Tasks AS task ON task.id = previous.task_id
+LEFT JOIN checkpoint ON checkpoint.team_id = previous.team_id AND checkpoint.task_id = previous.task_id
+WHERE current.team_id = previous.team_id AND current.task_id = previous.task_id
+`
+
+func (q *Queries) RestoreRoundTeamTasks(ctx context.Context, recoverySnapshot []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreRoundTeamTasks, recoverySnapshot)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const saveSchedulerRoundRuntime = `-- name: SaveSchedulerRoundRuntime :execrows

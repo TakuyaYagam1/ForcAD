@@ -118,6 +118,12 @@ type Handler interface {
 	//
 	// GET /api/v1/admin/metrics
 	GetAdminMetrics(ctx context.Context) (Metrics, error)
+	// GetAdminRoundRollback implements getAdminRoundRollback operation.
+	//
+	// List completed rounds available for rollback.
+	//
+	// GET /api/v1/admin/game/round-rollback/
+	GetAdminRoundRollback(ctx context.Context) (GetAdminRoundRollbackRes, error)
 	// GetAdminSessionStatus implements getAdminSessionStatus operation.
 	//
 	// Returns the session-bound CSRF token for administrative mutations. Responses are Cache-Control
@@ -262,6 +268,13 @@ type Handler interface {
 	//
 	// GET /api/v1/events/ws
 	OpenEventStream(ctx context.Context) (*OpenEventStreamSwitchingProtocols, error)
+	// PostAdminRoundRollback implements postAdminRoundRollback operation.
+	//
+	// Requires confirmation and a matching paused game generation and current round. The game stays paused
+	// until explicitly resumed.
+	//
+	// POST /api/v1/admin/game/round-rollback/
+	PostAdminRoundRollback(ctx context.Context, req *AdminRoundRollbackRequest) (PostAdminRoundRollbackRes, error)
 	// RestoreAdminBackup implements restoreAdminBackup operation.
 	//
 	// Restore replaces seeded data on a board that has not hosted a game and has no announcements. Running

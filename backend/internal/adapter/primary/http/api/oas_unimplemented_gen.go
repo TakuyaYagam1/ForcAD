@@ -188,6 +188,15 @@ func (UnimplementedHandler) GetAdminMetrics(ctx context.Context) (r Metrics, _ e
 	return r, ht.ErrNotImplemented
 }
 
+// GetAdminRoundRollback implements getAdminRoundRollback operation.
+//
+// List completed rounds available for rollback.
+//
+// GET /api/v1/admin/game/round-rollback/
+func (UnimplementedHandler) GetAdminRoundRollback(ctx context.Context) (r GetAdminRoundRollbackRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAdminSessionStatus implements getAdminSessionStatus operation.
 //
 // Returns the session-bound CSRF token for administrative mutations. Responses are Cache-Control
@@ -425,6 +434,16 @@ func (UnimplementedHandler) InspectAdminBackup(ctx context.Context, req InspectA
 //
 // GET /api/v1/events/ws
 func (UnimplementedHandler) OpenEventStream(ctx context.Context) (r *OpenEventStreamSwitchingProtocols, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PostAdminRoundRollback implements postAdminRoundRollback operation.
+//
+// Requires confirmation and a matching paused game generation and current round. The game stays paused
+// until explicitly resumed.
+//
+// POST /api/v1/admin/game/round-rollback/
+func (UnimplementedHandler) PostAdminRoundRollback(ctx context.Context, req *AdminRoundRollbackRequest) (r PostAdminRoundRollbackRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

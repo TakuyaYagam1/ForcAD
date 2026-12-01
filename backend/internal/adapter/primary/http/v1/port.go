@@ -34,6 +34,8 @@ type GameService interface {
 	AttackData(ctx context.Context, service *string) (map[string]map[string][]string, error)
 	ChangeState(ctx context.Context, action string, generation *int64) error
 	UpdateGameSettings(ctx context.Context, input domain.GameSettingsUpdate) (domain.Lifecycle, error)
+	RoundRollbackPreview(ctx context.Context) (domain.RoundRollbackPreview, error)
+	RollbackRound(ctx context.Context, request domain.RoundRollbackRequest) (domain.RuntimeStatus, error)
 	SaveTeam(ctx context.Context, team domain.Team, create bool) (domain.Team, error)
 	SaveTask(ctx context.Context, task domain.Task, create bool) (domain.Task, error)
 	DeleteTeam(ctx context.Context, teamID uuid.UUID) error

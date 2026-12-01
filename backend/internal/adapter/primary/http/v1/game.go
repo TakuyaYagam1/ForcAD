@@ -38,6 +38,40 @@ func (h *gameHandler) ChangeAdminGameState(ctx context.Context, req api.OptGameA
 	return response.RuntimeStatus(runtime), nil
 }
 
+func (h *gameHandler) GetAdminRoundRollback(ctx context.Context) (api.GetAdminRoundRollbackRes, error) {
+	const location = "httpv1.gameHandler.GetAdminRoundRollback"
+
+	preview, err := h.game.RoundRollbackPreview(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s - read recovery points: %w", location, err)
+	}
+
+	return &api.AdminRoundRollbackPreview{
+		Generation:      preview.Generation,
+		CurrentRound:    preview.CurrentRound,
+		AvailableRounds: preview.AvailableRounds,
+	}, nil
+}
+
+func (h *gameHandler) PostAdminRoundRollback(ctx context.Context, req *api.AdminRoundRollbackRequest) (api.PostAdminRoundRollbackRes, error) {
+	const location = "httpv1.gameHandler.PostAdminRoundRollback"
+
+	input, err := request.RoundRollback(req)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s - validate rollback: %w", location, err)
+	}
+
+	runtime, err := h.game.RollbackRound(ctx, input)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s - roll back game: %w", location, err)
+	}
+
+	return response.RuntimeStatus(runtime), nil
+}
+
 func (h *gameHandler) GetAdminGameSettings(ctx context.Context) (api.GetAdminGameSettingsRes, error) {
 	const location = "httpv1.gameHandler.GetAdminGameSettings"
 

@@ -131,7 +131,8 @@ WITH lifecycle AS (
     JOIN GameSession AS session ON session.id = game.id
     WHERE game.id = 1
 ), snapshots AS (
-    SELECT snapshot.round, snapshot.round_start, snapshot.snapshot
+    SELECT snapshot.round, snapshot.round_start, snapshot.snapshot,
+           snapshot.recovery_snapshot IS NOT NULL AS recovery_known
     FROM GameRoundSnapshots AS snapshot
     WHERE snapshot.round > 0
       AND (
@@ -157,6 +158,7 @@ WITH lifecycle AS (
     LIMIT 50
 ), round_windows AS (
     SELECT snapshots.round, snapshots.round_start, snapshots.snapshot,
+           snapshots.recovery_known,
            current_run.round_start AS receive_start,
            next_run.round_start AS receive_end,
            CASE
@@ -194,10 +196,13 @@ WITH lifecycle AS (
     SELECT round_windows.round, round_windows.round_start,
            round_windows.receive_start, round_windows.receive_end,
            (
-               round_windows.receive_start IS NOT NULL
-               AND (
-                   round_windows.receive_end IS NOT NULL
-                   OR round_windows.final_round
+               round_windows.recovery_known
+               OR (
+                   round_windows.receive_start IS NOT NULL
+                   AND (
+                       round_windows.receive_end IS NOT NULL
+                       OR round_windows.final_round
+                   )
                )
            ) AS receive_window_known,
            cell::JSONB AS cell,
@@ -259,11 +264,20 @@ WITH lifecycle AS (
     FROM round_windows
     JOIN team_rounds ON team_rounds.round = round_windows.round
     JOIN StolenFlags AS stolen
-      ON stolen.submit_time >= to_timestamp(round_windows.receive_start)
-     AND stolen.submit_time < COALESCE(
-             to_timestamp(round_windows.receive_end),
-             'infinity'::TIMESTAMPTZ
-         )
+      ON stolen.applied_round = round_windows.round
+      OR (
+          stolen.applied_round IS NULL
+          AND stolen.submit_time >= to_timestamp(round_windows.receive_start)
+          AND stolen.submit_time < COALESCE(
+              to_timestamp(round_windows.receive_end),
+              'infinity'::TIMESTAMPTZ
+          )
+          AND (
+              round_windows.receive_end IS NOT NULL
+              OR round_windows.final_round
+              OR round_windows.recovery_known
+          )
+      )
     JOIN Flags AS flag ON flag.id = stolen.flag_id
     JOIN Teams AS owner ON owner.id = flag.team_id
     WHERE (
@@ -276,11 +290,6 @@ WITH lifecycle AS (
       AND (
           sqlc.narg(task_id)::UUID IS NULL
           OR flag.task_id = sqlc.narg(task_id)::UUID
-      )
-      AND round_windows.receive_start IS NOT NULL
-      AND (
-          round_windows.receive_end IS NOT NULL
-          OR round_windows.final_round
       )
     GROUP BY round_windows.round, flag.task_id, incoming_attacker_id
 ), round_events AS (

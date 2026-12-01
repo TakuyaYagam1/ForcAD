@@ -972,6 +972,49 @@ func encodeGetAdminMetricsResponse(response Metrics, w http.ResponseWriter, span
 	return nil
 }
 
+func encodeGetAdminRoundRollbackResponse(response GetAdminRoundRollbackRes, w http.ResponseWriter, span trace.Span) error {
+	switch response := response.(type) {
+	case *AdminRoundRollbackPreview:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *GetAdminRoundRollbackForbidden:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *GetAdminRoundRollbackConflict:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(409)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeGetAdminSessionStatusResponse(response GetAdminSessionStatusRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
 	case *AdminSession:
@@ -1794,6 +1837,61 @@ func encodeOpenEventStreamResponse(response *OpenEventStreamSwitchingProtocols, 
 	w.WriteHeader(101)
 
 	return nil
+}
+
+func encodePostAdminRoundRollbackResponse(response PostAdminRoundRollbackRes, w http.ResponseWriter, span trace.Span) error {
+	switch response := response.(type) {
+	case *GameRuntimeStatus:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *PostAdminRoundRollbackBadRequest:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(400)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *PostAdminRoundRollbackForbidden:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *PostAdminRoundRollbackConflict:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(409)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
 }
 
 func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.ResponseWriter, span trace.Span) error {

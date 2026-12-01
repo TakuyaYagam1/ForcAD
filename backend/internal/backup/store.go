@@ -28,13 +28,13 @@ var tables = [...]table{
 	{"teams", "teams", "id, name, ip, token, highlighted, active, logo_path, kind"},
 	{"tasks", "tasks", "id, name, checker, env_path, gets, puts, places, checker_timeout, checker_type, get_period, default_score, active"},
 	{"flags", "flags", "id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number"},
-	{"stolenflags", "stolen_flags", "flag_id, attacker_id, submit_time, attacker_delta"},
+	{"stolenflags", "stolen_flags", "flag_id, attacker_id, submit_time, attacker_delta, applied_round"},
 	{"teamtasks", "team_tasks", "task_id, team_id, status, stolen, lost, score, checks, checks_passed, public_message, private_message, command"},
 	{"teamtaskslog", "team_tasks_log", "id, round, task_id, team_id, status, stolen, lost, score, checks, checks_passed, public_message, private_message, command, ts"},
 	{"schedulehistory", "schedule_history", "id, last_run"},
 	{"dispatchruns", "dispatch_runs", "id, schedule_id, round, is_round, round_start, snapshot, completed, snapshot_round, snapshot_round_start, scheduled_at"},
 	{"checkerjobs", "checker_jobs", "id, run_id, round, payload, action, team_id, task_id, sent_at, publish_token, publish_deadline_at, claim_token, claim_deadline_at, put_started_at, finished_at, deadline_at, not_before, expires_at, aggregate_round, result"},
-	{"gameroundsnapshots", "game_round_snapshots", "round, round_start, snapshot, created_at"},
+	{"gameroundsnapshots", "game_round_snapshots", "round, round_start, snapshot, created_at, recovery_snapshot"},
 	{"checkeractionlogs", "checker_action_logs", "id, team_id, task_id, round, action, stage, started_at, finished_at, duration_ms, timed_out, status, public_message"},
 	{"publicannouncements", "public_announcements", "id, title, markdown, author, created_at"},
 }
@@ -424,8 +424,8 @@ func parseRow(data []byte, fields []pgconn.FieldDescription, values []any) ([]an
 		raw, ok := row[field.Name]
 
 		if !ok {
-			// Backups made before duration pinning use the configured time.
-			if field.Name == "current_round_time" {
+			// Legacy archives may omit these columns because they are nullable.
+			if field.Name == "current_round_time" || field.Name == "applied_round" || field.Name == "recovery_snapshot" {
 				expectedFields--
 				values[i] = nil
 				continue

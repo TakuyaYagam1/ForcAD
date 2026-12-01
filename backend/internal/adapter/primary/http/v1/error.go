@@ -82,6 +82,8 @@ func commonRequestError(err error) (int, string, bool) {
 		return http.StatusBadRequest, validation.Message, true
 	case errors.As(err, &state):
 		return http.StatusConflict, state.Message, true
+	case errors.Is(err, domain.ErrRoundRollbackConflict):
+		return http.StatusConflict, domain.ErrRoundRollbackConflict.Error(), true
 	default:
 		return 0, "", false
 	}
