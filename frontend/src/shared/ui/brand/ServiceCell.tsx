@@ -20,7 +20,8 @@ interface ServiceValue {
   status: number;
   score: number;
   checks: number;
-  sla: number;
+  checksPassed: number;
+  sla: number | null;
   stolen: number;
   lost: number;
 }
@@ -45,7 +46,13 @@ export function ServiceCell({
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const meta = value ? STATUS_META_BY_CODE[value.status] : undefined;
-  const sla = value && value.checks > 0 ? `${formatScore(value.sla)}%` : "-";
+  const slaValue = value && (
+    value.checks > 0 ||
+    (value.checks === 0 && value.checksPassed === 0 && value.sla === 100)
+  )
+    ? value.sla
+    : null;
+  const sla = slaValue === null ? "-" : `${formatScore(slaValue)}%`;
   const score = value ? formatScore(value.score) : "-";
   const flags = `+${formatScore(value?.stolen ?? 0)}/-${formatScore(value?.lost ?? 0)}`;
   const cellRef = useRef<HTMLButtonElement>(null);
@@ -53,7 +60,7 @@ export function ServiceCell({
   const flagsRef = useRef<HTMLElement>(null);
   const scoreRef = useAnimatedScore<HTMLElement>(value?.score ?? null, 100, motionEpoch);
   const color = meta?.color;
-  const slaPoints = value && value.checks > 0 ? Math.round(value.sla * 100) : undefined;
+  const slaPoints = slaValue === null ? undefined : Math.round(slaValue * 100);
   const stolen = value?.stolen;
   const lost = value?.lost;
   const previous = useRef({

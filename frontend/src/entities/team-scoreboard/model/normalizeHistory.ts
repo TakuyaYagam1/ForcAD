@@ -45,7 +45,7 @@ function mapHistoryEntry(entry: TeamTaskStateRaw): TeamTaskState {
     score: finiteNumber(entry.score),
     checks,
     checksPassed,
-    sla: getSlaPercent(checks, checksPassed) ?? 0,
+    sla: getSlaPercent(entry.checks, entry.checks_passed) ?? 0,
     message: message === "" && status === STATUS_OK ? "OK" : message,
     timestampSecs,
     timestampNum,

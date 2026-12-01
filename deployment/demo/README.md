@@ -21,6 +21,11 @@ bash deployment/docker/scripts/demo.sh up
 
 `up` prepares `.demo/config/config.yml`, creates missing VPN keys, writes private network files under `.demo/network/`, rebuilds the stack, and recreates containers while retaining volumes. The demo supports 2 to 32 teams; the sample has 20. Add teams only by appending to `teams.entries`. Reordering or removing teams, changing an existing entry, or editing the topology requires a separate demo.
 
+The sample for a new demo uses capped FP transfers (`inflation = false`).
+If your existing demo was created with `inflation = true`, keep that value in
+`settings.toml` to restart it. The launcher refuses mismatched settings rather
+than changing the scoring of a saved game.
+
 The fresh demo starts with router access in `game`, but `up` starts containers only, not a board session. Start a local practice session separately in the admin panel. `bash deployment/docker/scripts/demo.sh phase game` enables game routing; `bash deployment/docker/scripts/demo.sh phase pre-game` restores pre-game routing. These commands change router policy, not session state.
 
 All published ports bind to `127.0.0.1`. Set `FORCAD_DEMO_HTTP_PORT`, `FORCAD_DEMO_GRAFANA_PORT`, or `FORCAD_DEMO_PROMETHEUS_PORT` in `.demo/compose.env` to change their port numbers.

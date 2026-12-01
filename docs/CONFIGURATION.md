@@ -21,7 +21,7 @@ rejects aliases, extra documents, invalid scalar types and out-of-range values.
 | `flag_lifetime` | Required flag lifetime in rounds. |
 | `default_score` | Default task score. Default: `2500`. |
 | `game_hardness` | Finite scoring value greater than 1. Default: `10`. |
-| `inflation` | Enables score inflation. Default: `true`. |
+| `inflation` | If `false`, the attacker gains only what the victim can pay. If `true`, the attacker gets the full flag price even when the victim has fewer FP left. Default for new games: `false`. |
 | `volga_attacks_mode` | Requires the attacker's matching service to be UP. Default: `false`. |
 | `checkers_path` | Worker checker directory. Default: `/checkers/`. |
 | `env_path` | Default checker environment path. Default: `/opt/checkers/bin`. |

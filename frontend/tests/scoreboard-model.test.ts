@@ -95,6 +95,76 @@ test("scoreboard mapping clamps checks and filters inactive entities", () => {
   ]);
 });
 
+test("zero-observation cells retain full score without changing cell state", () => {
+  const unobserved = mapRawTeamTask(rawTeamTask({
+    status: -1,
+    score: 2500,
+    checks: 0,
+    checks_passed: 0
+  }));
+  assert.deepEqual(
+    [unobserved.status, unobserved.score, unobserved.checks, unobserved.checksPassed, unobserved.sla],
+    [-1, 2500, 0, 0, 100],
+  );
+
+  const malformed = mapRawTeamTask(rawTeamTask({
+    checks: Number.NaN,
+    checks_passed: 0
+  }));
+  assert.equal(malformed.sla, null);
+
+  const active = getActiveTeamTasks(
+    [
+      rawTeamTask({
+        status: -1,
+        score: 2500,
+        checks: 0,
+        checks_passed: 0
+      }),
+      rawTeamTask({
+        team_id: teamTwoId,
+        score: 2500,
+        checks: 1,
+        checks_passed: 0
+      }),
+    ],
+    [team(teamOneId), team(teamTwoId), team(teamThreeId)],
+    [{
+      id: taskId,
+      name: "Service",
+    }],
+  );
+  assert.deepEqual(active.map(({ teamId }) => {
+    return teamId
+  }), [teamOneId, teamTwoId]);
+
+  const ranked = recalculateTeamScores(
+    [team(teamThreeId), team(teamTwoId), team(teamOneId)],
+    active,
+  );
+  assert.deepEqual(ranked.map(({ id, score }) => {
+    return [id, score]
+  }), [
+    [teamOneId, 2500],
+    [teamTwoId, 0],
+    [teamThreeId, 0],
+  ]);
+});
+
+test("the first UP after ten DOWN results does not erase the team's outage", () => {
+  const recovering = mapRawTeamTask(rawTeamTask({
+    status: STATUS_OK,
+    checks: 11,
+    checks_passed: 1,
+    score: 2_500,
+  }));
+  const [standing] = recalculateTeamScores([team(teamOneId)], [recovering]);
+
+  assert.equal(recovering.status, STATUS_OK);
+  assert.equal(recovering.sla?.toFixed(2), "9.09");
+  assert.equal(standing?.score?.toFixed(2), "227.27");
+});
+
 test("team scores use SLA weighting and break ties by team ID", () => {
   const ranked = recalculateTeamScores(
     [team(teamThreeId), team(teamTwoId), team(teamOneId)],

@@ -155,6 +155,62 @@ test("live frames update public metrics and ranks without mutating the published
   ]);
   resetStores();
 });
+test("zero-observation live cells keep full score without inventing status or checks", () => {
+  resetStores();
+  const { teams, teamTasks } = setBaseline();
+  const frame: LiveScoreboardFrame = {
+    ...liveFrame(),
+    team_tasks: [
+      {
+        team_id: firstTeamId,
+        task_id: taskId,
+        score: 2500,
+        checks: 0,
+        checks_passed: 0,
+        stolen: 0,
+        lost: 0,
+        status: -1,
+      },
+      {
+        team_id: secondTeamId,
+        task_id: taskId,
+        score: 2500,
+        checks: 1,
+        checks_passed: 0,
+        stolen: 0,
+        lost: 0,
+        status: 104,
+      },
+    ],
+  };
+
+  useCurrentScoreboardStore.getState().receiveFrame(frame);
+  const view = applyLiveScoreboardFrame(
+    teams,
+    teamTasks,
+    useCurrentScoreboardStore.getState().frame,
+  );
+
+  assert.deepEqual(view.teams.map(({ id, score }) => {
+    return [id, score]
+  }), [
+    [firstTeamId, 2500],
+    [secondTeamId, 0],
+  ]);
+  assert.deepEqual(view.teamTasks.map((cell) => {
+    return [cell.status, cell.checks, cell.checksPassed, cell.sla, cell.score]
+  }), [
+    [-1, 0, 0, 100, 2500],
+    [104, 1, 0, 0, 2500],
+  ]);
+  assert.deepEqual(teamTasks.map(({ checks, checksPassed }) => {
+    return [checks, checksPassed]
+  }), [
+    [8, 8],
+    [8, 8],
+  ]);
+  resetStores();
+});
 
 test("a frame received before its generation baseline stays hidden until inventories and runtime match", () => {
   resetStores();

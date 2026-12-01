@@ -59,7 +59,9 @@ export function TeamScoreboardView() {
     return item.id === teamId
   });
 
-  const sla = getCombinedSlaPercent(values);
+  const sla = getCombinedSlaPercent(values.filter(({ sla }) => {
+    return sla !== null
+  }));
 
   const stolen = values.reduce((sum, value) => {
     return sum + value.stolen

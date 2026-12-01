@@ -44,8 +44,25 @@ func TestDocumentDefaultsAndTimezone(t *testing.T) {
 		t.Fatal("incorrect task defaults")
 	}
 
+	if d.Game.DefaultScore != 2500 || d.Game.GameHardness != 10 || d.Game.Inflation {
+		t.Fatalf("incorrect fresh-game scoring defaults: %+v", d.Game)
+	}
+
 	if d.Game.ExtraChecks != 0 {
 		t.Fatal("extra checks must remain opt-in")
+	}
+}
+
+func TestDocumentCanEnableInflationExplicitly(t *testing.T) {
+	configured := strings.Replace(example, "  timezone: Europe/Moscow\n", "  timezone: Europe/Moscow\n  inflation: true\n", 1)
+	document, err := DecodeDocument(strings.NewReader(configured))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !document.Game.Inflation {
+		t.Fatal("explicit inflation setting was not preserved")
 	}
 }
 

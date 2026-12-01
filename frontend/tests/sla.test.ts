@@ -2,11 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getCombinedSlaPercent, getSlaPercent } from "../src/shared/lib/sla.ts";
 
-test("SLA is unknown before any checks run", () => {
-  assert.equal(getSlaPercent(0, 0), null);
+test("zero observations have full SLA while absent and malformed inputs stay unknown", () => {
+  assert.equal(getSlaPercent(0, 0), 100);
+  assert.equal(getSlaPercent(1, 1), 100);
+  assert.equal(getSlaPercent(1, 0), 0);
+  assert.equal(getSlaPercent(Number.NaN, 0), null);
+  assert.equal(getSlaPercent(0, Number.NaN), null);
+  assert.equal(getSlaPercent(0, 1), null);
+
   assert.equal(getCombinedSlaPercent([]), null);
   assert.equal(getCombinedSlaPercent([{
     checks: 0,
+    checksPassed: 0
+  }]), 100);
+  assert.equal(getCombinedSlaPercent([{
+    checks: Number.NaN,
     checksPassed: 0
   }]), null);
 });
@@ -27,12 +37,18 @@ test("combined SLA is weighted by the number of checks", () => {
   );
 });
 
-test("missing service cells do not dilute measured SLA", () => {
+test("zero-observation service cells do not dilute measured SLA", () => {
   assert.equal(
-    getCombinedSlaPercent([{
-      checks: 4,
-      checksPassed: 3
-    }]),
+    getCombinedSlaPercent([
+      {
+        checks: 0,
+        checksPassed: 0
+      },
+      {
+        checks: 4,
+        checksPassed: 3
+      },
+    ]),
     75,
   );
 });

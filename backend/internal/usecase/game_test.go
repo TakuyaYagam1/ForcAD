@@ -277,6 +277,121 @@ func TestInvalidSnapshotDoesNotFallBackToLiveScores(t *testing.T) {
 	}
 }
 
+func TestStandingsUseFullScoreForUnobservedServiceCells(t *testing.T) {
+	unobservedID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	upID := uuid.MustParse("00000000-0000-7000-8000-000000000002")
+	downID := uuid.MustParse("00000000-0000-7000-8000-000000000003")
+	missingID := uuid.MustParse("00000000-0000-7000-8000-000000000004")
+	taskID := uuid.MustParse("00000000-0000-7000-8000-000000000010")
+	repo := &boardRepository{
+		board: domain.BoardData{
+			Teams: []domain.Team{
+				{
+					ID:   unobservedID,
+					Name: "unobserved",
+				},
+				{
+					ID:   upID,
+					Name: "up",
+				},
+				{
+					ID:   downID,
+					Name: "down",
+				},
+				{
+					ID:   missingID,
+					Name: "missing",
+				},
+			},
+			Tasks: []domain.Task{{
+				ID: taskID,
+			}},
+			Cells: []domain.Cell{
+				{
+					TeamID:       unobservedID,
+					TaskID:       taskID,
+					Status:       -1,
+					Score:        2500,
+					Checks:       0,
+					ChecksPassed: 0,
+				},
+				{
+					TeamID:       upID,
+					TaskID:       taskID,
+					Status:       102,
+					Score:        2500,
+					Checks:       1,
+					ChecksPassed: 1,
+				},
+				{
+					TeamID:       downID,
+					TaskID:       taskID,
+					Status:       104,
+					Score:        2500,
+					Checks:       1,
+					ChecksPassed: 0,
+				},
+			},
+		},
+	}
+	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+
+	board, err := service.Scoreboard(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(board.State.TeamTasks) != 3 {
+		t.Fatalf("scoreboard invented or dropped service cells: %+v", board.State.TeamTasks)
+	}
+
+	unobserved := board.State.TeamTasks[0]
+
+	if unobserved.TeamID != unobservedID || unobserved.Status != -1 || unobserved.Checks != 0 || unobserved.ChecksPassed != 0 {
+		t.Fatalf("unobserved cell state was changed: %+v", unobserved)
+	}
+
+	standings, err := service.Standings(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []Standing{
+		{
+			Pos:   1,
+			Team:  "unobserved",
+			Score: 2500,
+		},
+		{
+			Pos:   2,
+			Team:  "up",
+			Score: 2500,
+		},
+		{
+			Pos:   3,
+			Team:  "down",
+			Score: 0,
+		},
+		{
+			Pos:   4,
+			Team:  "missing",
+			Score: 0,
+		},
+	}
+
+	if len(standings) != len(want) {
+		t.Fatalf("standings = %+v, want %+v", standings, want)
+	}
+
+	for i := range want {
+		if standings[i] != want[i] {
+			t.Errorf("standing %d = %+v, want %+v", i, standings[i], want[i])
+		}
+	}
+}
+
 func TestStandingsBreakScoreTiesByUUID(t *testing.T) {
 	firstID := uuid.MustParse("01912345-6789-7000-8000-00000000000a")
 	secondID := uuid.MustParse("01912345-6789-7000-8000-00000000000b")

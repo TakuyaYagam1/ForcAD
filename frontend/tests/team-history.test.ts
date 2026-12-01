@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { groupHistoryByRound } from "../src/entities/team-scoreboard/model/history.ts";
 import {
   normalizeTeamTaskHistory,
   type TeamTaskStateRaw,
@@ -63,4 +64,21 @@ test("history is normalized, ordered newest first, and labels successful checks"
   assert.equal(new Set(history.map(({ id }) => {
     return id
   })).size, 3);
+});
+test("zero-observation history keeps the service score and does not invent rounds", () => {
+  const [unobserved] = normalizeTeamTaskHistory([
+    historyEntry({
+      score: 2500,
+      checks: 0,
+      checks_passed: 0
+    }),
+  ]);
+
+  assert.equal(unobserved?.checks, 0);
+  assert.equal(unobserved?.checksPassed, 0);
+  assert.equal(unobserved?.sla, 100);
+
+  const [round] = groupHistoryByRound(unobserved ? [unobserved] : [], [taskId]);
+  assert.equal(round?.score, 2500);
+  assert.deepEqual(groupHistoryByRound([], [taskId]), []);
 });

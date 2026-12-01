@@ -7,15 +7,20 @@ export function getSlaPercent(
   checks: number,
   checksPassed: number,
 ): number | null {
-  const denominator = Number.isSafeInteger(checks) ? Math.max(0, checks) : 0;
-  if (denominator === 0) {
+  if (
+    !Number.isSafeInteger(checks) ||
+    checks < 0 ||
+    !Number.isSafeInteger(checksPassed)
+  ) {
     return null;
   }
 
-  const passed = Number.isSafeInteger(checksPassed)
-    ? Math.min(denominator, Math.max(0, checksPassed))
-    : 0;
-  return (100 * passed) / denominator;
+  if (checks === 0) {
+    return checksPassed === 0 ? 100 : null;
+  }
+
+  const passed = Math.min(checks, Math.max(0, checksPassed));
+  return (100 * passed) / checks;
 }
 
 export function getCombinedSlaPercent(
@@ -23,16 +28,28 @@ export function getCombinedSlaPercent(
 ): number | null {
   let checks = 0;
   let checksPassed = 0;
+  let hasUnobservedCell = false;
 
   for (const cell of cells) {
-    if (!Number.isSafeInteger(cell.checks) || cell.checks <= 0) {
+    if (
+      !Number.isSafeInteger(cell.checks) ||
+      cell.checks < 0 ||
+      !Number.isSafeInteger(cell.checksPassed)
+    ) {
+      continue;
+    }
+
+    if (cell.checks === 0) {
+      hasUnobservedCell ||= cell.checksPassed === 0;
       continue;
     }
 
     checks += cell.checks;
-    if (Number.isSafeInteger(cell.checksPassed)) {
-      checksPassed += Math.min(cell.checks, Math.max(0, cell.checksPassed));
-    }
+    checksPassed += Math.min(cell.checks, Math.max(0, cell.checksPassed));
+  }
+
+  if (checks === 0) {
+    return hasUnobservedCell ? 100 : null;
   }
 
   return getSlaPercent(checks, checksPassed);

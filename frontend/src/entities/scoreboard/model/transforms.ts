@@ -25,7 +25,7 @@ export function mapRawTeamTask(rawTeamTask: RawTeamTask): TeamTask {
     lost: finiteNumber(rawTeamTask.lost),
     checks,
     checksPassed,
-    sla: getSlaPercent(checks, checksPassed) ?? 0,
+    sla: getSlaPercent(rawTeamTask.checks, rawTeamTask.checks_passed),
     score: finiteNumber(rawTeamTask.score),
     message: rawTeamTask.message
       ? String(rawTeamTask.message)
@@ -63,7 +63,7 @@ export function recalculateTeamScores(
   const scoresByTeamId = new Map<string, number>();
 
   for (const teamTask of teamTasks) {
-    const weightedScore = (teamTask.score * teamTask.sla) / 100;
+    const weightedScore = (teamTask.score * (teamTask.sla ?? 0)) / 100;
     scoresByTeamId.set(
       teamTask.teamId,
       (scoresByTeamId.get(teamTask.teamId) ?? 0) + weightedScore,

@@ -144,7 +144,7 @@ func DecodeDocument(reader io.Reader) (Document, error) {
 			Timezone:     "UTC",
 			DefaultScore: 2500,
 			GameHardness: 10,
-			Inflation:    true,
+			Inflation:    false,
 			CheckersPath: "/checkers/",
 			EnvPath:      "/opt/checkers/bin",
 		},

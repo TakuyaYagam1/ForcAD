@@ -31,7 +31,7 @@ export interface ScoreboardTeamTask {
   score: number;
   checks: number;
   checksPassed: number;
-  sla: number;
+  sla: number | null;
   stolen: number;
   lost: number;
   message: string;

@@ -9,7 +9,7 @@ game:
   default_score: 2500
   flag_lifetime: 5
   game_hardness: 10.0
-  inflation: true
+  inflation: false
   volga_attacks_mode: false
   # Host checkers/ is mounted here; keep unchanged with the supplied Compose setup.
   checkers_path: /checkers/

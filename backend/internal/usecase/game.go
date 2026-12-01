@@ -312,6 +312,14 @@ func (g *Game) Standings(ctx context.Context) ([]Standing, error) {
 	scores := map[uuid.UUID]float64{}
 
 	for _, cell := range board.State.TeamTasks {
+		if cell.Checks == 0 {
+			if cell.ChecksPassed == 0 {
+				scores[cell.TeamID] += cell.Score
+			}
+
+			continue
+		}
+
 		if cell.Checks > 0 {
 			scores[cell.TeamID] += cell.Score * float64(cell.ChecksPassed) / float64(cell.Checks)
 		}

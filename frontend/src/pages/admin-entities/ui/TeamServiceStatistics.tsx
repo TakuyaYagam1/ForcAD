@@ -1,11 +1,14 @@
-import type { TeamTask } from "@/entities/team-task/model/types";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import type { TeamTask } from "@/entities/team-task/model/types";
 import { STATUS_META_BY_CODE } from "@/shared/config/statuses";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-export function TeamServiceStatistics({ teamId, serviceId }: {
+export function TeamServiceStatistics({
+  teamId,
+  serviceId,
+}: {
   teamId: string;
   serviceId?: string;
 }) {
@@ -24,12 +27,12 @@ export function TeamServiceStatistics({ teamId, serviceId }: {
   });
   const visibleTeams = useMemo(() => {
     return (teams ?? []).filter(({ id }) => {
-      return !teamId || id === teamId
+      return !teamId || id === teamId;
     });
   }, [teamId, teams]);
   const visibleServices = useMemo(() => {
     return (services ?? []).filter(({ id }) => {
-      return !serviceId || id === serviceId
+      return !serviceId || id === serviceId;
     });
   }, [serviceId, services]);
   const valuesByTeam = useMemo(() => {
@@ -76,35 +79,61 @@ export function TeamServiceStatistics({ teamId, serviceId }: {
         aria-label={t("statistics.teamServices")}
         tabIndex={0}
       >
-        <table className="admin-statistics__metrics" aria-label={t("statistics.teamServices")}>
+        <table
+          className="admin-statistics__metrics"
+          aria-label={t("statistics.teamServices")}
+        >
           <thead>
             <tr>
               <th scope="col">{t("statistics.team")}</th>
               <th scope="col">{t("statistics.service")}</th>
               <th scope="col">{t("common:service.statusColumn")}</th>
-              <th scope="col" title="SLA">{t("statistics.sla")}</th>
-              <th scope="col" title={t("common:service.score")}>{t("common:service.score")}</th>
-              <th scope="col" title={t("common:service.capturedFlags")}>{t("common:service.capturedFlags")}</th>
-              <th scope="col" title={t("common:service.lostFlags")}>{t("common:service.lostFlags")}</th>
+              <th scope="col" title="SLA">
+                {t("statistics.sla")}
+              </th>
+              <th scope="col" title={t("common:service.score")}>
+                {t("common:service.score")}
+              </th>
+              <th scope="col" title={t("common:service.capturedFlags")}>
+                {t("common:service.capturedFlags")}
+              </th>
+              <th scope="col" title={t("common:service.lostFlags")}>
+                {t("common:service.lostFlags")}
+              </th>
             </tr>
           </thead>
           <tbody>
             {visibleTeams.flatMap((team) => {
               return visibleServices.map((service) => {
                 const value = valuesByTeam.get(team.id)?.get(service.id);
-                const statusMeta = value ? STATUS_META_BY_CODE[value.status] : undefined;
-                const statusLabel = !value || value.status === -1
-                  ? t("common:service.noStatusData")
-                  : statusMeta?.label ?? `${value.status} ${t("common:service.unknownStatus")}`;
+                const statusMeta = value
+                  ? STATUS_META_BY_CODE[value.status]
+                  : undefined;
+                const statusLabel =
+                  !value || value.status === -1
+                    ? t("common:service.noStatusData")
+                    : (statusMeta?.label ??
+                      `${value.status} ${t("common:service.unknownStatus")}`);
+                const slaValue =
+                  value &&
+                  value.sla !== null &&
+                  (value.checks > 0 ||
+                    (value.checks === 0 &&
+                      value.checksPassed === 0 &&
+                      value.sla === 100))
+                    ? value.sla
+                    : null;
                 return (
                   <tr key={`${team.id}:${service.id}`}>
                     <th scope="row">{team.name}</th>
                     <td>{service.name}</td>
                     <td title={statusMeta?.description}>{statusLabel}</td>
-                    <td>{value && value.checks > 0 ? `${formatScore(value.sla)}%` : "—"}</td>
-                    <td>{value ? formatScore(value.score) : "—"}</td>
-                    <td>{value ? formatScore(value.stolen) : "—"}</td>
-                    <td>{value ? formatScore(value.lost) : "—"}</td>
+                    <td>
+                      {slaValue === null ? "-" : `${formatScore(slaValue)}%`}
+                    </td>
+                    <td>{value ? formatScore(value.score) : "-"}</td>
+                    <td>{value ? formatScore(value.stolen) : "-"}</td>
+                    <td>{value ? formatScore(value.lost) : "-"}</td>
                   </tr>
                 );
               });

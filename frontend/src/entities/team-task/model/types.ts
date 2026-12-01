@@ -8,7 +8,7 @@ export interface TeamTask {
   lost: number;
   checks: number;
   checksPassed: number;
-  sla: number;
+  sla: number | null;
   score: number;
   message: string;
 }
