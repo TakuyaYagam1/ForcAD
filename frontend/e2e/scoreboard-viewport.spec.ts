@@ -1,12 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { createE2EContext, loginAsAdmin, observePublicStream, readAdminCredentials } from "./support";
-
-async function expectCreditBelowRows(footer: Locator, rows: Locator) {
-  const [lastRow, credit] = await Promise.all([rows.last().boundingBox(), footer.boundingBox()]);
-  expect(lastRow).not.toBeNull();
-  expect(credit).not.toBeNull();
-  expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(credit!.y + 1);
-}
 
 test("dense scoreboard spaces SLA, FP and FLAGS evenly across a service cell", async ({ page }) => {
   await page.setViewportSize({
@@ -231,13 +224,7 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
     expect(progressBox!.width).toBeLessThanOrEqual(320);
     expect(await page.evaluate(() => {
       return document.documentElement.scrollHeight - window.innerHeight
-    })).toBeGreaterThan(0);
-    const footer = page.getByRole("contentinfo");
-    await expect(footer).not.toBeInViewport();
-    await page.keyboard.press("End");
-    await expect(footer).toBeInViewport();
-    await page.keyboard.press("Home");
-    await expect(footer).not.toBeInViewport();
+    })).toBeLessThanOrEqual(1);
     await page.setViewportSize({
       width: 2514,
       height: 1427
@@ -249,8 +236,7 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
     }).toBeGreaterThan(50);
     expect(await page.evaluate(() => {
       return document.documentElement.scrollHeight - window.innerHeight
-    })).toBeGreaterThan(0);
-    await expect(footer).not.toBeInViewport();
+    })).toBeLessThanOrEqual(1);
     await page.setViewportSize({
       width: 1536,
       height: 880
@@ -483,7 +469,7 @@ test("admin scoreboard keeps the timeline in the header and centers game setting
   }
 });
 
-test("public scoreboard switches layout with available width and keeps credit in flow", async ({ page }) => {
+test("public scoreboard switches layout with available width", async ({ page }) => {
   await page.setViewportSize({
     width: 1568,
     height: 880,
@@ -493,8 +479,8 @@ test("public scoreboard switches layout with available width and keeps credit in
   const board = page.locator(".scoreboard-page");
   const table = page.locator(".scoreboard-table");
   const rows = table.locator("tbody tr");
-  const footer = page.getByRole("contentinfo");
   await expect(rows).toHaveCount(20);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
   await expect(rows.first().locator(".service-column")).toHaveCount(5);
   await expect(board).not.toHaveClass(/scoreboard-page--cards/);
 
@@ -526,24 +512,12 @@ test("public scoreboard switches layout with available width and keeps credit in
   });
   await expect(board).not.toHaveClass(/scoreboard-page--cards/);
   await expect(table).toHaveCSS("display", "table");
-  await expect(footer).toHaveCSS("position", "static");
-  await expect(footer).toContainText("Powered by o1d_bu7_go1d");
-  await expectCreditBelowRows(footer, rows);
 
   await page.setViewportSize({
     width: 390,
     height: 680,
   });
   await expect(board).toHaveClass(/scoreboard-page--cards/);
-  await expect(footer).not.toBeInViewport();
   await page.keyboard.press("End");
-  await expect(footer).toBeInViewport();
-  await expect(footer).toHaveCSS("position", "static");
-  await expectCreditBelowRows(footer, rows);
-  await page.goto("/team/not-a-uuid?demo=1");
-  await expect(footer).toHaveCSS("position", "static");
-  await expect(footer).toBeInViewport();
-  expect(await page.evaluate(() => {
-    return window.scrollY;
-  })).toBe(0);
+  await expect(rows.last().locator(".service-column").last()).toBeInViewport();
 });

@@ -69,7 +69,6 @@ export function useScoreboardViewport(
         return;
       }
 
-      // Fill the viewport below the header; the footer follows the board.
       const mainTop = Math.max(0, main.getBoundingClientRect().top + window.scrollY);
       main.style.setProperty("--scoreboard-main-offset", `${mainTop}px`);
 

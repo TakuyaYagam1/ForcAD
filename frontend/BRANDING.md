@@ -20,7 +20,7 @@ to override before starting Vite. Do not copy the deployment `.env` into `fronte
 
 | Variable | Effect |
 | --- | --- |
-| `VITE_BRAND_NAME` | Name in the header, footer, admin login, and browser title. |
+| `VITE_BRAND_NAME` | Name in the header, admin login, and browser title. |
 | `VITE_BRAND_LOGO` | Root-relative URL to an asset under repository `public/`, such as `/brand/forcad-mark.svg`. |
 | `VITE_BRAND_PRIMARY` | Main color. |
 | `VITE_BRAND_ACCENT` | Accent color. |

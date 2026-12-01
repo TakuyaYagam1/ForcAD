@@ -274,21 +274,6 @@
   padding: 0 36px 36px;
   flex: 1 0 auto;
 }
-.site-footer {
-  flex-shrink: 0;
-  padding: 5px 16px calc(5px + env(safe-area-inset-bottom, 0px));
-  border-block-start: 1px solid var(--line);
-  background: var(--ink);
-  color: var(--soft);
-  font-size: 0.75rem;
-  line-height: 1.25;
-  letter-spacing: 0.04em;
-  text-align: center;
-}
-.site-footer strong {
-  color: var(--brand-primary);
-  font-weight: 600;
-}
 .skip-link {
   position: fixed;
   top: 8px;
