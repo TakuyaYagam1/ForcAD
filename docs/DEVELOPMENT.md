@@ -57,6 +57,8 @@ Use **Shuffle ranks** to move every team to a new rank and change every active s
 
 In handwritten JS, TS, and TSX, ESLint separates an import block from the following statement and a finished `if`, `try`, or `switch` from the next statement. Consecutive imports can stay together. For steps the syntax doesn't distinguish (such as fetching a backup, naming it, and starting its download), add the blank lines by hand.
 
+Use an expression body for a simple selector (`state => state.generation`) and a block for multiple statements.
+
 Local `make -C frontend lint` applies ESLint layout fixes across `frontend/` before checking it. CI and `make -C frontend lint LINT_FORMAT=0` run without rewriting source files. Generated API code is checked but only its generator formats it.
 
 ## Tests

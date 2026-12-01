@@ -33,6 +33,7 @@ export default defineConfig([
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],
     ignores: ['src/shared/api/generated/**'],
     rules: {
+      'arrow-body-style': 'off',
       'padding-line-between-statements': [
         'error',
         {

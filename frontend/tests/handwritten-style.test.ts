@@ -84,6 +84,17 @@ test("ESLint pads handwritten frontend code without changing generated clients",
   );
 });
 
+test("handwritten selectors can keep either arrow body", async () => {
+  const source = [
+    "export const trimmed = (value: string) => value.trim();",
+    "",
+    "export const length = (value: string) => {",
+    "  return value.length;",
+    "};",
+  ].join("\n");
+  assert.equal(await format(source, "src/entities/team/model/selectors.ts"), source);
+});
+
 test("ESLint pads statement boundaries without rewriting TypeScript literals", async () => {
   const blocks = [
     "import assert from 'node:assert/strict';\nimport path from 'node:path';",
