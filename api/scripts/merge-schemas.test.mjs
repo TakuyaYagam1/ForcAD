@@ -83,7 +83,7 @@ test("Redocly bundle rejects a broken component reference", async (t) => {
   await writeFile(
     path.join(directory, "index.yml"),
     [
-      "openapi: 3.2.0",
+      "openapi: 3.2.1",
       "info:",
       "  title: Broken reference fixture",
       "  version: 1.0.0",

@@ -16,6 +16,9 @@ The overlay exposes API, receiver, worker and ticker metrics. Containers can be
 recreated without losing volumes. Grafana uses `admin` and its own password;
 changing it does not reset an existing account.
 
+The HTTP middleware records request counts, in-flight requests and latency for
+Prometheus. The generated ogen handlers do not emit OpenTelemetry spans or metrics.
+
 Keep the overlay when rebuilding or scaling:
 
 ```sh

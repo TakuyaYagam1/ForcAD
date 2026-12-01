@@ -10,11 +10,9 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/ogen-go/ogen/conv"
 	"github.com/ogen-go/ogen/uri"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 )
 
-func encodeActivateAdminTasksResponse(response ActivateAdminTasksRes, w http.ResponseWriter, span trace.Span) error {
+func encodeActivateAdminTasksResponse(response ActivateAdminTasksRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminBulkActivateResult:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -69,7 +67,7 @@ func encodeActivateAdminTasksResponse(response ActivateAdminTasksRes, w http.Res
 	}
 }
 
-func encodeActivateAdminTeamsResponse(response ActivateAdminTeamsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeActivateAdminTeamsResponse(response ActivateAdminTeamsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminBulkActivateResult:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -124,7 +122,7 @@ func encodeActivateAdminTeamsResponse(response ActivateAdminTeamsRes, w http.Res
 	}
 }
 
-func encodeAdminLoginResponse(response AdminLoginRes, w http.ResponseWriter, span trace.Span) error {
+func encodeAdminLoginResponse(response AdminLoginRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminSessionHeaders:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -199,7 +197,7 @@ func encodeAdminLoginResponse(response AdminLoginRes, w http.ResponseWriter, spa
 	}
 }
 
-func encodeAdminLogoutResponse(response AdminLogoutRes, w http.ResponseWriter, span trace.Span) error {
+func encodeAdminLogoutResponse(response AdminLogoutRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *ApiError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -250,7 +248,7 @@ func encodeAdminLogoutResponse(response AdminLogoutRes, w http.ResponseWriter, s
 	}
 }
 
-func encodeChangeAdminGameStateResponse(response ChangeAdminGameStateRes, w http.ResponseWriter, span trace.Span) error {
+func encodeChangeAdminGameStateResponse(response ChangeAdminGameStateRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GameRuntimeStatus:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -317,7 +315,7 @@ func encodeChangeAdminGameStateResponse(response ChangeAdminGameStateRes, w http
 	}
 }
 
-func encodeCreateAdminEventResponse(response CreateAdminEventRes, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateAdminEventResponse(response CreateAdminEventRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *PublicEvent:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -360,7 +358,7 @@ func encodeCreateAdminEventResponse(response CreateAdminEventRes, w http.Respons
 	}
 }
 
-func encodeCreateAdminTaskResponse(response CreateAdminTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateAdminTaskResponse(response CreateAdminTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTask:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -415,7 +413,7 @@ func encodeCreateAdminTaskResponse(response CreateAdminTaskRes, w http.ResponseW
 	}
 }
 
-func encodeCreateAdminTeamResponse(response CreateAdminTeamRes, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateAdminTeamResponse(response CreateAdminTeamRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTeam:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -470,7 +468,7 @@ func encodeCreateAdminTeamResponse(response CreateAdminTeamRes, w http.ResponseW
 	}
 }
 
-func encodeCreateAdminTeamTaskResponse(response CreateAdminTeamTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateAdminTeamTaskResponse(response CreateAdminTeamTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *CreateAdminTeamTaskForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -501,7 +499,7 @@ func encodeCreateAdminTeamTaskResponse(response CreateAdminTeamTaskRes, w http.R
 	}
 }
 
-func encodeDeactivateAdminTasksResponse(response DeactivateAdminTasksRes, w http.ResponseWriter, span trace.Span) error {
+func encodeDeactivateAdminTasksResponse(response DeactivateAdminTasksRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminBulkDeactivateResult:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -556,7 +554,7 @@ func encodeDeactivateAdminTasksResponse(response DeactivateAdminTasksRes, w http
 	}
 }
 
-func encodeDeactivateAdminTeamsResponse(response DeactivateAdminTeamsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeDeactivateAdminTeamsResponse(response DeactivateAdminTeamsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminBulkDeactivateResult:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -611,7 +609,7 @@ func encodeDeactivateAdminTeamsResponse(response DeactivateAdminTeamsRes, w http
 	}
 }
 
-func encodeDeleteAdminTaskResponse(response DeleteAdminTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeDeleteAdminTaskResponse(response DeleteAdminTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *DeleteAdminTaskOK:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -654,7 +652,7 @@ func encodeDeleteAdminTaskResponse(response DeleteAdminTaskRes, w http.ResponseW
 	}
 }
 
-func encodeDeleteAdminTeamResponse(response DeleteAdminTeamRes, w http.ResponseWriter, span trace.Span) error {
+func encodeDeleteAdminTeamResponse(response DeleteAdminTeamRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *DeleteAdminTeamOK:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -697,7 +695,7 @@ func encodeDeleteAdminTeamResponse(response DeleteAdminTeamRes, w http.ResponseW
 	}
 }
 
-func encodeDeleteAdminTeamTaskResponse(response DeleteAdminTeamTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeDeleteAdminTeamTaskResponse(response DeleteAdminTeamTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *DeleteAdminTeamTaskForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -728,7 +726,7 @@ func encodeDeleteAdminTeamTaskResponse(response DeleteAdminTeamTaskRes, w http.R
 	}
 }
 
-func encodeExportAdminBackupResponse(response ExportAdminBackupRes, w http.ResponseWriter, span trace.Span) error {
+func encodeExportAdminBackupResponse(response ExportAdminBackupRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *ExportAdminBackupPartialContentApplicationGzipHeaders:
 		w.Header().Set("Content-Type", "application/gzip")
@@ -842,7 +840,6 @@ func encodeExportAdminBackupResponse(response ExportAdminBackupRes, w http.Respo
 	case *ExportAdminBackupInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
-		span.SetStatus(codes.Error, http.StatusText(500))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -855,7 +852,6 @@ func encodeExportAdminBackupResponse(response ExportAdminBackupRes, w http.Respo
 	case *ExportAdminBackupServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
-		span.SetStatus(codes.Error, http.StatusText(503))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -870,7 +866,7 @@ func encodeExportAdminBackupResponse(response ExportAdminBackupRes, w http.Respo
 	}
 }
 
-func encodeGetAdminCheckerStatsResponse(response GetAdminCheckerStatsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminCheckerStatsResponse(response GetAdminCheckerStatsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminCheckerStats:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -913,7 +909,7 @@ func encodeGetAdminCheckerStatsResponse(response GetAdminCheckerStatsRes, w http
 	}
 }
 
-func encodeGetAdminGameSettingsResponse(response GetAdminGameSettingsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminGameSettingsResponse(response GetAdminGameSettingsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminGameSettings:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -944,7 +940,7 @@ func encodeGetAdminGameSettingsResponse(response GetAdminGameSettingsRes, w http
 	}
 }
 
-func encodeGetAdminHealthResponse(response *StatusResponse, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminHealthResponse(response *StatusResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -957,7 +953,7 @@ func encodeGetAdminHealthResponse(response *StatusResponse, w http.ResponseWrite
 	return nil
 }
 
-func encodeGetAdminMetricsResponse(response Metrics, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminMetricsResponse(response Metrics, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -972,7 +968,7 @@ func encodeGetAdminMetricsResponse(response Metrics, w http.ResponseWriter, span
 	return nil
 }
 
-func encodeGetAdminRoundRollbackResponse(response GetAdminRoundRollbackRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminRoundRollbackResponse(response GetAdminRoundRollbackRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminRoundRollbackPreview:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1015,7 +1011,7 @@ func encodeGetAdminRoundRollbackResponse(response GetAdminRoundRollbackRes, w ht
 	}
 }
 
-func encodeGetAdminSessionStatusResponse(response GetAdminSessionStatusRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminSessionStatusResponse(response GetAdminSessionStatusRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminSession:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1046,7 +1042,7 @@ func encodeGetAdminSessionStatusResponse(response GetAdminSessionStatusRes, w ht
 	}
 }
 
-func encodeGetAdminTaskResponse(response GetAdminTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTaskResponse(response GetAdminTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTask:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1089,7 +1085,7 @@ func encodeGetAdminTaskResponse(response GetAdminTaskRes, w http.ResponseWriter,
 	}
 }
 
-func encodeGetAdminTasksResponse(response GetAdminTasksRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTasksResponse(response GetAdminTasksRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetAdminTasksOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1120,7 +1116,7 @@ func encodeGetAdminTasksResponse(response GetAdminTasksRes, w http.ResponseWrite
 	}
 }
 
-func encodeGetAdminTeamResponse(response GetAdminTeamRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTeamResponse(response GetAdminTeamRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTeam:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1163,7 +1159,7 @@ func encodeGetAdminTeamResponse(response GetAdminTeamRes, w http.ResponseWriter,
 	}
 }
 
-func encodeGetAdminTeamTaskResponse(response GetAdminTeamTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTeamTaskResponse(response GetAdminTeamTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetAdminTeamTaskForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1194,7 +1190,7 @@ func encodeGetAdminTeamTaskResponse(response GetAdminTeamTaskRes, w http.Respons
 	}
 }
 
-func encodeGetAdminTeamTaskHistoryResponse(response GetAdminTeamTaskHistoryRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTeamTaskHistoryResponse(response GetAdminTeamTaskHistoryRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetAdminTeamTaskHistoryOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1237,7 +1233,7 @@ func encodeGetAdminTeamTaskHistoryResponse(response GetAdminTeamTaskHistoryRes, 
 	}
 }
 
-func encodeGetAdminTeamsResponse(response GetAdminTeamsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetAdminTeamsResponse(response GetAdminTeamsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetAdminTeamsOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1268,7 +1264,7 @@ func encodeGetAdminTeamsResponse(response GetAdminTeamsRes, w http.ResponseWrite
 	}
 }
 
-func encodeGetClientAttackDataResponse(response GetClientAttackDataRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientAttackDataResponse(response GetClientAttackDataRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetClientAttackDataNotModified:
 		w.Header().Set("Access-Control-Expose-Headers", "Etag")
@@ -1315,7 +1311,7 @@ func encodeGetClientAttackDataResponse(response GetClientAttackDataRes, w http.R
 	}
 }
 
-func encodeGetClientCheckerLogsResponse(response GetClientCheckerLogsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientCheckerLogsResponse(response GetClientCheckerLogsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *CheckerLogPage:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1358,7 +1354,7 @@ func encodeGetClientCheckerLogsResponse(response GetClientCheckerLogsRes, w http
 	}
 }
 
-func encodeGetClientConfigResponse(response *GameConfig, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientConfigResponse(response *GameConfig, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1371,7 +1367,7 @@ func encodeGetClientConfigResponse(response *GameConfig, w http.ResponseWriter, 
 	return nil
 }
 
-func encodeGetClientCtftimeScoreboardResponse(response GetClientCtftimeScoreboardRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientCtftimeScoreboardResponse(response GetClientCtftimeScoreboardRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetClientCtftimeScoreboardOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1402,7 +1398,7 @@ func encodeGetClientCtftimeScoreboardResponse(response GetClientCtftimeScoreboar
 	}
 }
 
-func encodeGetClientEventsResponse(response GetClientEventsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientEventsResponse(response GetClientEventsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetClientEventsOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1433,7 +1429,7 @@ func encodeGetClientEventsResponse(response GetClientEventsRes, w http.ResponseW
 	}
 }
 
-func encodeGetClientFirstBloodResponse(response []PublicEvent, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientFirstBloodResponse(response []PublicEvent, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1450,7 +1446,7 @@ func encodeGetClientFirstBloodResponse(response []PublicEvent, w http.ResponseWr
 	return nil
 }
 
-func encodeGetClientHealthResponse(response *StatusResponse, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientHealthResponse(response *StatusResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1463,7 +1459,7 @@ func encodeGetClientHealthResponse(response *StatusResponse, w http.ResponseWrit
 	return nil
 }
 
-func encodeGetClientMetricsResponse(response Metrics, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientMetricsResponse(response Metrics, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1478,7 +1474,7 @@ func encodeGetClientMetricsResponse(response Metrics, w http.ResponseWriter, spa
 	return nil
 }
 
-func encodeGetClientStatusResponse(response *GameRuntimeStatus, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientStatusResponse(response *GameRuntimeStatus, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1491,7 +1487,7 @@ func encodeGetClientStatusResponse(response *GameRuntimeStatus, w http.ResponseW
 	return nil
 }
 
-func encodeGetClientTasksResponse(response []ParticipantTask, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientTasksResponse(response []ParticipantTask, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1508,7 +1504,7 @@ func encodeGetClientTasksResponse(response []ParticipantTask, w http.ResponseWri
 	return nil
 }
 
-func encodeGetClientTeamHistoryResponse(response []ParticipantTeamTaskHistory, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientTeamHistoryResponse(response []ParticipantTeamTaskHistory, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1525,7 +1521,7 @@ func encodeGetClientTeamHistoryResponse(response []ParticipantTeamTaskHistory, w
 	return nil
 }
 
-func encodeGetClientTeamLogoResponse(response GetClientTeamLogoRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientTeamLogoResponse(response GetClientTeamLogoRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetClientTeamLogoOKImageGIF:
 		w.Header().Set("Content-Type", "image/gif")
@@ -1600,7 +1596,6 @@ func encodeGetClientTeamLogoResponse(response GetClientTeamLogoRes, w http.Respo
 	case *GetClientTeamLogoInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
-		span.SetStatus(codes.Error, http.StatusText(500))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -1613,7 +1608,6 @@ func encodeGetClientTeamLogoResponse(response GetClientTeamLogoRes, w http.Respo
 	case *GetClientTeamLogoServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
-		span.SetStatus(codes.Error, http.StatusText(503))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -1628,7 +1622,7 @@ func encodeGetClientTeamLogoResponse(response GetClientTeamLogoRes, w http.Respo
 	}
 }
 
-func encodeGetClientTeamsResponse(response []ParticipantTeam, w http.ResponseWriter, span trace.Span) error {
+func encodeGetClientTeamsResponse(response []ParticipantTeam, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1645,7 +1639,7 @@ func encodeGetClientTeamsResponse(response []ParticipantTeam, w http.ResponseWri
 	return nil
 }
 
-func encodeGetEventsHealthResponse(response *StatusResponse, w http.ResponseWriter, span trace.Span) error {
+func encodeGetEventsHealthResponse(response *StatusResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1658,7 +1652,7 @@ func encodeGetEventsHealthResponse(response *StatusResponse, w http.ResponseWrit
 	return nil
 }
 
-func encodeGetFlagReceiverHealthResponse(response *StatusResponse, w http.ResponseWriter, span trace.Span) error {
+func encodeGetFlagReceiverHealthResponse(response *StatusResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1671,7 +1665,7 @@ func encodeGetFlagReceiverHealthResponse(response *StatusResponse, w http.Respon
 	return nil
 }
 
-func encodeGetGameRulesResponse(response GetGameRulesRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetGameRulesResponse(response GetGameRulesRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GetGameRulesFound:
 		w.Header().Set("Access-Control-Expose-Headers", "Location")
@@ -1703,7 +1697,7 @@ func encodeGetGameRulesResponse(response GetGameRulesRes, w http.ResponseWriter,
 	}
 }
 
-func encodeGetReceiverMetricsResponse(response Metrics, w http.ResponseWriter, span trace.Span) error {
+func encodeGetReceiverMetricsResponse(response Metrics, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1718,14 +1712,14 @@ func encodeGetReceiverMetricsResponse(response Metrics, w http.ResponseWriter, s
 	return nil
 }
 
-func encodeGetScoreboardResponse(response GetScoreboardRes, w http.ResponseWriter, span trace.Span) error {
+func encodeGetScoreboardResponse(response GetScoreboardRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	default:
 		return errors.Errorf("unexpected response type: %T", response)
 	}
 }
 
-func encodeInspectAdminBackupResponse(response InspectAdminBackupRes, w http.ResponseWriter, span trace.Span) error {
+func encodeInspectAdminBackupResponse(response InspectAdminBackupRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *BackupManifest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1802,7 +1796,6 @@ func encodeInspectAdminBackupResponse(response InspectAdminBackupRes, w http.Res
 	case *InspectAdminBackupInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
-		span.SetStatus(codes.Error, http.StatusText(500))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -1815,7 +1808,6 @@ func encodeInspectAdminBackupResponse(response InspectAdminBackupRes, w http.Res
 	case *InspectAdminBackupServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
-		span.SetStatus(codes.Error, http.StatusText(503))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -1830,7 +1822,7 @@ func encodeInspectAdminBackupResponse(response InspectAdminBackupRes, w http.Res
 	}
 }
 
-func encodeOpenEventStreamResponse(response *OpenEventStreamSwitchingProtocols, w http.ResponseWriter, span trace.Span) error {
+func encodeOpenEventStreamResponse(response *OpenEventStreamSwitchingProtocols, w http.ResponseWriter) error {
 	w.Header().Set("Access-Control-Expose-Headers", "Connection,Upgrade")
 	// Encoding response headers.
 	{
@@ -1871,7 +1863,7 @@ func encodeOpenEventStreamResponse(response *OpenEventStreamSwitchingProtocols, 
 	return nil
 }
 
-func encodePostAdminRoundRollbackResponse(response PostAdminRoundRollbackRes, w http.ResponseWriter, span trace.Span) error {
+func encodePostAdminRoundRollbackResponse(response PostAdminRoundRollbackRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *GameRuntimeStatus:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1926,7 +1918,7 @@ func encodePostAdminRoundRollbackResponse(response PostAdminRoundRollbackRes, w 
 	}
 }
 
-func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.ResponseWriter, span trace.Span) error {
+func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *BackupManifest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2003,7 +1995,6 @@ func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.Res
 	case *RestoreAdminBackupInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
-		span.SetStatus(codes.Error, http.StatusText(500))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -2016,7 +2007,6 @@ func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.Res
 	case *RestoreAdminBackupServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
-		span.SetStatus(codes.Error, http.StatusText(503))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -2031,7 +2021,7 @@ func encodeRestoreAdminBackupResponse(response RestoreAdminBackupRes, w http.Res
 	}
 }
 
-func encodeSubmitFlagsResponse(response SubmitFlagsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeSubmitFlagsResponse(response SubmitFlagsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *SubmitFlagsOKApplicationJSON:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2108,7 +2098,6 @@ func encodeSubmitFlagsResponse(response SubmitFlagsRes, w http.ResponseWriter, s
 	case *SubmitFlagsServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
-		span.SetStatus(codes.Error, http.StatusText(503))
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -2123,7 +2112,7 @@ func encodeSubmitFlagsResponse(response SubmitFlagsRes, w http.ResponseWriter, s
 	}
 }
 
-func encodeUpdateAdminGameSettingsResponse(response UpdateAdminGameSettingsRes, w http.ResponseWriter, span trace.Span) error {
+func encodeUpdateAdminGameSettingsResponse(response UpdateAdminGameSettingsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminGameSettings:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2178,7 +2167,7 @@ func encodeUpdateAdminGameSettingsResponse(response UpdateAdminGameSettingsRes, 
 	}
 }
 
-func encodeUpdateAdminTaskResponse(response UpdateAdminTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeUpdateAdminTaskResponse(response UpdateAdminTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTask:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2245,7 +2234,7 @@ func encodeUpdateAdminTaskResponse(response UpdateAdminTaskRes, w http.ResponseW
 	}
 }
 
-func encodeUpdateAdminTeamResponse(response UpdateAdminTeamRes, w http.ResponseWriter, span trace.Span) error {
+func encodeUpdateAdminTeamResponse(response UpdateAdminTeamRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AdminTeam:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2312,7 +2301,7 @@ func encodeUpdateAdminTeamResponse(response UpdateAdminTeamRes, w http.ResponseW
 	}
 }
 
-func encodeUpdateAdminTeamTaskResponse(response UpdateAdminTeamTaskRes, w http.ResponseWriter, span trace.Span) error {
+func encodeUpdateAdminTeamTaskResponse(response UpdateAdminTeamTaskRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *UpdateAdminTeamTaskForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

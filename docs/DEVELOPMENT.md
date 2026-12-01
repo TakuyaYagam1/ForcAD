@@ -32,6 +32,13 @@ Author the API contract in `api/index.yml`, `api/routes/`, and `api/components/`
 
 Run both components' `generate` targets after a shared contract change. The OpenAPI generator bundles the contract for ogen and Orval, then removes temporary `api/openapi.yml` and `api/components/schemas.yml` files. Review output under `backend/internal/adapter/primary/http/api`, `backend/internal/adapter/secondary/postgres/sqlc`, `backend/internal/bootstrap/wire_gen.go`, and `frontend/src/shared/api/generated`.
 
+The Go generator emits only the HTTP server. Keep methods for the same path under
+one template: changing only a path parameter's name does not make a separate route.
+
+Use standard HTTP methods for routes consumed by the frontend. The OpenAPI 3.2.1
+contract supports custom methods in `additionalOperations`, and ogen generates
+their Go handlers, but Orval 8.48 does not generate client calls for them.
+
 ## Backend
 
 The Go module is in `backend/`: `cmd/forcad` is the CLI entry point, `internal` contains application logic and adapters, and `db/` holds migrations and sqlc queries. From the repository root, use `make -C backend build`, `test`, `race`, or `vet` for focused checks.

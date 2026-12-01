@@ -1,5 +1,9 @@
+parser:
+  disallow_duplicate_method_paths: true
+
 generator:
   features:
-    disable:
-      - paths/client
-      - webhooks/client
+    # The backend serves HTTP paths; Orval generates the browser client.
+    disable_all: true
+    enable:
+      - paths/server

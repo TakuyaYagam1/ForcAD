@@ -17,7 +17,7 @@ async function temporaryApi(t) {
 }
 
 async function createBundle({ apiRoot }) {
-  await writeFile(path.join(apiRoot, "openapi.yml"), "openapi: 3.2.0\n");
+  await writeFile(path.join(apiRoot, "openapi.yml"), "openapi: 3.2.1\n");
 }
 
 async function createMergedSchemas({ apiRoot }) {

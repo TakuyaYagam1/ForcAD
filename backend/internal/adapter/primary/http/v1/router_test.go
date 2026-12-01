@@ -18,6 +18,7 @@ import (
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 	"github.com/TakuyaYagam1/ForcAD/internal/usecase"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type testAuth struct {
@@ -227,6 +228,48 @@ func TestVersionedAPIRoutesReplaceLegacyPaths(t *testing.T) {
 	} {
 		if got := performRequest(router, http.MethodGet, tc.path, "", nil); got.Code != tc.want {
 			t.Errorf("%s: status = %d, want %d", tc.path, got.Code, tc.want)
+		}
+	}
+}
+
+func TestPublicRouteExportsPrometheusMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	cfg := config.Config{
+		Role:            "api",
+		HTTPMaxInflight: 1,
+		RequestTimeout:  time.Second,
+	}
+	handler := NewHandler(&testGame{}, testAuth{}, &testFlags{}, nil)
+	monitor := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+	router, err := NewRouter(cfg, handler, http.NotFoundHandler(), monitor, registry, testLimiter{}, slog.New(slog.DiscardHandler))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const path = "/api/v1/client/teams/"
+
+	if got := performRequest(router, http.MethodGet, path, "", nil); got.Code != http.StatusOK {
+		t.Fatalf("GET %s: %d", path, got.Code)
+	}
+
+	scrape := performRequest(router, http.MethodGet, "/api/v1/client/metrics", "", nil)
+
+	if scrape.Code != http.StatusOK {
+		t.Fatalf("metrics: %d", scrape.Code)
+	}
+
+	const labels = `method="GET",path="` + path + `"`
+
+	body := scrape.Body.String()
+
+	for _, sample := range []string{
+		`forcad_http_requests_total{` + labels + `,status="200"} 1`,
+		`forcad_http_request_duration_seconds_count{` + labels + `,status="200"} 1`,
+		`forcad_http_requests_in_flight{` + labels + `} 0`,
+	} {
+		if !strings.Contains(body, sample+"\n") {
+			t.Errorf("missing Prometheus sample %q", sample)
 		}
 	}
 }
