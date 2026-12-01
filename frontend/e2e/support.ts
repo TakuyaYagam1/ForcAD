@@ -1,21 +1,15 @@
 import { readFile, stat } from "node:fs/promises";
 import { expect, type Browser, type BrowserContext, type Page, type Response, type WebSocketRoute } from "@playwright/test";
+import type { RealtimeEventOutput } from "../src/shared/api/generated/schemas/realtimeEvent.zod";
 
 export interface AdminCredentials {
   username: string;
   password: string;
 }
 
-interface ScoreboardEvent {
-  type?: unknown;
-  payload?: {
-    data?: {
-      runtime?: {
-        phase?: unknown
-      };
-    };
-  };
-}
+type InitScoreboardEvent = Extract<RealtimeEventOutput, {
+  type: "init_scoreboard"
+}>;
 
 export interface RuntimeStatus {
   phase: string;
@@ -28,21 +22,7 @@ export interface PublicStreamObservation {
   connections: number;
   suppressInits: (suppress: boolean) => void;
   suppressUpdates: (suppress: boolean) => void;
-  sendUpdate: (data: {
-    round_start: number;
-    round: number;
-    team_tasks: Array<{
-      team_id: string;
-      task_id: string;
-      status: number;
-      stolen: number;
-      lost: number;
-      score: number;
-      checks: number;
-      checks_passed: number;
-      message: string | null;
-    }>;
-  }) => void;
+  overrideCellScore: (teamId: string, taskId: string, score: number) => number;
   disconnect: () => Promise<void>;
   reconnect: () => void;
 }
@@ -207,6 +187,7 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
   let suppressUpdate = false;
   let active: WebSocketRoute[] = [];
   let clientSocket: WebSocketRoute | null = null;
+  let latestInitSnapshot: InitScoreboardEvent["payload"]["data"] | null = null;
   const observation: PublicStreamObservation = {
     phases: [],
     connections: 0,
@@ -216,18 +197,43 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
     suppressUpdates(suppress) {
       suppressUpdate = suppress;
     },
-    sendUpdate(data) {
+    overrideCellScore(teamId, taskId, score) {
       if (!clientSocket) {
         throw new Error("The public WebSocket is not connected.");
+      }
+
+      const snapshot = latestInitSnapshot;
+      if (!snapshot || snapshot.runtime.phase !== "running") {
+        throw new Error("The running-game scoreboard snapshot is unavailable.");
+      }
+
+      let updated = false;
+      const teamTasks = snapshot.state.team_tasks.map((teamTask) => {
+        if (teamTask.team_id !== teamId || teamTask.task_id !== taskId) {
+          return teamTask;
+        }
+
+        updated = true;
+        return {
+          ...teamTask,
+          score,
+        };
+      });
+      if (!updated) {
+        throw new Error("The target cell is missing from the running-game snapshot.");
       }
 
       clientSocket.send(JSON.stringify({
         type: "update_scoreboard",
         payload: {
-          data
+          data: {
+            ...snapshot.state,
+            team_tasks: teamTasks,
+          },
         },
         timestamp: new Date().toISOString(),
       }));
+      return snapshot.runtime.generation;
     },
     async disconnect() {
       disconnected = true;
@@ -260,16 +266,16 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
     observation.connections += 1;
     server.onMessage((payload) => {
       const frame = typeof payload === "string" ? payload : payload.toString("utf8");
-      let event: ScoreboardEvent;
+      let event: RealtimeEventOutput;
 
       try {
-        event = JSON.parse(frame) as ScoreboardEvent;
+        event = JSON.parse(frame) as RealtimeEventOutput;
       } catch {
         socket.send(payload);
         return;
       }
 
-      if (suppressUpdate && event.type === "update_scoreboard") {
+      if (suppressUpdate && (event.type === "update_scoreboard" || event.type === "live_scoreboard")) {
         return;
       }
 
@@ -282,8 +288,10 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
         return;
       }
 
+      latestInitSnapshot = event.payload.data;
+
       socket.send(payload);
-      const phase = event.payload?.data?.runtime?.phase;
+      const phase = event.payload.data.runtime.phase;
       if (typeof phase === "string") {
         observation.phases.push(phase);
       }

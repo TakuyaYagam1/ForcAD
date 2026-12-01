@@ -3,7 +3,11 @@ import { createE2EContext, observePublicStream } from "./support";
 
 test("English is the default and switching languages preserves the team list and validation", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL
+    baseURL,
+    storageState: {
+      cookies: [],
+      origins: [],
+    },
   });
   const page = await context.newPage();
   const stream = await observePublicStream(page);
@@ -14,6 +18,10 @@ test("English is the default and switching languages preserves the team list and
       name: "Top teams"
     })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    const firstTeam = page.locator('a[href^="/team/"]').filter({
+      hasText: "first"
+    });
+    await expect(firstTeam).toBeVisible();
     await page.getByRole("button", {
       name: "Русский",
       exact: true
@@ -21,9 +29,7 @@ test("English is the default and switching languages preserves the team list and
     await expect(page.getByRole("region", {
       name: "Топ команд"
     })).toBeVisible();
-    await expect(page.locator('a[href^="/team/"]').filter({
-      hasText: "first"
-    })).toBeVisible();
+    await expect(firstTeam).toBeVisible();
     await expect.poll(() => {
       return stream.connections
     }).toBeGreaterThan(0);
@@ -35,9 +41,7 @@ test("English is the default and switching languages preserves the team list and
     await expect(page.getByRole("region", {
       name: "Top teams"
     })).toBeVisible();
-    await expect(page.locator('a[href^="/team/"]').filter({
-      hasText: "first"
-    })).toBeVisible();
+    await expect(firstTeam).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByRole("button", {
       name: "English",

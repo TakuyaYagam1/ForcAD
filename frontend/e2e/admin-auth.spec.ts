@@ -49,28 +49,10 @@ test("admin access, login persistence, and logout use the live session", async (
       name: "Управление соревнованием"
     })).toBeVisible();
 
-    const addTeam = page.getByRole("button", {
-      name: "Добавить команду",
-      exact: true
-    });
-    const addService = page.getByRole("button", {
-      name: "Добавить сервис",
-      exact: true
-    });
-    const startPractice = page.getByRole("button", {
+    await expect(page.getByRole("button", {
       name: "Начать тестовую игру",
       exact: true
-    });
-    await expect(startPractice).toBeVisible();
-    const teamBox = await addTeam.boundingBox();
-    const serviceBox = await addService.boundingBox();
-    const startBox = await startPractice.boundingBox();
-    expect(teamBox).not.toBeNull();
-    expect(serviceBox).not.toBeNull();
-    expect(startBox).not.toBeNull();
-    expect(serviceBox!.y).toBeGreaterThanOrEqual(teamBox!.y + teamBox!.height);
-    expect(teamBox!.height).toBe(startBox!.height);
-    await expect(page.locator(".admin-actions .brand-icon")).toHaveCount(0);
+    })).toBeVisible();
     await expect(page.locator("header").getByRole("button", {
       name: "Выйти",
       exact: true

@@ -188,7 +188,12 @@ assert status == 200, f"checker configuration preview failed: HTTP {status}"
 preview = json.loads(body)
 assert preview["team_id"] == team_two_id and preview["round"] == 0
 example = next(task for task in preview["tasks"] if task["name"] == "example")
-assert example["put"] == {"maximum": 1, "reported": 0, "failed": 0, "no_result": 0}
+put = example["put"]
+assert put["maximum"] == 1, put
+assert put["reported"] == put["failed"] == put["no_result"] == 0, put
+assert put.get("timed_out", 0) == 0, put
+assert put.get("statuses", []) == [], put
+assert put.get("failure_message", "") == "", put
 
 export_path = "/api/v1/admin/backup/export/?name=acceptance"
 backup_headers = {"Content-Type": "application/gzip"}

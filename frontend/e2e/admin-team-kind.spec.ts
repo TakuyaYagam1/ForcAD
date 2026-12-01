@@ -44,36 +44,3 @@ test("creating an NPC exposes its IP but locks generated team details", async ({
     await context.close();
   }
 });
-
-test("admin actions align to the same column edges", async ({ browser }) => {
-  const context = await createE2EContext(browser);
-  const page = await context.newPage();
-
-  try {
-    await page.setViewportSize({
-      width: 1568,
-      height: 980
-    });
-    await loginAsAdmin(page, await readAdminCredentials());
-    const addTeam = await page.getByRole("button", {
-      name: "Добавить команду"
-    }).boundingBox();
-    const addService = await page.getByRole("button", {
-      name: "Добавить сервис"
-    }).boundingBox();
-    const settings = await page.getByTestId("game-settings-trigger").boundingBox();
-    const pause = await page.getByRole("button", {
-      name: "Приостановить"
-    }).boundingBox();
-    if (!addTeam || !addService || !settings || !pause) {
-      throw new Error("Admin actions are missing");
-    }
-
-    expect(Math.abs(addTeam.x - addService.x)).toBeLessThan(2);
-    expect(Math.abs(addTeam.x - settings.x)).toBeLessThan(2);
-    expect(Math.abs(addTeam.x - pause.x)).toBeLessThan(2);
-    expect(Math.abs(addTeam.width - settings.width)).toBeLessThan(2);
-  } finally {
-    await context.close();
-  }
-});

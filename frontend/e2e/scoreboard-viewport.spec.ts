@@ -393,6 +393,55 @@ test("large flag counts fit inside narrow desktop service cells without an unkno
   }
 });
 
+test("admin dashboard actions share a desktop row and wrap without clipping on mobile", async ({ browser }) => {
+  const context = await createE2EContext(browser);
+  const page = await context.newPage();
+
+  try {
+    await loginAsAdmin(page, await readAdminCredentials());
+    const actions = [
+      page.getByRole("button", {
+        name: "Добавить команду"
+      }),
+      page.getByRole("button", {
+        name: "Добавить сервис"
+      }),
+      page.getByRole("button", {
+        name: /^(Приостановить|Продолжить)$/
+      }),
+      page.getByTestId("game-settings-trigger"),
+    ];
+    const boundsAt = async (width: number) => {
+      await page.setViewportSize({
+        width,
+        height: 900
+      });
+      return Promise.all(actions.map(async (action) => {
+        await expect(action).toBeInViewport({
+          ratio: 1
+        });
+        return (await action.boundingBox())!;
+      }));
+    };
+
+    const desktop = await boundsAt(1568);
+    const rowTop = Math.max(...desktop.map((box) => box.y));
+    for (const [index, box] of desktop.entries()) {
+      expect(box.y + box.height).toBeGreaterThan(rowTop);
+      if (index > 0) {
+        const previous = desktop[index - 1];
+        expect(box.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+      }
+    }
+
+    const [team, service, pause, settings] = await boundsAt(390);
+    expect(pause.y).toBeGreaterThanOrEqual(Math.max(team.y + team.height, service.y + service.height));
+    expect(settings.y).toBeGreaterThanOrEqual(pause.y + pause.height);
+  } finally {
+    await context.close();
+  }
+});
+
 test("admin scoreboard keeps the timeline in the header and centers game settings", async ({ browser }) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();

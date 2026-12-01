@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { ScoreboardOutput as ScoreboardResponse } from "../src/shared/api/generated/schemas/client/scoreboard.zod";
 import {
   createE2EContext,
   currentRuntime,
@@ -9,28 +10,6 @@ import {
   readAdminCredentials,
   resetPractice,
 } from "./support";
-
-interface ScoreboardResponse {
-  teams: Array<{
-    id: string;
-    name: string
-  }>;
-  tasks: Array<{
-    id: string;
-    name: string
-  }>;
-  state: {
-    team_tasks: Array<{
-      team_id: string;
-      task_id: string;
-      score: number;
-    }>;
-  };
-  runtime: {
-    phase: string;
-    practice: boolean
-  };
-}
 
 test("public stream resynchronizes after a missed practice pause", async ({ browser }) => {
   test.setTimeout(300_000);
@@ -99,6 +78,8 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
       exact: true,
     })).toBeEnabled();
 
+    // Measure HTTP reconciliation, not a correction from a live score frame.
+    observation.suppressUpdates(true);
     const runningBeforeStart = observation.phases.filter((phase) => {
       return phase === "running"
     }).length;
@@ -111,26 +92,13 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
       exact: true,
     }).click();
     await expectNewPhase(observation, "running", runningBeforeStart);
-    // Keep the stale score until HTTP reconnect reconciliation. Live checker
-    // updates could otherwise overwrite it before the browser displays it.
     observation.suppressInits(true);
-    observation.suppressUpdates(true);
     const staleScore = 9_876_543;
-    observation.sendUpdate({
-      round_start: 1,
-      round: 999,
-      team_tasks: [{
-        team_id: firstTeam.id,
-        task_id: firstTask.id,
-        status: 101,
-        stolen: 0,
-        lost: 0,
-        score: staleScore,
-        checks: 1,
-        checks_passed: 1,
-        message: "",
-      }],
-    });
+    const gameGeneration = observation.overrideCellScore(
+      firstTeam.id,
+      firstTask.id,
+      staleScore,
+    );
     const firstTaskScore = publicPage.locator(
       `[data-team-id="${firstTeam.id}"] .service-column`,
     ).first().locator(".service-metric").nth(1).locator("strong");
@@ -226,6 +194,7 @@ test("public stream resynchronizes after a missed practice pause", async ({ brow
     );
     expect(resyncBody.runtime.phase).toBe("running");
     expect(resyncBody.runtime.practice).toBe(true);
+    expect(resyncBody.runtime.generation).toBe(gameGeneration);
     const runtimeBody = await (await resynchronizedRuntime).json() as ScoreboardResponse["runtime"];
     expect(runtimeBody.phase).toBe("paused");
     expect(runtimeBody.practice).toBe(true);
