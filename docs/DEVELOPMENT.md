@@ -36,6 +36,8 @@ Run both components' `generate` targets after a shared contract change. The Open
 
 The Go module is in `backend/`: `cmd/forcad` is the CLI entry point, `internal` contains application logic and adapters, and `db/` holds migrations and sqlc queries. From the repository root, use `make -C backend build`, `test`, `race`, or `vet` for focused checks.
 
+The [Go formatter](../backend/tools/codestyle/README.md) splits parameter lists in declarations at four parameters. It does not split calls by argument count. In errors, the location identifies the method; the text after it identifies the failed operation. For example, `Game.UpdateGameSettings` distinguishes validation from saving the settings.
+
 ## Frontend development
 
 From the repository root, `make -C frontend dev` starts Vite. Its `/api` and `/api/v1/events/ws` proxies use `FORCAD_BACKEND_URL`, defaulting to `http://127.0.0.1:8080`. To use the in-memory API fixture, run `pnpm --dir frontend dev:demo`; its demo login is `demo` / `demo`. See the [frontend source](../frontend/) and [theme settings](../frontend/BRANDING.md).

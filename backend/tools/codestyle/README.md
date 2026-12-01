@@ -18,15 +18,23 @@ The formatter first normalizes source with `gofmt`, then expands the repository 
 
 The formatter uses parsed Go syntax, not comments or string contents, to locate edits. It rejects parse errors or a changed syntax tree and does not rewrite that file. `--fix` writes changed files; inspect the result before keeping it.
 
-The backend [Makefile](../../Makefile) uses this tool in `fmt`, `fmt-check`,
-and `lint-go`. From `backend/`, `make fmt` applies the expanded layout after
-`golangci-lint fmt`; `make fmt-check` checks both. By default, local `make lint`
-and `make lint-go` also apply `--fix --space-blocks` across `backend/` before
-running `golangci-lint`. CI (`CI=true`) keeps the non-writing style check.
-Use `make lint LINT_FORMAT=0` for the same check locally.
+## Makefile integration
 
-For more space inside functions, run `go run ./tools/codestyle --fix --space-blocks <file-or-directory>`.
-Use `--check --space-blocks` to verify the same layout without rewriting files.
+From `backend/`, `make fmt` runs `golangci-lint fmt` for backend Go packages,
+then applies expanded layout and block spacing to backend Go only. It applies
+base layout to other repository entries with GNU `find`; symlinks are skipped.
+`make fmt-check` checks these codestyle rules and the golangci-lint formatter
+output. `make style-check` is the non-writing codestyle gate.
+
+By default, local `make lint` and `make lint-go` apply
+`--fix --space-blocks .` within `backend/`, then check base layout outside it.
+With `CI=true` or `LINT_FORMAT=0`, they check backend block spacing without
+writing and check the same outside-backend layout. Use
+`make lint LINT_FORMAT=0` for the non-writing gate locally.
+
+For more space inside functions, run
+`go run ./tools/codestyle --fix --space-blocks <file-or-directory>`. Use
+`--check --space-blocks` to verify the same layout without rewriting files.
 This inserts a blank line between sibling statements around control flow, `go`,
 `defer`, function assignments, and declaration groups. Adjacent declarations of
 the same kind and consecutive `defer`s stay together, and `} else {` stays on

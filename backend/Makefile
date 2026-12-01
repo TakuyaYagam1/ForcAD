@@ -5,6 +5,7 @@ PYTHON ?= python3
 PNPM ?= pnpm
 GOLANGCI_LINT = $(GO) tool golangci-lint
 CODESTYLE = $(GO) run ./tools/codestyle
+CODESTYLE_OTHER = find .. -mindepth 1 -maxdepth 1 ! -name backend ! -type l -exec $(CODESTYLE) $(1) {} +
 LINT_FORMAT ?= $(if $(filter true 1,$(CI)),0,1)
 GO_SOURCE_PACKAGES := ./cmd/... ./config/... ./db/... ./internal/... ./integration_test/... ./load_test ./tools/...
 SQLFLUFF_ENV := .cache/sqlfluff
@@ -57,8 +58,9 @@ lint-go: error-check
 ifeq ($(LINT_FORMAT),1)
 	$(CODESTYLE) --fix --space-blocks .
 else
-	$(CODESTYLE) --check ..
+	$(CODESTYLE) --check --space-blocks .
 endif
+	$(call CODESTYLE_OTHER,--check)
 	$(GOLANGCI_LINT) config verify
 	$(GOLANGCI_LINT) run $(GO_SOURCE_PACKAGES)
 
@@ -70,15 +72,16 @@ lint-python-style:
 
 fmt:
 	$(GOLANGCI_LINT) fmt $(GO_SOURCE_PACKAGES)
-	$(CODESTYLE) --fix ..
+	$(CODESTYLE) --fix --space-blocks .
+	$(call CODESTYLE_OTHER,--fix)
 
-fmt-check:
-	$(CODESTYLE) --check ..
+fmt-check: style-check
 	@diff=$$($(GOLANGCI_LINT) fmt --diff $(GO_SOURCE_PACKAGES)) || exit $$?; \
 	if [ -n "$$diff" ]; then printf '%s\n' "$$diff"; exit 1; fi
 
 style-check:
-	$(CODESTYLE) --check ..
+	$(CODESTYLE) --check --space-blocks .
+	$(call CODESTYLE_OTHER,--check)
 
 error-check:
 	$(CODESTYLE) --check-errors .
