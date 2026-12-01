@@ -19,7 +19,8 @@ test("a lazy route announces loading while its page chunk is pending", async ({ 
     await page.goto("/", {
       waitUntil: "domcontentloaded"
     });
-    await expect(page.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByRole("banner").getByRole("progressbar")).toBeInViewport();
     releaseChunk();
     await expect(page.getByRole("heading", {
       name: "Рейтинг команд",

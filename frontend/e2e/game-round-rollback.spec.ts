@@ -73,6 +73,60 @@ function scoreboard(phase: RuntimePhase, round: number, generation: number): Sco
   };
 }
 
+test("public round counter follows limit changes and rollback without a reload", async ({ page }) => {
+  let board = scoreboard("running", 127, 7);
+  board.state.round = 126;
+  board.config.rounds = 300;
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+  });
+  await page.route("**/api/v1/client/scoreboard/", (route) => {
+    return route.fulfill({
+      json: board,
+    });
+  });
+  await page.route("**/api/v1/client/status/", (route) => {
+    return route.fulfill({
+      json: board.runtime,
+    });
+  });
+
+  await page.setViewportSize({
+    width: 390,
+    height: 844,
+  });
+  await page.goto("/?demo=0");
+  const counter = page.getByRole("banner").locator(".header-round");
+  await expect(counter).toHaveText("Раунд 127/300");
+  await expect(counter).toBeInViewport();
+  await expect.poll(() => {
+    return sockets.length;
+  }).toBeGreaterThan(0);
+
+  const publish = () => {
+    sockets.at(-1)!.send(JSON.stringify({
+      type: "init_scoreboard",
+      payload: {
+        data: board,
+      },
+      timestamp: "2026-11-01T04:15:00Z",
+    }));
+  };
+  board.config.rounds = 360;
+  publish();
+  await expect(counter).toHaveText("Раунд 127/360");
+
+  board = scoreboard("paused", 120, 8);
+  board.config.rounds = 360;
+  publish();
+  await expect(counter).toHaveText("Раунд 120/360");
+
+  board.config.rounds = null;
+  publish();
+  await expect(counter).toHaveText("Раунд 120");
+});
+
 test("paused game downloads a backup before rollback and stays paused", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "ru");

@@ -14,7 +14,8 @@ export const publicRu = {
     serviceCountEmpty: "- сервиса",
     connectionLost:
       "Соединение с сервером потеряно. Повторное подключение выполняется автоматически.",
-    stateUnavailable: "Состояние игры пока недоступно. Ожидаем обновления сервера.",
+    stateUnavailable:
+      "Состояние игры пока недоступно. Ожидаем обновления сервера.",
     searchLabel: "Найти команду по названию или IP",
     searchPlaceholder: "Найти команду или IP...",
     serviceStates: "Состояния сервисов",
@@ -64,7 +65,8 @@ export const publicRu = {
     rosterLabel: "Остальные команды",
     otherTeams: "Остальные команды",
     testTarget: "Тестовая цель",
-    testTargetDescription: "Проверяй эксплойты на NPC. Флаги принимаются без начисления очков.",
+    testTargetDescription:
+      "Проверяй эксплойты на NPC. Флаги принимаются без начисления очков.",
     score: "Очки",
     profile: "Профиль",
     podiumPlace: "{{rank}} место",
@@ -116,14 +118,10 @@ export const publicRu = {
     reconnecting: "Ожидаем восстановления соединения с лентой событий.",
     searchLabel: "Найти событие по команде или сервису",
     searchPlaceholder: "Команда или сервис...",
-    eventCount_one:
-      "Событие в этой сессии: {{formattedCount}}, новые сверху",
-    eventCount_few:
-      "События в этой сессии: {{formattedCount}}, новые сверху",
-    eventCount_many:
-      "Событий в этой сессии: {{formattedCount}}, новые сверху",
-    eventCount_other:
-      "Событий в этой сессии: {{formattedCount}}, новые сверху",
+    eventCount_one: "Событие в этой сессии: {{formattedCount}}, новые сверху",
+    eventCount_few: "События в этой сессии: {{formattedCount}}, новые сверху",
+    eventCount_many: "Событий в этой сессии: {{formattedCount}}, новые сверху",
+    eventCount_other: "Событий в этой сессии: {{formattedCount}}, новые сверху",
     notFoundTitle: "События не найдены",
     notFoundDescription: "Попробуй другое название команды или сервиса.",
     quietTitle: "Пока тихо",
@@ -131,6 +129,91 @@ export const publicRu = {
       "Здесь появятся захваты флагов: атакующая команда, соперник, сервис и полученные очки.",
     historyHint:
       "Лента хранит до 100 последних событий, полученных во время открытой сессии.",
+  },
+  rules: {
+    title: "Правила игры",
+    current: {
+      heading: "Текущая игра",
+      format: "Формат",
+      classic: "Классический",
+      blitz: "Блиц",
+      blitzDescription:
+        "PUT выполняются по расписанию раундов, CHECK и GET - с интервалом задачи.",
+      roundDuration: "Длительность раунда (с)",
+      currentRoundDuration: "Текущий раунд (с)",
+      nextRoundDuration: "Следующий раунд (с)",
+      roundDurationNote:
+        "Обновлённая длительность вступит в силу со следующего раунда.",
+      roundLimit: "Лимит раундов",
+      unlimited: "Без ограничения по раундам",
+      flagLifetime: "Срок жизни флага (раундов)",
+      extraChecks: "Дополнительные CHECK",
+      hardness: "Сложность игры",
+      extraChecksValue: "{{value}} на команду, сервис и раунд",
+      noExtraChecks: "Дополнительных CHECK нет",
+      inflation: "Инфляция очков",
+      volga: "Режим «Волга»",
+      enabled: "Включена",
+      disabled: "Выключена",
+    },
+    scoring: {
+      heading: "Подсчёт очков",
+      scoreTitle: "Очки команды",
+      scoreDescription:
+        "Очки команды равны сумме FP каждого сервиса, умноженных на наблюдаемую SLA сервиса.",
+      startingSla:
+        "До первого учтённого результата SLA равен 100%, но UP при этом не записывается. Если первые десять результатов - DOWN, SLA равен 0/10 = 0%. Если следующий результат - UP, статус станет UP, а SLA - 1/11 ≈ 9,09%.",
+      inflationExample:
+        "Если у обеих команд по 10 FP на сервисе и SLA 100%, владелец флага теряет 10 очков. Атакующий получает 10 очков без инфляции или {{gain}} с инфляцией.",
+      formulaTitle: "Изменение рейтинга за флаг",
+      formulaLead:
+        "Для FP атакующей команды A, FP владельца флага V и сложности игры H расчётная цена флага равна:",
+      priceFormula: "price = (50 × √H) / (1 + e^((√A − √V) × ln(ln(H)) / 12))",
+      lossFormula: "loss = min(V, price)",
+      standardGainFormula: "gain = loss",
+      inflationGainFormula: "gain = price",
+      standardDescription:
+        "Без инфляции атакующая команда получает столько же FP, сколько теряет владелец флага.",
+      inflationDescription:
+        "При инфляции атакующая команда получает полную расчётную цену, даже если она превышает оставшиеся FP владельца.",
+    },
+    flags: {
+      heading: "Отправка флагов",
+      method: "Метод и путь",
+      teamToken: "Заголовок с токеном команды",
+      contentType: "Content-Type: application/json",
+      body: "Тело запроса",
+      bodyExample: '["<флаг 1>", "<флаг 2>"]',
+      response: "Ответ",
+      responseShape:
+        "Ответ - массив в порядке запроса. Каждый элемент содержит flag и msg; msg описывает результат для флага.",
+      verdicts:
+        "Для принятого флага ответ сообщает изменение FP. Для неверного, просроченного, своего или уже украденного флага, а также при недоступном сервисе возвращается причина.",
+      batchSize:
+        "До {{value}} флагов в одном запросе; длина каждого флага - не более 32 символов.",
+      expiry:
+        "Срок действия флага определяется числом раундов: {{value}}. После этого он считается просроченным.",
+      duplicates:
+        "Уже захваченный флаг не приносит очки повторно и получает вердикт о повторной отправке.",
+    },
+    limits: {
+      heading: "Лимиты API",
+      teamRate: "Квота команды на флаги",
+      teamBurst: "Пакетный лимит команды",
+      ipRate: "Запросы к приёмнику флагов с одного IP",
+      globalRate: "Запросы к приёмнику флагов в целом",
+      flagsPerSecond: "{{value}} флагов в секунду",
+      requestsPerSecond: "{{value}} запросов в секунду",
+      burst: "Размер всплеска: {{value}} флагов",
+      notReported: "Не настроено или не передано",
+      explanation:
+        "Квота команды считает флаги, а ограничения по IP и общему числу - HTTP-запросы. Пакет занимает один HTTP-запрос, каждый флаг расходует квоту команды. Если отправка флагов вернула HTTP 429, перед повтором проверь Retry-After.",
+      publicReads: "Чтение публичного /api/ с одного IP (кроме /flags)",
+      publicReadRate: "150 запросов/с, всплеск до 60 (штатный Nginx)",
+    },
+    loading: "Загружаем правила игры...",
+    loadFailed: "Не удалось загрузить правила игры.",
+    retry: "Повторить",
   },
 };
 
@@ -150,7 +233,8 @@ export const publicEn: typeof publicRu = {
     serviceCountEmpty: "Services: -",
     connectionLost:
       "Connection to the server was lost. Reconnecting automatically.",
-    stateUnavailable: "Game state is unavailable. Waiting for an update from the server.",
+    stateUnavailable:
+      "Game state is unavailable. Waiting for an update from the server.",
     searchLabel: "Find a team by name or IP address",
     searchPlaceholder: "Find a team or IP address...",
     serviceStates: "Service status",
@@ -200,7 +284,8 @@ export const publicEn: typeof publicRu = {
     rosterLabel: "Other teams",
     otherTeams: "Other teams",
     testTarget: "Test target",
-    testTargetDescription: "Try exploits against the NPC. Flags are accepted without points.",
+    testTargetDescription:
+      "Try exploits against the NPC. Flags are accepted without points.",
     score: "Score",
     profile: "Profile",
     podiumPlace: "Rank {{rank}}",
@@ -263,5 +348,90 @@ export const publicEn: typeof publicRu = {
       "Flag captures will appear here with the attacking team, opponent, service, and points earned.",
     historyHint:
       "The feed keeps up to 100 recent events received during this session.",
+  },
+  rules: {
+    title: "Game rules",
+    current: {
+      heading: "Current game",
+      format: "Format",
+      classic: "Classic",
+      blitz: "Blitz",
+      blitzDescription:
+        "PUTs follow the round schedule; CHECK and GET run at each task's interval.",
+      roundDuration: "Round duration (seconds)",
+      currentRoundDuration: "Current round (seconds)",
+      nextRoundDuration: "Next round (seconds)",
+      roundDurationNote:
+        "The updated duration takes effect from the next round.",
+      roundLimit: "Round limit (rounds)",
+      unlimited: "No round limit",
+      flagLifetime: "Flag lifetime (rounds)",
+      extraChecks: "Additional CHECKs",
+      hardness: "Game hardness",
+      extraChecksValue: "{{value}} per team, service, and round",
+      noExtraChecks: "No additional CHECKs",
+      inflation: "Inflation",
+      volga: "Volga mode",
+      enabled: "On",
+      disabled: "Off",
+    },
+    scoring: {
+      heading: "Scoring",
+      scoreTitle: "Team score",
+      scoreDescription:
+        "A team's score is the sum of each service's FP multiplied by its observed SLA.",
+      startingSla:
+        "SLA starts at 100% until the first counted result; this is not a recorded UP. Ten DOWN results from the start give 0/10 = 0%. If the next check returns UP, the status becomes UP but SLA is only 1/11 ≈ 9.09%.",
+      inflationExample:
+        "If both teams have 10 FP on the service and 100% SLA, the flag owner loses 10 points. The attacker gains 10 points without inflation or {{gain}} with inflation.",
+      formulaTitle: "Flag rating change",
+      formulaLead:
+        "For attacker FP A, victim FP V, and game hardness H, the flag price before inflation adjustment is:",
+      priceFormula: "price = (50 × √H) / (1 + e^((√A − √V) × ln(ln(H)) / 12))",
+      lossFormula: "loss = min(V, price)",
+      standardGainFormula: "gain = loss",
+      inflationGainFormula: "gain = price",
+      standardDescription:
+        "With inflation off, the attacker gains exactly the amount the victim loses.",
+      inflationDescription:
+        "With inflation on, the attacker gets the full price, even when it exceeds the victim's remaining FP.",
+    },
+    flags: {
+      heading: "Submitting flags",
+      method: "Method and path",
+      teamToken: "Team token header",
+      contentType: "Content-Type: application/json",
+      body: "Request body",
+      bodyExample: '["<flag 1>", "<flag 2>"]',
+      response: "Response",
+      responseShape:
+        "The response is an array in request order. Each item contains flag and msg; msg gives that flag's verdict.",
+      verdicts:
+        "Accepted flags report the FP change. Invalid, too-old, own, already-stolen, and service-down flags return a verdict.",
+      batchSize:
+        "Up to {{value}} flags per request; each flag may contain up to 32 characters.",
+      expiry:
+        "A flag remains valid for the configured number of rounds ({{value}}). After that it is too old.",
+      duplicates:
+        "A flag that has already been captured cannot score again and returns an already-stolen verdict.",
+    },
+    limits: {
+      heading: "API limits",
+      teamRate: "Team flag quota",
+      teamBurst: "Team flag burst",
+      ipRate: "Flag requests per IP",
+      globalRate: "Flag requests globally",
+      flagsPerSecond: "{{value}} flags per second",
+      requestsPerSecond: "{{value}} requests per second",
+      burst: "Burst capacity: {{value}} flags",
+      notReported: "Not configured or reported",
+      explanation:
+        "The team quota counts flags; the IP and global limits count HTTP requests. A batch uses one HTTP request, and each flag counts toward the team quota. If flag submission returns HTTP 429, check Retry-After before retrying.",
+      publicReads: "Public /api/ reads per IP (excluding /flags)",
+      publicReadRate: "150 requests/s, burst 60 (standard Nginx)",
+    },
+    loading: "Loading game rules...",
+    loadFailed: "Game rules could not be loaded.",
+    retry: "Try again",
   },
 };

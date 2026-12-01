@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { StatusesBar } from "@/features/view-scoreboard/ui/StatusesBar";
 import { GameControls } from "@/features/manage-game/ui/GameControls";
 import { GameSettings } from "@/features/manage-game/ui/GameSettings";
@@ -16,14 +15,8 @@ export function AdminScoreboardPage({ toolbarActions }: {
 }) {
   const { t } = useTranslation("admin");
   const navigate = useNavigate();
-  const round = useScoreboardStore((state) => {
-    return state.round
-  });
-  const roundStart = useScoreboardStore((state) => {
-    return state.roundStart
-  });
   return (
-    <AdminShell headerProgress={<StatusesBar round={round} roundStart={roundStart} />}>
+    <AdminShell headerProgress={<StatusesBar />}>
       <div className="admin-page admin-page--scoreboard">
         <h1 className="sr-only">{t("scoreboard.title")}</h1>
         <div className="admin-dashboard-strip">

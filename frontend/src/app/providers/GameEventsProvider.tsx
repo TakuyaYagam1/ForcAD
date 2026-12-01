@@ -18,7 +18,8 @@ function initialSnapshotPayload(scoreboard: Scoreboard): InitScoreboardPayload {
     teams: scoreboard.teams,
     tasks: scoreboard.tasks,
     config: {
-      round_time: scoreboard.runtime.round_time
+      round_time: scoreboard.runtime.round_time,
+      rounds: scoreboard.config.rounds,
     },
   };
 }

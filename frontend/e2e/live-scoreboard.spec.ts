@@ -382,6 +382,7 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
     config: {
       ...scoreboard.config,
       real_round: 8,
+      rounds: 60,
     },
     runtime: {
       ...runtime,
@@ -395,6 +396,7 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
   publishSnapshot(rewound);
   await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
   await expect(rows.first().locator(".total-column")).toContainText("900");
+  await expect(page.locator(".header-round")).toHaveText("Round 8/60");
 
   publishSnapshot(scoreboard);
   const staleHTTP = page.waitForResponse("**/api/v1/client/scoreboard/");
@@ -410,4 +412,5 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
   });
   await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
   await expect(rows.first().locator(".total-column")).toContainText("900");
+  await expect(page.locator(".header-round")).toHaveText("Round 8/60");
 });

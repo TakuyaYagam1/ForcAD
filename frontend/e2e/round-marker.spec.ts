@@ -90,6 +90,32 @@ async function markerX(page: Page) {
   return box!.x + box!.width / 2;
 }
 
+test("the public round timer keeps ticking across sections and team profiles", async ({ page }) => {
+  await page.goto("/teams?demo=1");
+  const header = page.getByRole("banner");
+  const progress = header.getByRole("progressbar");
+  const time = header.locator(".round-timer strong");
+  await expect(progress).toBeInViewport();
+  await expect(time).toHaveText(/^\d{2}:\d{2}$/);
+
+  await page.locator("a.team-card").first().click();
+  await expect(page).toHaveURL(/\/team\/[^/]+$/);
+  await expect(progress).toBeInViewport();
+
+  for (const name of ["Правила", "События", "Скорборд", "Команды"]) {
+    const link = header.getByRole("link", {
+      name,
+      exact: true,
+    });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(progress).toBeInViewport();
+    await expect(time).toHaveText(/^\d{2}:\d{2}$/);
+  }
+
+  await expect(time).not.toHaveText(await time.innerText());
+});
+
 test("the round marker follows time from entry and reload", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",

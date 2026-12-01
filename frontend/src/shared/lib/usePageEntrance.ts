@@ -5,14 +5,10 @@ export function usePageEntrance(pathname: string, navigationKey: string) {
   const mainRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    const kind =
-      pathname === "/teams"
-        ? "teams"
-        : pathname === "/live"
-          ? "events"
-          : /^\/team\/[^/]+\/?$/.test(pathname)
-            ? "team"
-            : null;
+    const path = pathname.replace(/\/$/, "");
+    const kind = path === "/teams" || path === "/rules" ? path.slice(1)
+      : path === "/live" ? "events"
+        : /^\/team\/[^/]+$/.test(path) ? "team" : null;
 
     const main = mainRef.current;
     if (!kind || !main) {
@@ -86,6 +82,11 @@ export function usePageEntrance(pathname: string, navigationKey: string) {
 
       if (!isMotionAllowed(preference)) {
         stop();
+        return;
+      }
+
+      if (kind === "rules") {
+        reveal("content", "article.rules-page", 0, 0, 1000);
         return;
       }
 

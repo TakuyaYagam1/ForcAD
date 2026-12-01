@@ -127,7 +127,7 @@ test("scoreboard rows slide into new ranks and respect reduced motion", async ({
     reducedMotion: "reduce",
   });
   const before = await readRows();
-  const round = await page.locator(".header-round").innerText();
+  const [round] = (await page.locator(".header-round").innerText()).split("/");
   await shuffle.click();
   const after = await readRows();
   expect(after.every(({ id }, index) => {

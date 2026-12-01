@@ -39,8 +39,4 @@
   .header-tools {
     gap: 8px;
   }
-
-  .header-tools .header-round {
-    display: none;
-  }
 }

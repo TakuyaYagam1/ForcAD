@@ -108,7 +108,7 @@ test("demo checker messages stay fixed while labels and timestamps change langua
   await page.getByRole("button", {
     name: "Новое событие",
   }).click();
-  await expect(round).toHaveText(`Раунд ${currentRound}`);
+  await expect(round).toHaveText(`Раунд ${currentRound}/300`);
   await page.locator(".team-identity").filter({
     hasText: "Null Route",
   }).click();
@@ -149,7 +149,7 @@ test("demo checker messages stay fixed while labels and timestamps change langua
     name: "English",
     exact: true,
   }).click();
-  await expect(round).toHaveText(`Round ${currentRound}`);
+  await expect(round).toHaveText(`Round ${currentRound}/300`);
   await expect(eventTime).not.toHaveText(russianTime);
   await expect(eventTime).toHaveAttribute("datetime", eventTimestamp ?? "");
   await service.click();

@@ -60,7 +60,7 @@ const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" |
   return {
     rounds: 300,
     flag_lifetime: 3,
-    game_hardness: 2,
+    game_hardness: 10,
     inflation: false,
     volga_attacks_mode: false,
     round_time: DEMO_ROUND_TIME,
@@ -123,6 +123,49 @@ function getDemoConfig() {
     start_time: scheduledStart,
     real_round: round,
     game_running: phase === "running",
+  };
+}
+
+function getDemoRules() {
+  const hardness = demoGameSettings.game_hardness;
+  const examples: Array<[number, number]> = [
+    [DEMO_DEFAULT_SCORE, DEMO_DEFAULT_SCORE],
+    [10, 10],
+  ];
+  return {
+    config: getDemoConfig(),
+    runtime: getRuntime(),
+    extra_checks: demoGameSettings.extra_checks,
+    services: tasks.filter((task) => {
+      return task.active
+    }).map((task) => {
+      return {
+        name: task.name,
+        initial_fp: task.default_score,
+      }
+    }),
+    limits: {
+      max_batch_size: 100,
+      team_flag_rate: 200,
+      team_flag_burst: 500,
+      ip_request_rate: null,
+      global_request_rate: null,
+    },
+    scoring_examples: examples.map(([attackerFp, victimFp]) => {
+      const baseGain = 50 * Math.sqrt(hardness) / (
+        1 + Math.exp(
+          (Math.sqrt(attackerFp) - Math.sqrt(victimFp)) *
+          Math.log(Math.log(hardness)) / 12
+        )
+      );
+      const lossFp = Math.min(victimFp, baseGain);
+      return {
+        attacker_fp: attackerFp,
+        victim_fp: victimFp,
+        gain_fp: demoGameSettings.inflation ? baseGain : Math.min(baseGain, lossFp),
+        loss_fp: lossFp,
+      }
+    }),
   };
 }
 
@@ -669,6 +712,10 @@ function handleClientRequest(
   config: InternalAxiosRequestConfig,
   requestPath: string,
 ): DemoResponse | undefined {
+  if (requestPath === "/rules") {
+    return makeResponse(config, getDemoRules());
+  }
+
   if (requestPath === "/client/status") {
     return makeResponse(config, getRuntime());
   }

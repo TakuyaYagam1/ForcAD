@@ -17,27 +17,22 @@ function activeRoundElapsedMilliseconds(
   );
 }
 
-export function StatusesBar({
-  round,
-  roundStart,
-}: {
-  round?: number;
-  roundStart?: number | null;
-}) {
+export function StatusesBar() {
   const { t } = useTranslation("public");
   const roundTime = useScoreboardStore((state) => {
     return state.roundTime
   });
-  const runtimeRound = useScoreboardStore((state) => {
-    return state.runtimeRound
+  const displayRound = useScoreboardStore((state) => {
+    return state.runtimeRound ?? state.round
   });
   const currentRoundStart = useScoreboardStore(
     (state) => {
       return state.currentRoundStart
     },
   );
-  const displayRound = runtimeRound ?? round;
-  const timerStart = currentRoundStart ?? roundStart;
+  const timerStart = useScoreboardStore((state) => {
+    return state.currentRoundStart ?? state.roundStart
+  });
   const phase = useScoreboardStore((state) => {
     return state.phase
   });

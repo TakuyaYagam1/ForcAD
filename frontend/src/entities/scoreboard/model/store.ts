@@ -34,13 +34,15 @@ export interface InitScoreboardPayload {
   state: GameStatePayload | null;
   teams: ScoreboardTeam[];
   tasks: ParticipantTask[];
-  config?: {
-    round_time: number
+  config: {
+    round_time: number;
+    rounds: number | null;
   };
   runtime?: GameRuntimeStatus;
 }
 interface ScoreboardState {
   round: number;
+  roundLimit: number | null;
   roundStart: number | null;
   snapshotEpoch: number;
   roundTime: number | null;
@@ -77,6 +79,7 @@ export const useScoreboardStore = create<ScoreboardState>()(
   devtools((set, get) => {
     return {
       round: 0,
+      roundLimit: null,
       roundStart: null,
       snapshotEpoch: 0,
       roundTime: null,
@@ -181,10 +184,11 @@ export const useScoreboardStore = create<ScoreboardState>()(
             tasks: activeTasks,
             teamTasks,
             round: finiteNumber(state?.round),
+            roundLimit: config.rounds,
             roundStart: state?.round_start ?? null,
             snapshotEpoch: current.snapshotEpoch + 1,
             error: state === null ? "stateUnavailable" : null,
-            ...(current.runtimeRound === null && !runtime && config?.round_time && config.round_time > 0
+            ...(current.runtimeRound === null && !runtime && config.round_time > 0
               ? {
                 roundTime: config.round_time
               }

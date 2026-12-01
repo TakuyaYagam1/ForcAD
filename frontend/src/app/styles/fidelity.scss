@@ -28,6 +28,72 @@ body {
   color: var(--ivory);
   text-transform: none;
   letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.header-progress {
+  flex: 0 1 220px;
+  width: 220px;
+  min-width: 160px;
+  max-width: 280px;
+}
+
+.header-progress .round-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.header-progress .round-track {
+  height: 18px;
+  min-width: 30px;
+}
+
+.header-progress .round-tick {
+  height: 5px;
+}
+
+.header-progress .round-tick::after {
+  top: 1px;
+  width: 3px;
+  height: 3px;
+}
+
+.header-progress .round-head {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+}
+
+.header-progress .round-timer strong {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.header-progress .round-timer small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .header-brand {
+    gap: 8px;
+  }
+
+  .header-progress {
+    flex-basis: 120px;
+    width: auto;
+    min-width: 0;
+    max-width: 180px;
+  }
 }
 .round-track {
   justify-content: space-between;
@@ -440,7 +506,8 @@ body {
   .main-nav {
     gap: 46px;
   }
-  .main-nav a {
+  .main-nav a,
+  .header-rules {
     font-size: 18px;
     gap: 15px;
   }
@@ -448,7 +515,8 @@ body {
     width: 36px;
     height: 36px;
   }
-  .main-nav a.active::after {
+  .main-nav a.active::after,
+  .header-rules.active::after {
     left: 0;
     right: 0;
     height: 2px;
@@ -938,8 +1006,17 @@ body {
 }
 
 @media (max-width: 1100px) {
+  .header-status {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: end;
+    gap: 2px 5px;
+  }
   .header-round {
-    display: none;
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.2;
   }
   .team-content-grid {
     grid-template-columns: minmax(0, 1fr);

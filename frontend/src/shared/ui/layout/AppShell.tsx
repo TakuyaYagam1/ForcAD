@@ -17,19 +17,23 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   const { t } = useTranslation("shell");
   const location = useLocation();
   const mainRef = usePageEntrance(location.pathname, location.key);
-  const navigation = headerNavigation ?? (showNavigation ? (
+  const showPublicNavigation = showNavigation && headerNavigation == null;
+  const navigation = showPublicNavigation ? (
     <nav className="main-nav" aria-label={t("navigation")}>
       <NavLink to="/live">{t("events")}</NavLink>
       <NavLink to="/" end className="main-nav__scoreboard">{t("scoreboard")}</NavLink>
       <NavLink to="/teams">{t("teams")}</NavLink>
     </nav>
-  ) : null);
+  ) : headerNavigation;
 
   const round = useScoreboardStore(
     (state) => {
       return state.runtimeRound ?? state.round
     },
   );
+  const roundLimit = useScoreboardStore((state) => {
+    return state.roundLimit;
+  });
   const teams = useScoreboardStore((state) => {
     return state.teams
   });
@@ -68,6 +72,9 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
               <BrandLogo />
               <span>{brand.name}</span>
             </Link>
+            {showPublicNavigation && (
+              <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
+            )}
             {headerProgress && <div className="header-progress">{headerProgress}</div>}
           </div>
 
@@ -76,9 +83,11 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
           <div className={`header-tools${navigation ? "" : " header-tools--admin"}`}>
             <div className="header-status">
               {teams && !error && round > 0 && (
-                <span className="header-round">{t("round", {
-                  round
-                })}</span>
+                <span className="header-round" aria-live="polite" aria-atomic="true">
+                  {t("round", {
+                    round: roundLimit === null ? round : `${round}/${roundLimit}`,
+                  })}
+                </span>
               )}
               <span className="connection-dot" data-state={indicatorState} aria-hidden="true" />
               <span role="status">

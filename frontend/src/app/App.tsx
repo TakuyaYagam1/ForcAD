@@ -1,8 +1,10 @@
 import { Component, lazy, Suspense, type ReactNode } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { RequireAdmin } from "./providers/RequireAdmin";
 import { useTranslation } from "react-i18next";
 import { AdminNotificationProvider } from "@/shared/ui/admin-notification/AdminNotification";
+import { StatusesBar } from "@/features/view-scoreboard/ui/StatusesBar";
+import { AppShell } from "@/shared/ui/layout/AppShell";
 
 const ScoreboardPage = lazy(() => {
   return import("@/pages/scoreboard/ui/ScoreboardPage")
@@ -33,6 +35,14 @@ const TeamsPage = lazy(() => {
     .then(({ TeamsPage }) => {
       return {
         default: TeamsPage
+      }
+    })
+});
+const RulesPage = lazy(() => {
+  return import("@/pages/rules/ui/RulesPage")
+    .then(({ RulesPage }) => {
+      return {
+        default: RulesPage
       }
     })
 });
@@ -85,41 +95,37 @@ const AdminTeamTaskLogPage = lazy(() => {
     })
 });
 
-function RouteLoading() {
+function RouteFallback({ failed = false, standalone }: {
+  failed?: boolean;
+  standalone: boolean;
+}) {
   const { t } = useTranslation("shell");
-  return (
-    <main id="main-content" className="site-main">
-      <div className="empty-state" role="status" aria-live="polite" aria-busy="true">
-        {t("loading")}
-      </div>
-    </main>
+  const message = failed ? (
+    <section className="empty-state" role="alert">
+      <h2>{t("loadFailed")}</h2>
+      <p>{t("loadHelp")}</p>
+      <button
+        className="rounded-md border border-white/15 px-4 py-2 text-sm text-slate-100 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        type="button"
+        onClick={() => {
+          window.location.reload();
+        }}
+      >
+        {t("reload")}
+      </button>
+    </section>
+  ) : (
+    <div className="empty-state" role="status" aria-live="polite" aria-busy="true">
+      {t("loading")}
+    </div>
   );
-}
-
-function RouteErrorFallback() {
-  const { t } = useTranslation("shell");
-  return (
-    <main id="main-content" className="site-main">
-      <section className="empty-state" role="alert">
-        <h2>{t("loadFailed")}</h2>
-        <p>{t("loadHelp")}</p>
-        <button
-          className="rounded-md border border-white/15 px-4 py-2 text-sm text-slate-100 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-          type="button"
-          onClick={() => {
-            return window.location.reload()
-          }}
-        >
-          {t("reload")}
-        </button>
-      </section>
-    </main>
-  );
+  return standalone ? <main id="main-content" className="site-main">{message}</main> : message;
 }
 
 class RouteErrorBoundary extends Component<
   {
-    children: ReactNode
+    children: ReactNode;
+    standalone: boolean;
   },
   {
     hasError: boolean
@@ -137,11 +143,25 @@ class RouteErrorBoundary extends Component<
 
   render() {
     if (this.state.hasError) {
-      return <RouteErrorFallback />;
+      return <RouteFallback failed standalone={this.props.standalone} />;
     }
 
     return this.props.children;
   }
+}
+
+function RouteContent({ standalone = false }: {
+  standalone?: boolean;
+}) {
+  const { key } = useLocation();
+
+  return (
+    <RouteErrorBoundary key={key} standalone={standalone}>
+      <Suspense fallback={<RouteFallback standalone={standalone} />}>
+        <Outlet />
+      </Suspense>
+    </RouteErrorBoundary>
+  );
 }
 
 interface AppProps {
@@ -149,98 +169,93 @@ interface AppProps {
 }
 
 function AppRoutes({ demoControls }: AppProps) {
-  const location = useLocation();
-
   return (
-    <RouteErrorBoundary key={location.key}>
-      <Suspense fallback={<RouteLoading />}>
-        <Routes>
-          <Route path="/" element={<ScoreboardPage toolbarActions={demoControls} />} />
-          <Route path="/live" element={<LiveScoreboardPage />} />
-          <Route path="/teams" element={<TeamsPage />} />
-          <Route path="/team/:teamId" element={<TeamScoreboardPage />} />
-
-          <Route path="/admin/login" element={<AdminLoginPage />} />
-
-          <Route
-            path="/admin/scoreboard"
-            element={
-              <RequireAdmin>
-                <AdminScoreboardPage toolbarActions={demoControls} />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/teams"
-            element={
-              <RequireAdmin>
-                <AdminEntitiesPage kind="teams" />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/services"
-            element={
-              <RequireAdmin>
-                <AdminEntitiesPage kind="services" />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/task/:taskId"
-            element={
-              <RequireAdmin>
-                <TaskAdminPage />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/teamtask_log/team/:teamId/task/:taskId"
-            element={
-              <RequireAdmin>
-                <AdminTeamTaskLogPage />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/team/create"
-            element={
-              <RequireAdmin>
-                <TeamAdminPage mode="create" />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/task/create"
-            element={
-              <RequireAdmin>
-                <TaskAdminPage mode="create" />
-              </RequireAdmin>
-            }
-          />
-
-          <Route
-            path="/admin/team/:teamId"
-            element={
-              <RequireAdmin>
-                <TeamAdminPage mode="edit" />
-              </RequireAdmin>
-            }
-          />
-
-          <Route path="/admin" element={<Navigate to="/admin/scoreboard" replace />} />
-          <Route path="/admin/create_task" element={<Navigate to="/admin/task/create" replace />} />
-          <Route path="/admin/create_team" element={<Navigate to="/admin/team/create" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </RouteErrorBoundary>
+    <Routes>
+      <Route
+        element={
+          <AppShell headerProgress={<StatusesBar />}>
+            <RouteContent />
+          </AppShell>
+        }
+      >
+        <Route index element={<ScoreboardPage toolbarActions={demoControls} />} />
+        <Route path="/live" element={<LiveScoreboardPage />} />
+        <Route path="/teams" element={<TeamsPage />} />
+        <Route path="/team/:teamId" element={<TeamScoreboardPage />} />
+        <Route path="/rules" element={<RulesPage />} />
+      </Route>
+      <Route element={<RouteContent standalone />}>
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route
+          path="/admin/scoreboard"
+          element={
+            <RequireAdmin>
+              <AdminScoreboardPage toolbarActions={demoControls} />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/teams"
+          element={
+            <RequireAdmin>
+              <AdminEntitiesPage kind="teams" />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/services"
+          element={
+            <RequireAdmin>
+              <AdminEntitiesPage kind="services" />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/task/:taskId"
+          element={
+            <RequireAdmin>
+              <TaskAdminPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/teamtask_log/team/:teamId/task/:taskId"
+          element={
+            <RequireAdmin>
+              <AdminTeamTaskLogPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/team/create"
+          element={
+            <RequireAdmin>
+              <TeamAdminPage mode="create" />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/task/create"
+          element={
+            <RequireAdmin>
+              <TaskAdminPage mode="create" />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/team/:teamId"
+          element={
+            <RequireAdmin>
+              <TeamAdminPage mode="edit" />
+            </RequireAdmin>
+          }
+        />
+        <Route path="/admin" element={<Navigate to="/admin/scoreboard" replace />} />
+        <Route path="/admin/create_task" element={<Navigate to="/admin/task/create" replace />} />
+        <Route path="/admin/create_team" element={<Navigate to="/admin/team/create" replace />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

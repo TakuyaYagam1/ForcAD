@@ -39,6 +39,12 @@ confirmed service failure survives later UP results. Queue or execution expiry
 produces `CHECK_FAILED` without changing SLA counters unless another job
 confirmed a failure.
 
+Before any result has counted, a service has 100% SLA and its current FP
+count in full toward the team score. No UP is recorded: a first counted DOWN
+gives 0/1, not 1/2. `/rules` shows the effective game settings and limits.
+`GET /api/v1/rules` returns these and each service's starting FP as JSON.
+Both are public in every game phase.
+
 Set `extra_checks` before initial setup; YAML does not update an initialized game.
 Round duration can also be changed in Game settings during play; the new value
 applies from the next round.
