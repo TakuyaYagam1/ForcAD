@@ -2717,6 +2717,209 @@ func (s *GameConfig) SetGameRunning(val NilBool) {
 	s.GameRunning = val
 }
 
+// Ref: #/components/schemas/GameRules
+type GameRules struct {
+	Config          GameConfig                `json:"config"`
+	Runtime         GameRuntimeStatus         `json:"runtime"`
+	ExtraChecks     int32                     `json:"extra_checks"`
+	Services        []GameRulesService        `json:"services"`
+	Limits          GameRulesLimits           `json:"limits"`
+	ScoringExamples []GameRulesScoringExample `json:"scoring_examples"`
+}
+
+// GetConfig returns the value of Config.
+func (s *GameRules) GetConfig() GameConfig {
+	return s.Config
+}
+
+// GetRuntime returns the value of Runtime.
+func (s *GameRules) GetRuntime() GameRuntimeStatus {
+	return s.Runtime
+}
+
+// GetExtraChecks returns the value of ExtraChecks.
+func (s *GameRules) GetExtraChecks() int32 {
+	return s.ExtraChecks
+}
+
+// GetServices returns the value of Services.
+func (s *GameRules) GetServices() []GameRulesService {
+	return s.Services
+}
+
+// GetLimits returns the value of Limits.
+func (s *GameRules) GetLimits() GameRulesLimits {
+	return s.Limits
+}
+
+// GetScoringExamples returns the value of ScoringExamples.
+func (s *GameRules) GetScoringExamples() []GameRulesScoringExample {
+	return s.ScoringExamples
+}
+
+// SetConfig sets the value of Config.
+func (s *GameRules) SetConfig(val GameConfig) {
+	s.Config = val
+}
+
+// SetRuntime sets the value of Runtime.
+func (s *GameRules) SetRuntime(val GameRuntimeStatus) {
+	s.Runtime = val
+}
+
+// SetExtraChecks sets the value of ExtraChecks.
+func (s *GameRules) SetExtraChecks(val int32) {
+	s.ExtraChecks = val
+}
+
+// SetServices sets the value of Services.
+func (s *GameRules) SetServices(val []GameRulesService) {
+	s.Services = val
+}
+
+// SetLimits sets the value of Limits.
+func (s *GameRules) SetLimits(val GameRulesLimits) {
+	s.Limits = val
+}
+
+// SetScoringExamples sets the value of ScoringExamples.
+func (s *GameRules) SetScoringExamples(val []GameRulesScoringExample) {
+	s.ScoringExamples = val
+}
+
+// Ref: #/components/schemas/GameRulesLimits
+type GameRulesLimits struct {
+	MaxBatchSize      int32    `json:"max_batch_size"`
+	TeamFlagRate      int64    `json:"team_flag_rate"`
+	TeamFlagBurst     int64    `json:"team_flag_burst"`
+	IPRequestRate     NilInt64 `json:"ip_request_rate"`
+	GlobalRequestRate NilInt64 `json:"global_request_rate"`
+}
+
+// GetMaxBatchSize returns the value of MaxBatchSize.
+func (s *GameRulesLimits) GetMaxBatchSize() int32 {
+	return s.MaxBatchSize
+}
+
+// GetTeamFlagRate returns the value of TeamFlagRate.
+func (s *GameRulesLimits) GetTeamFlagRate() int64 {
+	return s.TeamFlagRate
+}
+
+// GetTeamFlagBurst returns the value of TeamFlagBurst.
+func (s *GameRulesLimits) GetTeamFlagBurst() int64 {
+	return s.TeamFlagBurst
+}
+
+// GetIPRequestRate returns the value of IPRequestRate.
+func (s *GameRulesLimits) GetIPRequestRate() NilInt64 {
+	return s.IPRequestRate
+}
+
+// GetGlobalRequestRate returns the value of GlobalRequestRate.
+func (s *GameRulesLimits) GetGlobalRequestRate() NilInt64 {
+	return s.GlobalRequestRate
+}
+
+// SetMaxBatchSize sets the value of MaxBatchSize.
+func (s *GameRulesLimits) SetMaxBatchSize(val int32) {
+	s.MaxBatchSize = val
+}
+
+// SetTeamFlagRate sets the value of TeamFlagRate.
+func (s *GameRulesLimits) SetTeamFlagRate(val int64) {
+	s.TeamFlagRate = val
+}
+
+// SetTeamFlagBurst sets the value of TeamFlagBurst.
+func (s *GameRulesLimits) SetTeamFlagBurst(val int64) {
+	s.TeamFlagBurst = val
+}
+
+// SetIPRequestRate sets the value of IPRequestRate.
+func (s *GameRulesLimits) SetIPRequestRate(val NilInt64) {
+	s.IPRequestRate = val
+}
+
+// SetGlobalRequestRate sets the value of GlobalRequestRate.
+func (s *GameRulesLimits) SetGlobalRequestRate(val NilInt64) {
+	s.GlobalRequestRate = val
+}
+
+// Ref: #/components/schemas/GameRulesScoringExample
+type GameRulesScoringExample struct {
+	AttackerFp int32   `json:"attacker_fp"`
+	VictimFp   int32   `json:"victim_fp"`
+	GainFp     float64 `json:"gain_fp"`
+	LossFp     float64 `json:"loss_fp"`
+}
+
+// GetAttackerFp returns the value of AttackerFp.
+func (s *GameRulesScoringExample) GetAttackerFp() int32 {
+	return s.AttackerFp
+}
+
+// GetVictimFp returns the value of VictimFp.
+func (s *GameRulesScoringExample) GetVictimFp() int32 {
+	return s.VictimFp
+}
+
+// GetGainFp returns the value of GainFp.
+func (s *GameRulesScoringExample) GetGainFp() float64 {
+	return s.GainFp
+}
+
+// GetLossFp returns the value of LossFp.
+func (s *GameRulesScoringExample) GetLossFp() float64 {
+	return s.LossFp
+}
+
+// SetAttackerFp sets the value of AttackerFp.
+func (s *GameRulesScoringExample) SetAttackerFp(val int32) {
+	s.AttackerFp = val
+}
+
+// SetVictimFp sets the value of VictimFp.
+func (s *GameRulesScoringExample) SetVictimFp(val int32) {
+	s.VictimFp = val
+}
+
+// SetGainFp sets the value of GainFp.
+func (s *GameRulesScoringExample) SetGainFp(val float64) {
+	s.GainFp = val
+}
+
+// SetLossFp sets the value of LossFp.
+func (s *GameRulesScoringExample) SetLossFp(val float64) {
+	s.LossFp = val
+}
+
+// Ref: #/components/schemas/GameRulesService
+type GameRulesService struct {
+	Name      string `json:"name"`
+	InitialFp int32  `json:"initial_fp"`
+}
+
+// GetName returns the value of Name.
+func (s *GameRulesService) GetName() string {
+	return s.Name
+}
+
+// GetInitialFp returns the value of InitialFp.
+func (s *GameRulesService) GetInitialFp() int32 {
+	return s.InitialFp
+}
+
+// SetName sets the value of Name.
+func (s *GameRulesService) SetName(val string) {
+	s.Name = val
+}
+
+// SetInitialFp sets the value of InitialFp.
+func (s *GameRulesService) SetInitialFp(val int32) {
+	s.InitialFp = val
+}
+
 // Ref: #/components/schemas/GameRuntimeStatus
 type GameRuntimeStatus struct {
 	Phase            GameRuntimeStatusPhase `json:"phase"`
@@ -3240,6 +3443,42 @@ func (*GetClientTeamLogoOKRawImageSvgXML) getClientTeamLogoRes() {
 type GetClientTeamLogoServiceUnavailable ApiError
 
 func (*GetClientTeamLogoServiceUnavailable) getClientTeamLogoRes() {
+}
+
+// GetGameRulesFound is response for GetGameRules operation.
+type GetGameRulesFound struct {
+	Location OptString
+}
+
+// GetLocation returns the value of Location.
+func (s *GetGameRulesFound) GetLocation() OptString {
+	return s.Location
+}
+
+// SetLocation sets the value of Location.
+func (s *GetGameRulesFound) SetLocation(val OptString) {
+	s.Location = val
+}
+
+func (*GetGameRulesFound) getGameRulesRes() {
+}
+
+// GetGameRulesOKRawApplicationJSON represents raw HTTP response for GetGameRules application/json.
+type GetGameRulesOKRawApplicationJSON struct {
+	Response *http.Response `json:"-"`
+}
+
+// GetResponse returns the value of Response.
+func (s *GetGameRulesOKRawApplicationJSON) GetResponse() *http.Response {
+	return s.Response
+}
+
+// SetResponse sets the value of Response.
+func (s *GetGameRulesOKRawApplicationJSON) SetResponse(val *http.Response) {
+	s.Response = val
+}
+
+func (*GetGameRulesOKRawApplicationJSON) getGameRulesRes() {
 }
 
 // GetScoreboardOKRawApplicationJSON represents raw HTTP response for GetScoreboard application/json.

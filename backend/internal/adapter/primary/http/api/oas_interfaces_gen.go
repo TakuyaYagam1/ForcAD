@@ -121,6 +121,10 @@ type GetClientTeamLogoRes interface {
 	getClientTeamLogoRes()
 }
 
+type GetGameRulesRes interface {
+	getGameRulesRes()
+}
+
 type GetScoreboardRes interface {
 	getScoreboardRes()
 }

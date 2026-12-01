@@ -26,6 +26,7 @@ import type {
   CheckerLogPage,
   CtftimeStanding,
   GameConfig,
+  GameRules,
   GameRuntimeStatus,
   GetClientAttackDataHeaders,
   GetClientAttackDataParams,
@@ -1731,6 +1732,142 @@ export function useGetClientTeamLogo<TData = Awaited<ReturnType<typeof getClient
 } {
 
   const queryOptions = getGetClientTeamLogoQueryOptions(name,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with a 302 response to the same-origin /rules page.
+ * @summary Get the public game rules and current submission limits.
+ */
+export const getGameRules = (
+
+  signal?: AbortSignal
+) => {
+
+
+  return axiosMutator<GameRules>(
+    {
+      url: `/api/v1/rules`,
+      method: 'GET',
+      signal
+    },
+  );
+}
+
+
+
+
+export const getGetGameRulesQueryKey = () => {
+  return [
+    `/api/v1/rules`
+  ] as const;
+}
+
+
+export const getGetGameRulesQueryOptions = <TData = Awaited<ReturnType<typeof getGameRules>>, TError = void>( options?: {
+  query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData>>,
+}
+) => {
+
+  const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameRulesQueryKey();
+
+
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameRules>>> = ({ signal }) => {
+    return getGameRules(signal)
+  };
+
+
+
+
+
+  return  {
+    queryKey,
+    queryFn,
+    ...queryOptions
+  } as UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetGameRulesQueryResult = NonNullable<Awaited<ReturnType<typeof getGameRules>>>
+export type GetGameRulesQueryError = void
+
+
+/**
+ * Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with a 302 response to the same-origin /rules page.
+ * @summary Get the public game rules and current submission limits.
+ */
+export function useGetGameRules<TData = Awaited<ReturnType<typeof getGameRules>>, TError = void>(
+  options: {
+    query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameRules>>,
+          TError,
+          Awaited<ReturnType<typeof getGameRules>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with a 302 response to the same-origin /rules page.
+ * @summary Get the public game rules and current submission limits.
+ */
+export function useGetGameRules<TData = Awaited<ReturnType<typeof getGameRules>>, TError = void>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameRules>>,
+          TError,
+          Awaited<ReturnType<typeof getGameRules>>
+        > , 'initialData'
+      >,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with a 302 response to the same-origin /rules page.
+ * @summary Get the public game rules and current submission limits.
+ */
+export function useGetGameRules<TData = Awaited<ReturnType<typeof getGameRules>>, TError = void>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData>>,
+  }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/**
+ * Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with a 302 response to the same-origin /rules page.
+ * @summary Get the public game rules and current submission limits.
+ */
+export function useGetGameRules<TData = Awaited<ReturnType<typeof getGameRules>>, TError = void>(
+  options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameRules>>, TError, TData>>,
+  }
+  , queryClient?: QueryClient
+):  UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+
+  const queryOptions = getGetGameRulesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>

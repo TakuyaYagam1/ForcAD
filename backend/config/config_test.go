@@ -353,3 +353,86 @@ func TestSecretsAreEncodedAndNotReturnedInErrors(t *testing.T) {
 		t.Fatal("invalid URL error exposed a secret")
 	}
 }
+
+func TestProxyFlagRequestRatesAreOptionalAndValidated(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		values map[string]string
+		field  func(Config) *int
+	}{
+		{
+			name: "per-IP rate is optional",
+			values: map[string]string{
+				"FORCAD_ROLE": "worker",
+			},
+			field: func(c Config) *int {
+				return c.ProxyFlagIPRequestRate
+			},
+		},
+		{
+			name: "total rate is optional",
+			values: map[string]string{
+				"FORCAD_ROLE": "worker",
+			},
+			field: func(c Config) *int {
+				return c.ProxyFlagGlobalRequestRate
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := loadTest(test.values)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := test.field(cfg); got != nil {
+				t.Fatalf("unconfigured proxy rate = %d, want nil", *got)
+			}
+		})
+	}
+
+	cfg, err := loadTest(map[string]string{
+		"FORCAD_ROLE":            "worker",
+		"FORCAD_FLAGS_IP_RPS":    "123",
+		"FORCAD_FLAGS_TOTAL_RPS": "456",
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.ProxyFlagIPRequestRate == nil || *cfg.ProxyFlagIPRequestRate != 123 {
+		t.Errorf("per-IP proxy rate = %v, want 123", cfg.ProxyFlagIPRequestRate)
+	}
+
+	if cfg.ProxyFlagGlobalRequestRate == nil || *cfg.ProxyFlagGlobalRequestRate != 456 {
+		t.Errorf("global proxy rate = %v, want 456", cfg.ProxyFlagGlobalRequestRate)
+	}
+
+	for _, test := range []struct {
+		name   string
+		values map[string]string
+	}{
+		{
+			name: "non-positive per-IP rate",
+			values: map[string]string{
+				"FORCAD_ROLE":         "worker",
+				"FORCAD_FLAGS_IP_RPS": "0",
+			},
+		},
+		{
+			name: "invalid total rate",
+			values: map[string]string{
+				"FORCAD_ROLE":            "worker",
+				"FORCAD_FLAGS_TOTAL_RPS": "many",
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := loadTest(test.values); err == nil {
+				t.Fatal("invalid proxy rate accepted")
+			}
+		})
+	}
+}

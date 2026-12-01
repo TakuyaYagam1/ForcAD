@@ -14,10 +14,10 @@ var (
 	rn24AllowedHeaders = map[string]string{
 		"GET": "If-Range,Range",
 	}
-	rn60AllowedHeaders = map[string]string{
+	rn61AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
-	rn63AllowedHeaders = map[string]string{
+	rn64AllowedHeaders = map[string]string{
 		"POST": "Content-Type,X-Forcad-Confirm",
 	}
 	rn11AllowedHeaders = map[string]string{
@@ -62,7 +62,7 @@ var (
 	rn32AllowedHeaders = map[string]string{
 		"GET": "If-None-Match",
 	}
-	rn64AllowedHeaders = map[string]string{
+	rn65AllowedHeaders = map[string]string{
 		"PUT": "Content-Type,X-Team-Token",
 	}
 )
@@ -195,7 +195,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn60AllowedHeaders,
+										allowedHeaders: rn61AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -220,7 +220,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn63AllowedHeaders,
+										allowedHeaders: rn64AllowedHeaders,
 										acceptPost:     "application/gzip",
 										acceptPatch:    "",
 									})
@@ -1456,6 +1456,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 
+				case 'r': // Prefix: "rules"
+
+					if l := len("rules"); len(elem) >= l && elem[0:l] == "rules" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleGetGameRulesRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "GET",
+								allowedHeaders: nil,
+								acceptPost:     "",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
 				}
 
 			case 'f': // Prefix: "flags/"
@@ -1473,7 +1498,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					default:
 						s.notAllowed(w, r, notAllowedParams{
 							allowedMethods: "PUT",
-							allowedHeaders: rn64AllowedHeaders,
+							allowedHeaders: rn65AllowedHeaders,
 							acceptPost:     "",
 							acceptPatch:    "",
 						})
@@ -2991,6 +3016,31 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							r.operationID = "getReceiverMetrics"
 							r.operationGroup = ""
 							r.pathPattern = "/api/v1/http-receiver/metrics"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
+				case 'r': // Prefix: "rules"
+
+					if l := len("rules"); len(elem) >= l && elem[0:l] == "rules" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "GET":
+							r.name = GetGameRulesOperation
+							r.summary = "Get the public game rules and current submission limits."
+							r.operationID = "getGameRules"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/rules"
 							r.args = args
 							r.count = 0
 							return r, true

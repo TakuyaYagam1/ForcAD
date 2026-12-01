@@ -150,6 +150,10 @@ existing_flag_ids = set(query("SELECT id FROM Flags;").splitlines())
 
 assert request("/")[0] == 200, "frontend unavailable"
 check_public(request, team_two_id)
+pregame_rules = expect(request, "/api/v1/rules")
+assert pregame_rules["runtime"]["phase"] == "waiting"
+assert pregame_rules["limits"]["ip_request_rate"] == 400
+assert pregame_rules["limits"]["global_request_rate"] == 2000
 check_unauthorized(request, team_two_id)
 expect(
     request,
@@ -203,8 +207,10 @@ status, _ = request(
     "POST",
 )
 assert status == 200, "final did not start"
+assert expect(request, "/api/v1/rules")["runtime"]["phase"] == "running"
 check_flag_input(request, credentials["FORCAD_E2E_TEAM_ONE_TOKEN"])
 expect(request, "/api/v1/admin/game/pause/", data={}, method="POST")
+assert expect(request, "/api/v1/rules")["runtime"]["phase"] == "paused"
 expect(
     request, "/flags", 503, [], "PUT", token=credentials["FORCAD_E2E_TEAM_ONE_TOKEN"]
 )
@@ -274,6 +280,7 @@ status, _ = request(
     "POST",
 )
 assert status == 200, "final did not finish"
+assert expect(request, "/api/v1/rules")["runtime"]["phase"] == "finished"
 assert (
     request("/flags", [flag], "PUT", credentials["FORCAD_E2E_TEAM_ONE_TOKEN"])[0] == 410
 ), "finished game accepts flags"

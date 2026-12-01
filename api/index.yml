@@ -33,6 +33,8 @@ paths:
     "$ref": "./routes/client-scoreboard.yml"
   "/api/v1/client/team-logos/{name}":
     "$ref": "./routes/client-team-logo.yml"
+  "/api/v1/rules":
+    "$ref": "./routes/client-rules.yml"
   "/api/v1/admin/teams/":
     "$ref": "./routes/admin-teams.yml"
   "/api/v1/admin/teams/activate/":

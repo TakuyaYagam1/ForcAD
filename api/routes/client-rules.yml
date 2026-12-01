@@ -1,0 +1,26 @@
+get:
+  operationId: getGameRules
+  tags:
+  - client
+  summary: Get the public game rules and current submission limits.
+  description: >-
+    Returns the current rules as JSON by default. Browser requests that prefer
+    HTML are redirected with a 302 response to the same-origin /rules page.
+  security: []
+  responses:
+    '200':
+      description: Current game settings, active service scores, limits, and scoring examples.
+      content:
+        application/json:
+          # Keep JSON schema output for Orval while using the server's raw encoder.
+          x-ogen-raw-response: true
+          schema:
+            "$ref": "../components/schemas.yml#/GameRules"
+    '302':
+      description: HTML browser requests are redirected to the public rules page.
+      headers:
+        Location:
+          description: Same-origin rules page.
+          schema:
+            type: string
+          example: /rules

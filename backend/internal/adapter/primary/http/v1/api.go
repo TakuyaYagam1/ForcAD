@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"github.com/TakuyaYagam1/ForcAD/config"
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/primary/http/api"
 )
 
@@ -11,6 +12,7 @@ type Handler struct {
 	*tasksHandler
 	*teamTasksHandler
 	*scoreboardHandler
+	*gameRulesHandler
 	*flagsHandler
 	*healthHandler
 	*metricsHandler
@@ -43,6 +45,9 @@ func NewHandler(
 		scoreboardHandler: &scoreboardHandler{
 			game: game,
 		},
+		gameRulesHandler: &gameRulesHandler{
+			game: game,
+		},
 		flagsHandler: &flagsHandler{
 			flags: flags,
 		},
@@ -53,6 +58,18 @@ func NewHandler(
 			events: events,
 		},
 	}
+}
+
+func (h *Handler) withConfig(cfg config.Config) *Handler {
+	configured := *h
+
+	if h.gameRulesHandler != nil {
+		rules := *h.gameRulesHandler
+		rules.cfg = cfg
+		configured.gameRulesHandler = &rules
+	}
+
+	return &configured
 }
 
 var _ api.Handler = (*Handler)(nil)

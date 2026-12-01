@@ -350,3 +350,104 @@ schemas:
         type: string
       score:
         type: number
+  GameRules:
+    type: object
+    additionalProperties: false
+    required:
+    - config
+    - runtime
+    - extra_checks
+    - services
+    - limits
+    - scoring_examples
+    properties:
+      config:
+        "$ref": "#/schemas/GameConfig"
+      runtime:
+        "$ref": "#/schemas/GameRuntimeStatus"
+      extra_checks:
+        type: integer
+        format: int32
+        minimum: 0
+      services:
+        type: array
+        items:
+          "$ref": "#/schemas/GameRulesService"
+      limits:
+        "$ref": "#/schemas/GameRulesLimits"
+      scoring_examples:
+        type: array
+        items:
+          "$ref": "#/schemas/GameRulesScoringExample"
+  GameRulesService:
+    type: object
+    additionalProperties: false
+    required:
+    - name
+    - initial_fp
+    properties:
+      name:
+        type: string
+      initial_fp:
+        type: integer
+        format: int32
+        minimum: 0
+  GameRulesLimits:
+    type: object
+    additionalProperties: false
+    required:
+    - max_batch_size
+    - team_flag_rate
+    - team_flag_burst
+    - ip_request_rate
+    - global_request_rate
+    properties:
+      max_batch_size:
+        type: integer
+        format: int32
+        minimum: 1
+      team_flag_rate:
+        type: integer
+        format: int64
+        minimum: 1
+      team_flag_burst:
+        type: integer
+        format: int64
+        minimum: 1
+      ip_request_rate:
+        type:
+        - integer
+        - 'null'
+        format: int64
+        minimum: 1
+      global_request_rate:
+        type:
+        - integer
+        - 'null'
+        format: int64
+        minimum: 1
+  GameRulesScoringExample:
+    type: object
+    additionalProperties: false
+    required:
+    - attacker_fp
+    - victim_fp
+    - gain_fp
+    - loss_fp
+    properties:
+      attacker_fp:
+        type: integer
+        format: int32
+        minimum: 0
+      victim_fp:
+        type: integer
+        format: int32
+        minimum: 0
+      gain_fp:
+        type: number
+        format: double
+        minimum: 0
+      loss_fp:
+        type: number
+        format: double
+        minimum: 0

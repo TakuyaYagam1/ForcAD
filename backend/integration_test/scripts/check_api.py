@@ -13,6 +13,7 @@ def expect(request, path, status=200, data=None, method="GET", **options):
 
 def check_public(request, team_id):
     paths = (
+        "/api/v1/rules",
         "/api/v1/client/teams/",
         "/api/v1/client/tasks/",
         "/api/v1/client/config/",
@@ -181,11 +182,17 @@ def check_task(request, existing):
     task_id = str(uuid.UUID(created["id"]))
     path = f"{collection}{task_id}/"
     assert expect(request, path) == created
-    updated = {**data, "name": "acceptance updated", "places": 2}
+    updated = {**data, "name": "acceptance updated", "places": 2, "default_score": 321}
     assert expect(request, path, data=updated, method="PUT")["places"] == 2
+    services = expect(request, "/api/v1/rules")["services"]
+    assert {"name": updated["name"], "initial_fp": 321} in services
     expect(request, path, method="DELETE")
     assert not expect(request, path)["active"], "delete did not deactivate the task"
     assert all(task["id"] != task_id for task in expect(request, "/api/v1/client/tasks/"))
+    assert all(
+        service["name"] != updated["name"]
+        for service in expect(request, "/api/v1/rules")["services"]
+    )
     missing = f"{collection}{uuid.uuid4()}/"
     expect(request, missing, 404)
     expect(request, missing, 404, updated, "PUT")

@@ -36,6 +36,7 @@ func NewRouter(
 ) (http.Handler, error) {
 	const location = "httpv1.NewRouter"
 
+	handler = handler.withConfig(cfg)
 	server, err := api.NewServer(handler, handler, handler, api.WithErrorHandler(errorHandler(logger)))
 
 	if err != nil {
@@ -176,13 +177,22 @@ func requestDispatcher(server http.Handler, role string) http.Handler {
 			req = clone
 		}
 
+		if path == "/api/v1/rules" {
+			setRulesCacheHeaders(w)
+
+			if req.Method == http.MethodGet && rulesAcceptHTML(req.Header.Get("Accept")) {
+				http.Redirect(w, req, "/rules", http.StatusFound)
+				return
+			}
+		}
+
 		server.ServeHTTP(w, req)
 	})
 }
 
 func roleAllowsPath(role, path string) bool {
 	admin := strings.HasPrefix(path, "/api/v1/admin/")
-	client := strings.HasPrefix(path, "/api/v1/client/") || path == "/api/v1/events/health/"
+	client := strings.HasPrefix(path, "/api/v1/client/") || path == "/api/v1/events/health/" || path == "/api/v1/rules"
 	receiver := path == "/flags" || strings.HasPrefix(path, "/flags/")
 	return role == "all" || role == "api" && (admin || client) || role == "receiver" && receiver
 }

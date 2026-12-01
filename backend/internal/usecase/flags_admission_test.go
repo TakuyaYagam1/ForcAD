@@ -126,11 +126,11 @@ func assertAdmissionSucceeded(t *testing.T, done <-chan admissionResult, count i
 func assertAdmissionPermitsRestored(t *testing.T, service *Flags) {
 	t.Helper()
 
-	if !service.admission.TryAcquire(maxBatchSize) {
+	if !service.admission.TryAcquire(MaxFlagBatchSize) {
 		t.Fatal("submission permits leaked")
 	}
 
-	service.admission.Release(maxBatchSize)
+	service.admission.Release(MaxFlagBatchSize)
 }
 
 func TestFlagAdmissionSerializesFullBatches(t *testing.T) {

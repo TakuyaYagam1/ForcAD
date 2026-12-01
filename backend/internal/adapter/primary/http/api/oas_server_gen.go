@@ -337,6 +337,13 @@ type RawHandler interface {
 	//
 	// GET /api/v1/client/team-logos/{name}
 	GetClientTeamLogo(ctx context.Context, params GetClientTeamLogoParams, w http.ResponseWriter) error
+	// GetGameRules implements getGameRules operation.
+	//
+	// Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with
+	// a 302 response to the same-origin /rules page.
+	//
+	// GET /api/v1/rules
+	GetGameRules(ctx context.Context, w http.ResponseWriter) error
 	// GetScoreboard implements getScoreboard operation.
 	//
 	// Used to initialize and resynchronize clients after event-stream reconnects.

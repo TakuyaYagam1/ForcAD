@@ -48,6 +48,7 @@ const (
 	GetClientTeamsOperation             OperationName = "GetClientTeams"
 	GetEventsHealthOperation            OperationName = "GetEventsHealth"
 	GetFlagReceiverHealthOperation      OperationName = "GetFlagReceiverHealth"
+	GetGameRulesOperation               OperationName = "GetGameRules"
 	GetReceiverMetricsOperation         OperationName = "GetReceiverMetrics"
 	GetScoreboardOperation              OperationName = "GetScoreboard"
 	InspectAdminBackupOperation         OperationName = "InspectAdminBackup"

@@ -15,41 +15,43 @@ import (
 // Config contains process settings. Game settings are stored in PostgreSQL
 // after initialization and are changed through organizer controls.
 type Config struct {
-	Role                    string
-	HTTPAddr                string
-	HTTPMaxInflight         int
-	PublicOrigin            string
-	TrustedProxyCIDRs       []string
-	LoginRateLimitAtProxy   bool
-	MetricsAddr             string
-	DatabaseURL             string
-	DatabasePoolerAddr      string
-	DatabaseMaxConns        int32
-	DatabaseMinConns        int32
-	DatabaseTimeout         time.Duration
-	DatabaseRuntimeUser     string
-	DatabaseRuntimePassword string
-	RedisAddr               string
-	RedisPassword           string
-	RedisDB                 int
-	NATSURL                 string
-	NATSStream              string
-	NATSSubject             string
-	NATSConsumer            string
-	NATSMaxAckPending       int
-	AdminUsername           string
-	AdminPassword           string
-	ControlToken            string
-	ConfigPath              string
-	ShutdownTimeout         time.Duration
-	RequestTimeout          time.Duration
-	WorkerConcurrency       int
-	CheckerMemoryMB         int
-	CheckerOutputBytes      int
-	CheckerWorkflowTimeout  time.Duration
-	JobGrace                time.Duration
-	FlagRate                int
-	FlagBurst               int
+	Role                       string
+	HTTPAddr                   string
+	HTTPMaxInflight            int
+	PublicOrigin               string
+	TrustedProxyCIDRs          []string
+	LoginRateLimitAtProxy      bool
+	MetricsAddr                string
+	DatabaseURL                string
+	DatabasePoolerAddr         string
+	DatabaseMaxConns           int32
+	DatabaseMinConns           int32
+	DatabaseTimeout            time.Duration
+	DatabaseRuntimeUser        string
+	DatabaseRuntimePassword    string
+	RedisAddr                  string
+	RedisPassword              string
+	RedisDB                    int
+	NATSURL                    string
+	NATSStream                 string
+	NATSSubject                string
+	NATSConsumer               string
+	NATSMaxAckPending          int
+	AdminUsername              string
+	AdminPassword              string
+	ControlToken               string
+	ConfigPath                 string
+	ShutdownTimeout            time.Duration
+	RequestTimeout             time.Duration
+	WorkerConcurrency          int
+	CheckerMemoryMB            int
+	CheckerOutputBytes         int
+	CheckerWorkflowTimeout     time.Duration
+	JobGrace                   time.Duration
+	FlagRate                   int
+	FlagBurst                  int
+	ProxyFlagIPRequestRate     *int
+	ProxyFlagGlobalRequestRate *int
 }
 
 type LookupEnv func(string) (string, bool)
@@ -60,6 +62,7 @@ const (
 	minAdminPasswordLength = 16
 	maxTCPPort             = 65535
 	maxDatabaseMaxConns    = 1000
+	maxProxyRequestRate    = 1000000
 	defaultHTTPMaxInflight = 128
 	maxHTTPMaxInflight     = 4096
 )
@@ -182,7 +185,12 @@ func Load(lookup LookupEnv) (Config, error) {
 	c.RequestTimeout = duration("REQUEST_TIMEOUT", 10*time.Second)
 	c.FlagRate = integer("FLAG_RATE", 200, 1, 1000000)
 	c.FlagBurst = integer("FLAG_BURST", 500, 1, 1000000)
-	errs = append(errs, poolErr, httpErr, c.Validate())
+
+	var ipRateErr, globalRateErr error
+
+	c.ProxyFlagIPRequestRate, ipRateErr = proxyRequestRate(lookup, "FORCAD_FLAGS_IP_RPS")
+	c.ProxyFlagGlobalRequestRate, globalRateErr = proxyRequestRate(lookup, "FORCAD_FLAGS_TOTAL_RPS")
+	errs = append(errs, poolErr, httpErr, ipRateErr, globalRateErr, c.Validate())
 	errs = append(errs, c.configurePooler())
 	errs = append(errs, validateDatabaseTLS(c.DatabaseURL, value("FORCAD_DATABASE_REQUIRE_TLS", "0")))
 
@@ -191,6 +199,25 @@ func Load(lookup LookupEnv) (Config, error) {
 	}
 
 	return c, nil
+}
+
+func proxyRequestRate(lookup LookupEnv, key string) (*int, error) {
+	const location = "config.proxyRequestRate"
+
+	raw, _ := lookup(key)
+	raw = strings.TrimSpace(raw)
+
+	if raw == "" {
+		return nil, nil
+	}
+
+	value, err := strconv.Atoi(raw)
+
+	if err != nil || value < 1 || value > maxProxyRequestRate {
+		return nil, fmt.Errorf("%s - %s must be an integer between 1 and %d", location, key, maxProxyRequestRate)
+	}
+
+	return &value, nil
 }
 
 func (c *Config) configurePooler() error {

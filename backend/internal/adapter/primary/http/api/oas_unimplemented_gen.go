@@ -400,6 +400,16 @@ func (UnimplementedHandler) GetFlagReceiverHealth(ctx context.Context) (r *Statu
 	return r, ht.ErrNotImplemented
 }
 
+// GetGameRules implements getGameRules operation.
+//
+// Returns the current rules as JSON by default. Browser requests that prefer HTML are redirected with
+// a 302 response to the same-origin /rules page.
+//
+// GET /api/v1/rules
+func (UnimplementedHandler) GetGameRules(ctx context.Context, w http.ResponseWriter) error {
+	return ht.ErrNotImplemented
+}
+
 // GetReceiverMetrics implements getReceiverMetrics operation.
 //
 // Read flag receiver Prometheus metrics.

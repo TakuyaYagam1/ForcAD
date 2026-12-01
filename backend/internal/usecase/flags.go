@@ -18,7 +18,8 @@ import (
 )
 
 const (
-	maxBatchSize       = 100
+	// MaxFlagBatchSize is the largest number of flags accepted in one request.
+	MaxFlagBatchSize   = 100
 	maxFlagLength      = 32
 	eventQueueCapacity = 256
 )
@@ -99,7 +100,7 @@ func NewFlags(
 		rate:      rate,
 		burst:     burst,
 		events:    make(chan domain.AttackResult, eventQueueCapacity),
-		admission: semaphore.NewWeighted(maxBatchSize),
+		admission: semaphore.NewWeighted(MaxFlagBatchSize),
 	}
 }
 
@@ -216,7 +217,7 @@ func (f *Flags) submitAdmittedBatch(ctx context.Context, submission domain.FlagS
 
 	// Public Submit already bounds batches. Also protect direct internal calls:
 	// Acquire of a weight above capacity would otherwise wait until cancellation.
-	if weight > maxBatchSize {
+	if weight > MaxFlagBatchSize {
 		return nil, fmt.Errorf("%s - validate admission weight: %w", location, ErrInvalidBatch)
 	}
 
@@ -325,7 +326,7 @@ func validateSubmissionLifecycle(life domain.Lifecycle) error {
 func validateFlagBatch(values []string) error {
 	const location = "usecase.validateFlagBatch"
 
-	if len(values) > maxBatchSize {
+	if len(values) > MaxFlagBatchSize {
 		return fmt.Errorf("%s - validate flag batch: %w", location, ErrInvalidBatch)
 	}
 
