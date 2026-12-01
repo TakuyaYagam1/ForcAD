@@ -66,7 +66,7 @@ HTTP requests in flight, database connections and checker slots have separate pe
 
 ## Frontend languages
 
-The scoreboard and admin UI default to Russian; the language switch persists RU/EN in `forcad-language`. Dates, scores, validation messages and accessibility labels follow the selection. Team names and checker output are unchanged. The [translation namespaces](../frontend/src/shared/i18n/) share typed keys and interpolation variables. Grafana dashboards are English only.
+The scoreboard and admin UI default to English; the language switch persists RU/EN in `forcad-language`. Dates, scores, validation messages and accessibility labels follow the selection. Team names and checker output are unchanged. The [translation namespaces](../frontend/src/shared/i18n/) share typed keys and interpolation variables. Grafana dashboards are English only.
 
 ## Backend layout
 

@@ -87,9 +87,7 @@ Rollback does not rewind team servers. Checker results after resume still
 reflect the state on those servers. To recover the discarded timeline, import
 the pre-rollback archive into a fresh board, not over the active game.
 
-Existing databases need a fresh schema initialized by this release before they
-can use rollback. Export a backup before switching; older archives can be
-imported, but their completed rounds do not have recovery points.
+Existing databases created without `stolenflags.applied_round` or `gameroundsnapshots.recovery_snapshot` cannot be upgraded in place. See [Database access and upgrades](#database-access-and-upgrades). Older event archives can be imported, but rounds without recovery points cannot be rollback targets.
 
 ## Database access and upgrades
 
@@ -105,11 +103,12 @@ External DB initialization needs an account allowed to create/grant the role;
 it refuses `PUBLIC CREATE` and unrelated, inherited or extra grants. Repeated
 initialization preserves data; never reuse another deployment's runtime role.
 
-For upgrades, back up PostgreSQL and host config, pause, stop old containers and
-remote workers, then run `setup` and `start`. Preserve the database directory
-and owner credentials; verify health before resuming. Do not reset or rotate
-credentials, or leave old workers running with new credentials. See the
-[worker-host example](CONTROL.md#examples).
+Pause the game and let in-flight checker work finish. Export an event backup with the **old** release and back up PostgreSQL and the host configuration before stopping the old containers and remote workers.
+
+- If the schema is compatible, preserve the database directory and owner credentials. Run `setup` and `start`, then verify health before resuming.
+- If initialization reports an incompatible version-1 schema, **do not** edit the migration ledger or delete the original volume. Initialize a separate, clean database with the new release and [restore the event backup](#competition-backups). Verify the phase, round, scores and team/service counts before switching traffic. Keep the old deployment and database stopped but intact until the new one is accepted.
+
+Do not run old workers against the new deployment. See the [worker-host example](CONTROL.md#examples).
 
 ## Inspect checker results
 
