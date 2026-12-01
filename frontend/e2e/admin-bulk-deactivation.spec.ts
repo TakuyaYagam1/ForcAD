@@ -79,6 +79,10 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
   });
 
   try {
+    if (demo) {
+      await page.goto("/?demo=1");
+    }
+
     await loginAsAdmin(page, credentials);
 
     if (!demo) {
@@ -87,6 +91,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
           await route.continue();
           return;
         }
+
         await route.fulfill({
           contentType: "application/json",
           body: JSON.stringify(teams),
@@ -97,6 +102,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
           await route.continue();
           return;
         }
+
         await route.fulfill({
           contentType: "application/json",
           body: JSON.stringify(tasks),
@@ -120,6 +126,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
         });
       });
     }
+
     await page.goto("/admin/teams");
     const alphaRow = page.getByRole("listitem").filter({
       hasText: firstName
@@ -158,6 +165,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
     })).toBeDisabled();
 
     await page.goto("/admin/teams");
+    await page.clock.install();
     await expect(alphaRow.getByRole("checkbox")).not.toBeChecked();
     scoreboardRefreshes = 0;
     if (demo) {
@@ -168,6 +176,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
         name: /^Выбрать активных/
       }).click();
     }
+
     const batchButton = selectionControls.getByRole("button", {
       name: /2/
     });
@@ -188,6 +197,11 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
         return scoreboardRefreshes
       }).toBeGreaterThan(0);
     }
+
+    const notice = page.getByTestId("admin-notification");
+    await expect(notice).toHaveText("Отключено команд: 2.");
+    await page.clock.fastForward(5_100);
+    await expect(notice).toHaveCount(0);
     await expect(alphaRow.getByRole("checkbox")).not.toBeChecked();
     await expect(bravoRow.getByRole("checkbox")).not.toBeChecked();
     await expect(alphaRow.getByRole("link", {

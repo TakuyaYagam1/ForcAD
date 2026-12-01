@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -11,14 +12,35 @@ interface AdminNotificationProviderProps {
   children: ReactNode;
 }
 
+const dismissAfterMs = 5_000;
+
 export function AdminNotificationProvider({
   children,
 }: AdminNotificationProviderProps) {
   const { t } = useTranslation("common");
-  const [message, setMessage] = useState<string | null>(null);
-  const notify = useCallback((nextMessage: string) => {
-    setMessage(nextMessage);
+  const [message, setMessage] = useState<{
+    text: string
+  } | null>(null);
+  const notify = useCallback((text: string) => {
+    setMessage({
+      text,
+    });
   }, []);
+
+  useEffect(() => {
+    if (!message) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setMessage((current) => {
+        return current === message ? null : current;
+      });
+    }, dismissAfterMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [message]);
 
   return (
     <AdminNotificationContext.Provider value={notify}>
@@ -30,7 +52,7 @@ export function AdminNotificationProvider({
           aria-live="polite"
           data-testid="admin-notification"
         >
-          <span className="min-w-0 flex-1">{message}</span>
+          <span className="min-w-0 flex-1">{message.text}</span>
           <button
             type="button"
             className="rounded-sm p-1 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
