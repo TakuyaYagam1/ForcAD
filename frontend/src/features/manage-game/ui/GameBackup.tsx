@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inspectAdminBackup, restoreAdminBackup } from "@/shared/api/generated/endpoints/admin/admin";
 import type { BackupManifest } from "@/shared/api/generated/schemas/admin/backupManifest.zod";
-import { api } from "@/shared/lib/axios";
+import { downloadGameBackup } from "./downloadGameBackup";
 
 interface GameBackupProps {
   canImport: boolean;
@@ -29,28 +29,9 @@ export function GameBackup({ canImport, onRestored }: GameBackupProps) {
   async function exportArchive() {
     setPending(true);
     setError("");
+
     try {
-      const slug = name.trim() || "event";
-      const { data, headers } = await api.get<Blob>("/admin/backup/export/", {
-        params: {
-          name: slug,
-        },
-        responseType: "blob",
-        timeout: transferTimeout,
-      });
-      const url = URL.createObjectURL(data);
-      const link = document.createElement("a");
-      const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "");
-      link.href = url;
-      const disposition = headers["content-disposition"];
-      const filename = typeof disposition === "string"
-        ? /^attachment; filename="(forcad-[a-zA-Z0-9_-]+\.tar\.gz)"$/.exec(disposition)?.[1]
-        : undefined;
-      link.download = filename ?? `forcad-${slug}-${timestamp}Z.tar.gz`;
-      link.click();
-      window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 1000);
+      await downloadGameBackup(name);
     } catch {
       setError(t("gameBackup.exportFailed"));
     } finally {
@@ -61,11 +42,14 @@ export function GameBackup({ canImport, onRestored }: GameBackupProps) {
   async function inspectArchive(file: File) {
     setPreview(undefined);
     setError("");
+
     if (!file.name.endsWith(".tar.gz") || file.size > maxArchiveSize) {
       setError(t("gameBackup.invalidFile"));
       return;
     }
+
     setPending(true);
+
     try {
       setPreview({
         file,
@@ -82,8 +66,10 @@ export function GameBackup({ canImport, onRestored }: GameBackupProps) {
     if (!preview) {
       return;
     }
+
     setPending(true);
     setError("");
+
     try {
       await restoreAdminBackup(
         preview.file,

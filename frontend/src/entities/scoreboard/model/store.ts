@@ -16,16 +16,20 @@ import {
 } from "./transforms";
 
 export type RawTeamTask = ScoreboardTeamTask;
+
 export type GameStatePayload = GameState;
+
 export type GameRuntimeStatus = Omit<ApiGameRuntimeStatus, "phase"> & {
   phase: GamePhase;
 };
+
 export type ScoreboardTeam = ParticipantTeam & {
   score?: number;
   token?: string;
   taskStats?: unknown;
 };
 type ScoreboardError = "connectionLost" | "stateUnavailable" | null;
+
 export interface InitScoreboardPayload {
   state: GameStatePayload | null;
   teams: ScoreboardTeam[];
@@ -68,6 +72,7 @@ interface ScoreboardState {
   handleInitScoreboardMessage(payload: InitScoreboardPayload): void;
   handleUpdateScoreboardMessage(payload: GameStatePayload): void;
 }
+
 export const useScoreboardStore = create<ScoreboardState>()(
   devtools((set, get) => {
     return {
@@ -124,6 +129,10 @@ export const useScoreboardStore = create<ScoreboardState>()(
         })
       },
       setRuntime: (runtime) => {
+        if (runtime.generation < get().generation) {
+          return;
+        }
+
         return set({
           phase: runtime.phase,
           roundWaiting: runtime.round_waiting === true,

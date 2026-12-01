@@ -171,27 +171,32 @@ test("live frames update only the public current table and survive a cached reco
         json: scoreboard,
       });
     }
+
     if (url.pathname === "/api/v1/client/status/") {
       return route.fulfill({
         json: runtime,
       });
     }
+
     if (url.pathname === "/api/v1/client/config/") {
       return route.fulfill({
         json: scoreboard.config,
       });
     }
+
     if (url.pathname === "/api/v1/client/events/") {
       return route.fulfill({
         json: [],
       });
     }
+
     if (url.pathname === `/api/v1/client/teams/${secondTeamId}/`) {
       historyRequests.push(url.pathname);
       return route.fulfill({
         json: [history],
       });
     }
+
     return route.abort();
   });
 
@@ -209,6 +214,7 @@ test("live frames update only the public current table and survive a cached reco
   if (!socket) {
     throw new Error("The public WebSocket is not connected.");
   }
+
   socket.send(JSON.stringify(liveEvent));
 
   const rows = page.locator(".scoreboard-table tbody tr");
@@ -277,7 +283,7 @@ test("live frames update only the public current table and survive a cached reco
   expect(historyRequests).toEqual([`/api/v1/client/teams/${secondTeamId}/`]);
 });
 
-test("live frames leave the admin scoreboard on its published snapshot", async ({ page }) => {
+test("admin scoreboard uses published snapshots and ignores obsolete ones after rollback", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "en");
   });
@@ -293,21 +299,25 @@ test("live frames leave the admin scoreboard on its published snapshot", async (
         json: scoreboard
       });
     }
+
     if (url.pathname === "/api/v1/client/status/") {
       return route.fulfill({
         json: runtime
       });
     }
+
     if (url.pathname === "/api/v1/client/config/") {
       return route.fulfill({
         json: scoreboard.config
       });
     }
+
     if (url.pathname === "/api/v1/client/events/") {
       return route.fulfill({
         json: []
       });
     }
+
     if (url.pathname === "/api/v1/admin/status/") {
       return route.fulfill({
         json: {
@@ -317,6 +327,7 @@ test("live frames leave the admin scoreboard on its published snapshot", async (
         },
       });
     }
+
     return route.abort();
   });
 
@@ -331,6 +342,7 @@ test("live frames leave the admin scoreboard on its published snapshot", async (
   if (!socket) {
     throw new Error("The admin WebSocket is not connected.");
   }
+
   socket.send(JSON.stringify(liveEvent));
   await page.evaluate(async () => {
     for (let i = 0; i < 2; i += 1) {
@@ -345,4 +357,57 @@ test("live frames leave the admin scoreboard on its published snapshot", async (
   await expect(rows.first().locator(".service-cell .service-metric").nth(2).locator("strong")).toHaveText("+0/-0");
   await expect(rows.nth(1).locator(".team-name")).toHaveText("Second Team");
   await expect(rows.nth(1).locator(".total-column")).toContainText("400");
+
+  const publishSnapshot = (board: Scoreboard) => {
+    socket.send(JSON.stringify({
+      type: "init_scoreboard",
+      payload: {
+        data: board
+      },
+      timestamp: "2026-10-11T12:00:00Z",
+    }));
+  };
+  const rewound: Scoreboard = {
+    ...scoreboard,
+    state: {
+      ...scoreboard.state,
+      round: 8,
+      team_tasks: scoreboard.state.team_tasks.map((cell) => {
+        return {
+          ...cell,
+          score: cell.team_id === secondTeamId ? 900 : 500,
+        };
+      }),
+    },
+    config: {
+      ...scoreboard.config,
+      real_round: 8,
+    },
+    runtime: {
+      ...runtime,
+      round: 8,
+      generation: runtime.generation + 1,
+      phase: "paused",
+      paused_at: 1_720,
+    },
+  };
+
+  publishSnapshot(rewound);
+  await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
+  await expect(rows.first().locator(".total-column")).toContainText("900");
+
+  publishSnapshot(scoreboard);
+  const staleHTTP = page.waitForResponse("**/api/v1/client/scoreboard/");
+  await socket.close({
+    code: 4001,
+    reason: "Stale replica coverage"
+  });
+  await staleHTTP;
+  await page.evaluate(async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await new Promise<number>(requestAnimationFrame);
+    }
+  });
+  await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
+  await expect(rows.first().locator(".total-column")).toContainText("900");
 });

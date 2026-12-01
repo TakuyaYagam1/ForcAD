@@ -48,9 +48,11 @@ export function GameEventsProvider({ children }: {
 
   useEffect(() => {
     const snapshot = scoreboard.data;
-    if (!snapshot || snapshot === appliedSnapshot.current) {
+    const current = useScoreboardStore.getState();
+    if (!snapshot || snapshot === appliedSnapshot.current || snapshot.runtime.generation < current.generation) {
       return;
     }
+
     if (queryClient.getQueryData(["scoreboardInit"]) !== snapshot) {
       return;
     }
@@ -58,14 +60,11 @@ export function GameEventsProvider({ children }: {
     appliedSnapshot.current = snapshot;
     // HTTP scoreboards may come from another replica's short-lived cache.
     // The separate status query owns runtime reconciliation after reconnect.
-    useScoreboardStore
-      .getState()
-      .handleInitScoreboardMessage(initialSnapshotPayload(snapshot));
-    if (latestUpdate.current) {
-      useScoreboardStore
-        .getState()
-        .handleUpdateScoreboardMessage(latestUpdate.current);
+    current.handleInitScoreboardMessage(initialSnapshotPayload(snapshot));
+    if (latestUpdate.current && snapshot.runtime.generation === current.generation) {
+      current.handleUpdateScoreboardMessage(latestUpdate.current);
     }
+
     useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshot.runtime.generation);
   }, [queryClient, scoreboard.data]);
 
@@ -92,16 +91,22 @@ export function GameEventsProvider({ children }: {
     const onInit = ({ data }: {
       data: InitScoreboardPayload
     }) => {
+      if (data.runtime && data.runtime.generation < useScoreboardStore.getState().generation) {
+        return;
+      }
+
       latestUpdate.current = null;
       appliedSnapshot.current = data;
       setQuerySnapshot(queryClient, ["scoreboardInit"], data);
       if (data.runtime) {
         setQuerySnapshot(queryClient, ["game-runtime"], data.runtime);
       }
+
       useScoreboardStore.getState().handleInitScoreboardMessage(data);
       if (data.runtime) {
         useCurrentScoreboardStore.getState().noteSnapshotGeneration(data.runtime.generation);
       }
+
       refreshGameQueries(queryClient);
     };
     const onUpdate = ({ data }: {
@@ -119,6 +124,7 @@ export function GameEventsProvider({ children }: {
     if (socket.connected) {
       onConnect();
     }
+
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);

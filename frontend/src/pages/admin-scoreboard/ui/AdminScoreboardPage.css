@@ -42,6 +42,17 @@
   grid-column: 1 / -1;
 }
 
+.admin-round-rollback__select {
+  color-scheme: dark;
+  background-color: #101f2e;
+  color: var(--ivory);
+}
+
+.admin-round-rollback__select option {
+  background-color: #101f2e;
+  color: var(--ivory);
+}
+
 @media (min-width: 901px) {
   .brand-app:has(.admin-page--scoreboard) {
     display: flex;

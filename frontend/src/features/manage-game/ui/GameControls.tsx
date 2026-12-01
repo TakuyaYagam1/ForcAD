@@ -15,6 +15,7 @@ import {
   refreshGameQueries,
   setQuerySnapshot,
 } from "@/shared/lib/queryClient";
+import { GameRoundRollback } from "./GameRoundRollback";
 import { useTranslation } from "react-i18next";
 
 type ConfirmedAction = "start_practice" | "start_final" | "finish";
@@ -133,6 +134,7 @@ export function GameControls() {
           {canStart ? <Play /> : <Flag />}
           {canStart ? t("game.startFinal") : finishLabel}
         </Button>
+        <GameRoundRollback />
         {canStart && canStartPractice && (
           <Button
             className="admin-game-controls__full-row"

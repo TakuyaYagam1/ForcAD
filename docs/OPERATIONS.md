@@ -70,6 +70,27 @@ start still applies; an overdue final may start immediately and replace
 practice. A finished final cannot resume. If the target lacks
 `backup_team_logos`, use a separate initialized database.
 
+## Roll back a round
+
+In admin **Game**, pause practice or the final and open **Roll back round**.
+Choose the last round you want to keep. Only completed rounds with a recovery
+point are selectable. The server rejects a rollback while checker work is still
+in flight; queued extra CHECKs in discarded rounds do not block it.
+
+Download the pre-rollback archive and store it privately before confirming.
+The board restores scores, SLA and checker status to the end of the selected
+round. Later captures, flags and checker results are discarded; organizer
+announcements and the current configuration are kept. First Blood is based on
+the remaining captures. The game stays paused. **Resume** starts the next round.
+
+Rollback does not rewind team servers. Checker results after resume still
+reflect the state on those servers. To recover the discarded timeline, import
+the pre-rollback archive into a fresh board, not over the active game.
+
+Existing databases need a fresh schema initialized by this release before they
+can use rollback. Export a backup before switching; older archives can be
+imported, but their completed rounds do not have recovery points.
+
 ## Database access and upgrades
 
 `storages.db.user/password` are owner credentials for setup, migrations and
