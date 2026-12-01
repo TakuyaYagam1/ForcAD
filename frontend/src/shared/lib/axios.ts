@@ -1,6 +1,6 @@
 // src/shared/lib/axios.ts
 import axios from "axios";
-import { SERVER_URL, API_URL } from "@/app/config";
+import { SERVER_URL, API_URL } from "@/shared/config/urls";
 
 export const http = axios.create({
   baseURL: SERVER_URL,
@@ -25,6 +25,7 @@ api.interceptors.response.use(
     ) {
       window.dispatchEvent(new Event("forcad:admin-session-expired"));
     }
+
     return Promise.reject(error);
   },
 );

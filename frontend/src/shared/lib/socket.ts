@@ -1,5 +1,5 @@
 import { parseRealtimeEvent } from "@/shared/api/realtime";
-import { SERVER_URL } from "@/app/config";
+import { SERVER_URL } from "@/shared/config/urls";
 import { EventSocket, eventStreamUrl } from "./eventSocket";
 
 let eventSocket: EventSocket | null = null;
@@ -12,6 +12,7 @@ function getEventSocket(): EventSocket {
     });
     eventSocket.connect();
   }
+
   return eventSocket;
 }
 

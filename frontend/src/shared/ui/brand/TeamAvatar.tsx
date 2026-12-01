@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { UsersRound } from "lucide-react";
-import { SERVER_URL } from "@/app/config";
+import { SERVER_URL } from "@/shared/config/urls";
 import { useTranslation } from "react-i18next";
 
 function resolveImageSource(src?: string) {
   if (!src) {
     return undefined;
   }
+
   try {
     return new URL(src, `${SERVER_URL}/`).href;
   } catch {
