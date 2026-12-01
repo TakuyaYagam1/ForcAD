@@ -20,7 +20,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   }, (_, i) => {
     return {
       id: `0199f7c0-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
-      name: `Team ${i + 1}`,
+      name: i === 19 ? "International University Championship Infrastructure Research Team" : `Team ${i + 1}`,
       ip: `192.0.2.${i + 1}`,
       kind: "player",
       highlighted: false,
@@ -179,6 +179,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
         },
       });
     }
+
     const allRounds = round === -1;
     const first = team === teams[0].id && (round === 7 || allRounds);
     const snapshotOnly = team === teams[1].id && (round === 5 || restoredGame);
@@ -262,6 +263,12 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   const service = panel.getByRole("combobox", {
     name: "Сервис"
   });
+  const teamBounds = (await select.boundingBox())!;
+  const serviceBounds = (await service.boundingBox())!;
+  const roundBounds = (await roundInput.boundingBox())!;
+  expect(serviceBounds.x - teamBounds.x - teamBounds.width).toBeCloseTo(12, 0);
+  expect(roundBounds.x - serviceBounds.x - serviceBounds.width).toBeCloseTo(12, 0);
+  expect(teamBounds.y + teamBounds.height).toBeCloseTo(roundBounds.y + roundBounds.height, 0);
   await service.selectOption(taskId);
   await expect(panel.getByRole("article", {
     name: "Market"

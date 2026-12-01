@@ -71,9 +71,11 @@ function CheckerResults({ teamId, round, serviceId }: {
   if (query.isError) {
     return <p role="alert">{t("checkerStatus.error")}</p>;
   }
+
   if (!query.data) {
     return <p role="status">{t("checkerStatus.loading")}</p>;
   }
+
   if (round === -1 && !hasTelemetry) {
     return (
       <>
@@ -86,10 +88,12 @@ function CheckerResults({ teamId, round, serviceId }: {
       </>
     );
   }
+
   if (round > 0 && !hasTelemetry) {
     if (!historyParams) {
       return <p role="status">{t("checkerStatus.noTelemetry")}</p>;
     }
+
     const snapshot = historyQuery.data?.find((entry) => {
       return entry.team_id === teamId && entry.task_id === serviceId &&
         entry.round === round && entry.status !== -1;
@@ -116,6 +120,7 @@ function CheckerResults({ teamId, round, serviceId }: {
       </div>
     );
   }
+
   return (
     <>
       <p className="checker-results__basis">
@@ -262,7 +267,7 @@ export function CheckerStatusPanel() {
       <h2>{t("statistics.title")}</h2>
       <div className="admin-statistics__toolbar">
         {team && (
-          <label className="admin-statistics__field">
+          <label className="admin-statistics__field checker-status__team">
             {t("checkerStatus.team")}
             <select value={team.id} onChange={(event) => {
               setSelection(event.target.value);
@@ -315,6 +320,7 @@ export function CheckerStatusPanel() {
                     setRoundDraft(null);
                     return;
                   }
+
                   setRoundDraft({
                     generation,
                     value: event.target.value,

@@ -1,3 +1,7 @@
+.checker-status__team {
+  inline-size: min(100%, 17rem);
+}
+
 .checker-results__round {
   display: flex;
   flex-wrap: wrap;
