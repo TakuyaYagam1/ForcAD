@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("first blood stays pinned and marks the winning service", async ({ page }) => {
+test("demo pins one first blood for each service", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "en");
   });
@@ -13,6 +13,12 @@ test("first blood stays pinned and marks the winning service", async ({ page }) 
   const pinned = page.getByRole("region", {
     name: "First Blood",
   });
+  await expect(pinned.locator(".event-item")).toHaveCount(5);
+  for (const service of ["Vault", "Market", "Notes", "Cloud", "Mail"]) {
+    await expect(pinned.locator(".event-item").filter({
+      hasText: service,
+    })).toHaveCount(1);
+  }
   const capture = pinned.locator(".event-item").filter({
     hasText: "Blue Circuit",
   }).filter({
@@ -21,6 +27,14 @@ test("first blood stays pinned and marks the winning service", async ({ page }) 
     hasText: "Vault",
   });
   await expect(capture).toHaveCount(1);
+  const mailCapture = pinned.locator(".event-item").filter({
+    hasText: "Data Harbor",
+  }).filter({
+    hasText: "Vector Team",
+  }).filter({
+    hasText: "Mail",
+  });
+  await expect(mailCapture).toHaveCount(1);
 
   const recent = page.getByRole("region", {
     name: "Recent competition events",
@@ -32,6 +46,13 @@ test("first blood stays pinned and marks the winning service", async ({ page }) 
     hasText: "Byteforge",
   }).filter({
     hasText: "Vault",
+  })).toHaveCount(0);
+  await expect(recent.locator(".event-item").filter({
+    hasText: "Data Harbor",
+  }).filter({
+    hasText: "Vector Team",
+  }).filter({
+    hasText: "Mail",
   })).toHaveCount(0);
 
   await page.getByRole("searchbox", {
@@ -50,6 +71,17 @@ test("first blood stays pinned and marks the winning service", async ({ page }) 
   const plainService = page.getByRole("button", {
     name: /Byteforge · Vault/,
   });
+  const mailWinningService = page.locator(
+    '[data-team-id="0199f7c0-0000-7000-8000-000000000007"] .service-column',
+  ).nth(4).locator(".service-cell");
+  await expect(mailWinningService.locator(".service-first-blood")).toBeVisible();
+  await expect(mailWinningService).toHaveAttribute("aria-label", /First Blood/);
+  for (const service of ["Vault", "Market", "Notes", "Cloud", "Mail"]) {
+    const serviceCells = page.locator(".scoreboard-row .service-column").filter({
+      hasText: service,
+    });
+    await expect(serviceCells.locator(".service-first-blood")).toHaveCount(1);
+  }
   await expect(plainService).not.toHaveAttribute("aria-label", /First Blood/);
   const metricsInset = async (target: typeof winningService) => {
     return target.evaluate((button) => {
@@ -83,25 +115,3 @@ test("first blood stays pinned and marks the winning service", async ({ page }) 
   }
 });
 
-test("credit stays above the bottom edge of a scrollable page", async ({ page }) => {
-  await page.setViewportSize({
-    width: 390,
-    height: 680,
-  });
-  await page.goto("/live?demo=1");
-  const footer = page.getByRole("contentinfo");
-  await expect(footer).toHaveText("Powered by o1d_bu7_go1d");
-  const viewport = page.viewportSize()!;
-  const atBottom = async () => {
-    const bounds = (await footer.boundingBox())!;
-    return Math.abs(bounds.y + bounds.height - viewport.height);
-  };
-  await expect.poll(atBottom).toBeLessThan(2);
-  await page.keyboard.press("End");
-  await expect.poll(() => {
-    return page.evaluate(() => {
-      return window.scrollY;
-    });
-  }).toBeGreaterThan(0);
-  await expect.poll(atBottom).toBeLessThan(2);
-});

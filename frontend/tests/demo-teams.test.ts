@@ -24,7 +24,25 @@ import { resolveTeamLogoPath } from "../vitePublicAssets.ts";
 test("demo roster is synthetic and lets the generic avatar fallback render", () => {
   const teams = createDemoTeams();
 
-  assert.equal(teams.length, 20);
+  const players = teams.filter(({ kind }) => {
+    return kind === "player";
+  });
+  const targets = teams.filter(({ kind }) => {
+    return kind === "npc";
+  });
+
+  assert.equal(teams.length, 21);
+  assert.equal(players.length, 20);
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0]?.name, "Demo Test Target");
+  assert.equal(targets[0]?.id, demoUuid(900_001));
+  assert.equal(targets[0]?.ip, "10.10.255.8");
+  assert.equal(new Set(teams.map(({ id }) => {
+    return id;
+  })).size, teams.length);
+  assert.equal(new Set(teams.map(({ ip }) => {
+    return ip;
+  })).size, teams.length);
   assert.equal(teams[0].name, "Northstar");
   assert.equal(teams[3].name, "Blue Circuit");
   assert.equal(teams.every(({ logo_path }) => {
@@ -66,6 +84,24 @@ test("demo tasks append Mail without shifting existing seed IDs or statuses", ()
     fifthTeamStatuses,
     [STATUS_OK, 102, STATUS_OK, STATUS_OK, STATUS_OK],
   );
+});
+
+test("demo NPC checker cells have no score or captures", () => {
+  const teams = createDemoTeams();
+  const target = teams.find(({ kind }) => {
+    return kind === "npc";
+  });
+  assert.ok(target);
+
+  const targetCells = createDemoTeamTasks(teams, createDemoTasks()).filter(({ team_id }) => {
+    return team_id === target.id;
+  });
+  assert.equal(targetCells.length, 5);
+  assert.equal(targetCells.every(({ score, stolen, lost }) => {
+    return score === 0 && stolen === 0 && lost === 0;
+  }), true);
+  assert.equal(targetCells[1]?.checks, 100);
+  assert.equal(targetCells[1]?.status, 102);
 });
 
 test("demo history includes every completed round with its seed captures", () => {

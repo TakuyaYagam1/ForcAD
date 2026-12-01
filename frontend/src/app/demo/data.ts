@@ -56,6 +56,13 @@ export const DEMO_INITIAL_CAPTURE_EVENTS: readonly DemoCaptureSeed[] = [
     roundOffset: 0,
   },
   {
+    attackerId: demoUuid(7),
+    victimId: demoUuid(9),
+    taskId: demoUuid(1005),
+    delta: 137.5,
+    roundOffset: 0,
+  },
+  {
     attackerId: demoUuid(4),
     victimId: demoUuid(2),
     taskId: demoUuid(1001),
@@ -207,7 +214,7 @@ const demoTeamNames = [
 ];
 
 export function createDemoTeams(): Team[] {
-  return demoTeamNames.map((name, index) => {
+  const teams = demoTeamNames.map<Team>((name, index) => {
     return {
       id: demoUuid(index + 1),
       name,
@@ -219,6 +226,17 @@ export function createDemoTeams(): Team[] {
       active: true,
     }
   });
+  teams.push({
+    id: demoUuid(900_001),
+    name: "Demo Test Target",
+    ip: "10.10.255.8",
+    token: "de000000000dbba1",
+    kind: "npc",
+    logo_path: "",
+    highlighted: false,
+    active: true,
+  });
+  return teams;
 }
 
 export function createDemoTasks(): Task[] {
@@ -247,6 +265,7 @@ export function createDemoTeamTasks(
   const examples = [STATUS_OK, STATUS_OK, STATUS_OK, STATUS_OK, 102, 104, 103, 110];
   const captureTotals = createDemoCaptureTotals(DEMO_INITIAL_CAPTURE_EVENTS);
   return teams.flatMap((team, index) => {
+    const isNpc = team.kind === "npc";
     return tasks.map((task, column) => {
       const status =
         column === 1 ? examples[index % examples.length] : STATUS_OK;
@@ -256,12 +275,12 @@ export function createDemoTeamTasks(
       return {
         team_id: teamId,
         task_id: taskId,
-        score: Math.max(
+        score: isNpc ? 0 : Math.max(
           0,
           4800 - index * 350 - column * 90 + (captures?.scoreDelta ?? 0),
         ),
-        stolen: Math.max(0, 16 - index + column + (captures?.stolen ?? 0)),
-        lost: index + column + (captures?.lost ?? 0),
+        stolen: isNpc ? 0 : Math.max(0, 16 - index + column + (captures?.stolen ?? 0)),
+        lost: isNpc ? 0 : index + column + (captures?.lost ?? 0),
         checks: 100,
         checks_passed: 100 - index - column,
         status,

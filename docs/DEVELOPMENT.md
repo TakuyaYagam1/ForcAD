@@ -49,6 +49,9 @@ The [Go formatter](../backend/tools/codestyle/README.md) splits parameter lists 
 
 From the repository root, `make -C frontend dev` starts Vite. Its `/api` and `/api/v1/events/ws` proxies use `FORCAD_BACKEND_URL`, defaulting to `http://127.0.0.1:8080`. To use the in-memory API fixture, run `pnpm --dir frontend dev:demo`; its demo login is `demo` / `demo`. See the [frontend source](../frontend/) and [theme settings](../frontend/BRANDING.md).
 
+The demo has 20 ranked teams and one unranked test target on the Teams page.
+Each of the five services has a First Blood in both the scoreboard and the pinned events.
+
 Use **New event** in the demo toolbar to advance one round and preview status, SLA, FP, and flag updates across the active scoreboard.
 Use **Shuffle ranks** to move every team to a new rank and change every active service status, without recording flag captures.
 

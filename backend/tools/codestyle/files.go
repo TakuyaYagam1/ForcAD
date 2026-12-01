@@ -47,8 +47,14 @@ func collectGoFiles(path string, files map[string]bool) error {
 		}
 
 		if entry.IsDir() {
-			switch entry.Name() {
-			case ".git", ".cache", ".codex", ".agents", "docker_volumes", "node_modules", "vendor", "reports":
+			dir := entry.Name()
+
+			if dir != "." && dir != ".." && strings.HasPrefix(dir, ".") {
+				return filepath.SkipDir
+			}
+
+			switch dir {
+			case "docker_volumes", "node_modules", "vendor", "reports":
 				return filepath.SkipDir
 			default:
 				return nil

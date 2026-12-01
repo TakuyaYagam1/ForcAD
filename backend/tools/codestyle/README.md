@@ -6,7 +6,7 @@ From `backend/`, check all repository Go files with:
 go run ./tools/codestyle --check ..
 ```
 
-This recursive check includes generated files, tests, and Go fixtures. It skips symlinks and the `.git`, `.cache`, `.codex`, `.agents`, `docker_volumes`, `node_modules`, `vendor`, and `reports` directories.
+This recursive check includes generated files, tests, and Go fixtures. It skips symlinks, hidden directories, and directories named `docker_volumes`, `node_modules`, `vendor`, or `reports`.
 
 The formatter first normalizes source with `gofmt`, then expands the repository layout:
 

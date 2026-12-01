@@ -1,16 +1,10 @@
 .DS_Store
-.idea
-.vscode
+# Local workspace directories stay private; only project-owned ones are shared.
+.*/
+!/.github/
 !/.vscode/
 /.vscode/*
 !/.vscode/settings.json
-
-.agents/
-.codex/
-.claude/
-.aws/
-AGENTS.md
-CLAUDE.md
 
 __pycache__
 *.py[cod]

@@ -46,7 +46,6 @@ export function useScoreboardViewport(
     const main = page?.closest<HTMLElement>(".site-main");
     const shell = main?.closest<HTMLElement>(".brand-app");
     const header = shell?.querySelector<HTMLElement>(".site-header");
-    const footer = shell?.querySelector<HTMLElement>(".site-footer");
     if (!page || !main || !shell || !header) {
       return;
     }
@@ -55,24 +54,24 @@ export function useScoreboardViewport(
     let frame = 0;
 
     const reset = () => {
-      shell.style.removeProperty("--scoreboard-shell-offset");
+      main.style.removeProperty("--scoreboard-main-offset");
       page.style.removeProperty("--scoreboard-table-max-height");
       page.style.removeProperty("--scoreboard-row-height");
     };
 
     const update = () => {
       frame = 0;
-      if (!desktop.matches) {
+      if (
+        !desktop.matches ||
+        page.classList.contains("scoreboard-page--cards")
+      ) {
         reset();
         return;
       }
 
-      // Include an optional demo panel above the app in the viewport budget.
-      const offset = Math.max(
-        0,
-        shell.getBoundingClientRect().top + window.scrollY,
-      );
-      shell.style.setProperty("--scoreboard-shell-offset", `${offset}px`);
+      // Fill the viewport below the header; the footer follows the board.
+      const mainTop = Math.max(0, main.getBoundingClientRect().top + window.scrollY);
+      main.style.setProperty("--scoreboard-main-offset", `${mainTop}px`);
 
       const blocks = Array.from(page.children).filter(
         (element): element is HTMLElement => {
@@ -100,13 +99,12 @@ export function useScoreboardViewport(
         window.innerHeight -
         (page.getBoundingClientRect().top + window.scrollY) -
         bottomChrome(shell) -
-        (footer ? outerHeight(footer) : 0) -
         bottomChrome(main) -
         verticalChrome(page) -
         fixedHeight -
         (reveal ? verticalChrome(reveal) : 0) -
         (tableFrame ? verticalChrome(tableFrame) : 0) -
-        2; // Leave room for fractional flex heights without a page scrollbar.
+        2; // Avoid fractional flex heights clipping the last visible row.
 
       // A short window must still show the header and one row (or an empty state).
       const scrollbar = scroll
@@ -154,7 +152,6 @@ export function useScoreboardViewport(
         page,
         main,
         header,
-        ...(footer ? [footer] : []),
         ...page.children,
         ...page.querySelectorAll(
           ".table-frame, .table-scroll, thead, tbody tr",

@@ -51,7 +51,6 @@
     min-height: 36px;
   }
 
-
   .scoreboard-page--compact .team-name {
     font-size: 1rem;
   }
@@ -73,84 +72,6 @@
   .scoreboard-page .banner-toggle {
     grid-column: 2;
     grid-row: 2;
-  }
-
-  .scoreboard-page--compact .table-scroll {
-    overflow: visible;
-    max-height: none;
-  }
-
-  .scoreboard-page--compact .scoreboard-table {
-    display: block;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .scoreboard-page--compact .scoreboard-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody {
-    display: grid;
-    gap: 10px;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody tr {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    align-items: center;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody td {
-    position: static;
-    width: auto;
-    min-width: 0;
-    height: auto;
-    padding: 10px 6px;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody .place-column {
-    grid-column: 1;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody .team-column {
-    grid-column: 2;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody .total-column {
-    grid-column: 3;
-    padding-right: 12px;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody .score-value {
-    font-size: 16px;
-  }
-
-  .scoreboard-page--compact .scoreboard-table tbody .service-column {
-    grid-column: 1 / -1;
-    display: block;
-    padding: 0 8px 8px;
-  }
-
-  .scoreboard-page--compact .service-cell-name {
-    display: block;
-    padding: 4px 2px 6px;
-    color: var(--soft);
-    font-size: 12px;
-  }
-
-  .scoreboard-page--compact .service-cell {
-    min-width: 0;
-    min-height: 82px;
   }
 }
 
@@ -178,18 +99,12 @@
     --scoreboard-place-width: clamp(4rem, 4vw, 6rem);
   }
 
-  .brand-app:has(> .site-main > .scoreboard-page:not(.scoreboard-page--admin)) {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100vh - var(--scoreboard-shell-offset, 0px));
-    min-height: calc(100dvh - var(--scoreboard-shell-offset, 0px));
-  }
-
-  .site-main:has(> .scoreboard-page:not(.scoreboard-page--admin)) {
+  .site-main:has(> .scoreboard-page--compact:not(.scoreboard-page--cards)) {
     display: flex;
     flex-direction: column;
     flex: 1 0 auto;
-    min-height: 0;
+    min-height: calc(100vh - var(--scoreboard-main-offset, 0px));
+    min-height: calc(100dvh - var(--scoreboard-main-offset, 0px));
     margin: 0;
   }
 
@@ -288,7 +203,7 @@
 
   .scoreboard-page--compact .scoreboard-table {
     table-layout: fixed;
-    min-width: 1080px;
+    min-width: max(100%, var(--scoreboard-min-grid-width, 1080px));
   }
 
   .scoreboard-page--compact .scoreboard-table th {
@@ -528,7 +443,7 @@
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metrics {
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(max-content, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 3px;
   }
 
@@ -578,3 +493,83 @@
   }
 }
 
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-reveal .table-scroll {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody {
+  display: grid;
+  gap: 10px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody tr {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody td {
+  position: static;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 10px 6px;
+  border: 0;
+  box-shadow: none;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody .place-column {
+  grid-column: 1;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody .team-column {
+  grid-column: 2;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody .total-column {
+  grid-column: 3;
+  padding-right: 12px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody .score-value {
+  font-size: 16px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody .service-column {
+  grid-column: 1 / -1;
+  display: block;
+  padding: 0 8px 8px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .service-cell-name {
+  display: block;
+  padding: 4px 2px 6px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .service-cell {
+  height: auto;
+  min-width: 0;
+  min-height: 82px;
+  padding: 7px 10px;
+}

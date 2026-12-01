@@ -135,7 +135,7 @@ func TestInvalidModeAndMalformedFileReturnErrors(t *testing.T) {
 func TestDiscoveryIsSortedDeduplicatedAndSkipsCaches(t *testing.T) {
 	directory := t.TempDir()
 
-	for _, name := range []string{"b.go", "nested/a.go", ".cache/ignored.go", "vendor/ignored.go", "node_modules/ignored.go", "load_test/reports/test-assets/ignored.go", "notes.txt"} {
+	for _, name := range []string{"b.go", "nested/a.go", ".cache/ignored.go", "nested/.local/ignored.go", "vendor/ignored.go", "node_modules/ignored.go", "load_test/reports/test-assets/ignored.go", "notes.txt"} {
 		path := filepath.Join(directory, name)
 
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

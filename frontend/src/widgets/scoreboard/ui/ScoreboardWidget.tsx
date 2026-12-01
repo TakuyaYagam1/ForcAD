@@ -16,12 +16,36 @@ import { SCOREBOARD_STATUSES } from "@/shared/config/statuses";
 import { useQuery } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useEffect, useMemo, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useScoreboardEntrance } from "../model/useScoreboardEntrance";
 import { useScoreboardViewport } from "../model/useScoreboardViewport";
 import "./ScoreboardWidget.css";
 
 const emptyScoreboardItems: never[] = [];
+const MIN_SCOREBOARD_GRID_WIDTH = {
+  table: 720,
+  place: 64,
+  team: 288,
+  score: 104,
+  service: 135,
+} as const;
+
+function minScoreboardGridWidth(serviceCount: number): number {
+  return Math.max(
+    MIN_SCOREBOARD_GRID_WIDTH.table,
+    MIN_SCOREBOARD_GRID_WIDTH.place +
+      MIN_SCOREBOARD_GRID_WIDTH.team +
+      MIN_SCOREBOARD_GRID_WIDTH.score +
+      serviceCount * MIN_SCOREBOARD_GRID_WIDTH.service,
+  );
+}
 
 interface ScoreboardWidgetProps {
   onTeamClick?: (teamId: string) => void;
@@ -75,8 +99,32 @@ export function ScoreboardWidget({
   });
 
   const { pageRef, tableRef } = useScoreboardEntrance(!admin, teams.length > 0);
+  const [cardsLayout, setCardsLayout] = useState(false);
+  const minGridWidth = minScoreboardGridWidth(tasks.length);
 
-  useScoreboardViewport(!admin, pageRef, teams.length);
+  useLayoutEffect(() => {
+    if (admin) {
+      return;
+    }
+
+    const page = pageRef.current;
+    if (!page) {
+      return;
+    }
+
+    const updateLayout = () => {
+      setCardsLayout(page.getBoundingClientRect().width < minGridWidth);
+    };
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(page);
+    updateLayout();
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [admin, minGridWidth, pageRef]);
+
+  useScoreboardViewport(!admin && !cardsLayout, pageRef, teams.length);
 
   const config = useQuery({
     queryKey: ["game-config"],
@@ -99,8 +147,13 @@ export function ScoreboardWidget({
       className={
         admin
           ? "scoreboard-page scoreboard-page--admin"
-          : `scoreboard-page scoreboard-page--compact${teams.length >= 10 ? " scoreboard-page--dense" : ""}`
+          : `scoreboard-page scoreboard-page--compact${
+            teams.length >= 10 ? " scoreboard-page--dense" : ""
+          }${cardsLayout ? " scoreboard-page--cards" : ""}`
       }
+      style={{
+        "--scoreboard-min-grid-width": `${minGridWidth}px`,
+      } as CSSProperties}
     >
       {!admin && <h1 className="sr-only">{t("scoreboard.title")}</h1>}
 

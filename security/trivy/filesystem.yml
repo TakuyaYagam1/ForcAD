@@ -15,9 +15,6 @@ scan:
     - '**/.git'
     - config/runtime
     - infrastracture/runtime
-    - '**/.agents'
-    - '**/.codex'
-    - '**/.claude'
     - '**/.aws'
     - '**/node_modules'
     - '**/.venv'
