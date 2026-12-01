@@ -1,26 +1,24 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import type { FlagNotificationOutput } from "@/shared/api/generated/schemas/flagNotification.zod";
 import {
   mergeLiveEvents,
   notificationToLiveEvent,
   publicEventToLiveEvent,
   resolveEventNames,
-  type FlagNotification,
   type LiveEvent,
   type PublicEventRecord,
 } from "./events";
 
 export type { LiveEvent } from "./events";
 
-export type { FlagNotification as FlagNotificationPayload } from "./events";
-
 interface LiveScoreboardState {
   events: LiveEvent[];
   error: "connectionLost" | null;
 
   hydrateEvents: (feed: PublicEventRecord[], replace?: boolean) => void;
-  pushNotification: (payload: FlagNotification) => void;
+  pushNotification: (payload: FlagNotificationOutput) => void;
   setError: (error: "connectionLost" | null) => void;
   clear: () => void;
 }
@@ -63,7 +61,7 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
           teams,
           tasks,
         } = useScoreboardStore.getState();
-        if ((payload.generation ?? currentGeneration) !== currentGeneration) {
+        if (payload.generation !== currentGeneration) {
           return;
         }
 

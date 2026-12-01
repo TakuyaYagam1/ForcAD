@@ -269,6 +269,8 @@ func (b *attackBatch) scoreFlag(value string, inserted map[uuid.UUID]bool) (doma
 			AttackerID:    b.submission.TeamID,
 			VictimID:      flag.row.TeamID,
 			TaskID:        flag.row.TaskID,
+			FlagRound:     flag.row.Round,
+			CaptureRound:  b.state.game.RealRound,
 			AttackerDelta: change.Attacker,
 			VictimDelta:   change.Victim,
 			Generation:    b.state.generation,

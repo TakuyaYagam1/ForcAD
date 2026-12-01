@@ -40,8 +40,12 @@ func PublicEvent(event domain.Event) api.PublicEvent {
 		result.AttackerDelta = api.NewOptFloat64(*event.AttackerDelta)
 	}
 
-	if event.Round != nil {
-		result.Round = api.NewOptInt32(*event.Round)
+	if event.FlagRound != nil {
+		result.FlagRound = api.NewOptInt32(*event.FlagRound)
+	}
+
+	if event.CaptureRound != nil {
+		result.CaptureRound = api.NewOptInt32(*event.CaptureRound)
 	}
 
 	if event.Title != nil {

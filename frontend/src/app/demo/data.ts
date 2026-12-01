@@ -23,7 +23,8 @@ export interface DemoCapture {
 }
 
 interface DemoCaptureSeed extends DemoCapture {
-  roundOffset: number;
+  captureRoundOffset: number;
+  flagRoundOffset: number;
 }
 
 export const DEMO_INITIAL_CAPTURE_EVENTS: readonly DemoCaptureSeed[] = [
@@ -32,56 +33,64 @@ export const DEMO_INITIAL_CAPTURE_EVENTS: readonly DemoCaptureSeed[] = [
     victimId: demoUuid(1),
     taskId: demoUuid(1001),
     delta: 185,
-    roundOffset: 0,
+    captureRoundOffset: 0,
+    flagRoundOffset: 0,
   },
   {
     attackerId: demoUuid(3),
     victimId: demoUuid(5),
     taskId: demoUuid(1002),
     delta: 122.5,
-    roundOffset: 0,
+    captureRoundOffset: 0,
+    flagRoundOffset: 3,
   },
   {
     attackerId: demoUuid(1),
     victimId: demoUuid(4),
     taskId: demoUuid(1003),
     delta: 210,
-    roundOffset: 0,
+    captureRoundOffset: 0,
+    flagRoundOffset: 0,
   },
   {
     attackerId: demoUuid(5),
     victimId: demoUuid(7),
     taskId: demoUuid(1004),
     delta: 96.75,
-    roundOffset: 0,
+    captureRoundOffset: 0,
+    flagRoundOffset: 0,
   },
   {
     attackerId: demoUuid(7),
     victimId: demoUuid(9),
     taskId: demoUuid(1005),
     delta: 137.5,
-    roundOffset: 0,
+    captureRoundOffset: 0,
+    flagRoundOffset: 0,
   },
   {
     attackerId: demoUuid(4),
     victimId: demoUuid(2),
     taskId: demoUuid(1001),
     delta: 154,
-    roundOffset: 1,
+    captureRoundOffset: 1,
+    flagRoundOffset: 1,
   },
   {
     attackerId: demoUuid(6),
     victimId: demoUuid(8),
     taskId: demoUuid(1002),
     delta: 88.25,
-    roundOffset: 1,
+    captureRoundOffset: 1,
+    flagRoundOffset: 1,
   },
   {
     attackerId: demoUuid(3),
     victimId: demoUuid(8),
     taskId: demoUuid(1002),
     delta: 61.5,
-    roundOffset: 1,
+    captureRoundOffset: 1,
+    flagRoundOffset: 1,
   },
 ];
 
@@ -154,14 +163,14 @@ function createDemoCaptureTotalsByRound(
 ): Map<number, DemoCaptureTotalsByCell> {
   const totalsByRound = new Map<number, DemoCaptureTotalsByCell>();
   for (const event of events) {
-    if (event.roundOffset < 0 || event.roundOffset >= roundCount) {
+    if (event.captureRoundOffset < 0 || event.captureRoundOffset >= roundCount) {
       continue;
     }
 
-    let totals = totalsByRound.get(event.roundOffset);
+    let totals = totalsByRound.get(event.captureRoundOffset);
     if (!totals) {
       totals = new Map();
-      totalsByRound.set(event.roundOffset, totals);
+      totalsByRound.set(event.captureRoundOffset, totals);
     }
 
     addCaptureTotals(totals, event, "attacker");

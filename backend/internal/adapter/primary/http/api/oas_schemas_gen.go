@@ -4857,20 +4857,24 @@ func (*PostAdminRoundRollbackForbidden) postAdminRoundRollbackRes() {
 
 // Ref: #/components/schemas/PublicEvent
 type PublicEvent struct {
-	ID            string          `json:"id"`
-	Kind          PublicEventKind `json:"kind"`
-	CreatedAt     time.Time       `json:"created_at"`
-	AttackerID    OptUUID         `json:"attacker_id"`
-	AttackerName  OptString       `json:"attacker_name"`
-	VictimID      OptUUID         `json:"victim_id"`
-	VictimName    OptString       `json:"victim_name"`
-	TaskID        OptUUID         `json:"task_id"`
-	TaskName      OptString       `json:"task_name"`
-	Round         OptInt32        `json:"round"`
-	AttackerDelta OptFloat64      `json:"attacker_delta"`
-	Title         OptString       `json:"title"`
-	Markdown      OptString       `json:"markdown"`
-	Author        OptString       `json:"author"`
+	ID           string          `json:"id"`
+	Kind         PublicEventKind `json:"kind"`
+	CreatedAt    time.Time       `json:"created_at"`
+	AttackerID   OptUUID         `json:"attacker_id"`
+	AttackerName OptString       `json:"attacker_name"`
+	VictimID     OptUUID         `json:"victim_id"`
+	VictimName   OptString       `json:"victim_name"`
+	TaskID       OptUUID         `json:"task_id"`
+	TaskName     OptString       `json:"task_name"`
+	// Round when the checker issued the captured flag. Present on flag captures.
+	FlagRound OptInt32 `json:"flag_round"`
+	// Round in which the receiver credited the capture. Omitted if the stored capture has no recorded
+	// round.
+	CaptureRound  OptInt32   `json:"capture_round"`
+	AttackerDelta OptFloat64 `json:"attacker_delta"`
+	Title         OptString  `json:"title"`
+	Markdown      OptString  `json:"markdown"`
+	Author        OptString  `json:"author"`
 }
 
 // GetID returns the value of ID.
@@ -4918,9 +4922,14 @@ func (s *PublicEvent) GetTaskName() OptString {
 	return s.TaskName
 }
 
-// GetRound returns the value of Round.
-func (s *PublicEvent) GetRound() OptInt32 {
-	return s.Round
+// GetFlagRound returns the value of FlagRound.
+func (s *PublicEvent) GetFlagRound() OptInt32 {
+	return s.FlagRound
+}
+
+// GetCaptureRound returns the value of CaptureRound.
+func (s *PublicEvent) GetCaptureRound() OptInt32 {
+	return s.CaptureRound
 }
 
 // GetAttackerDelta returns the value of AttackerDelta.
@@ -4988,9 +4997,14 @@ func (s *PublicEvent) SetTaskName(val OptString) {
 	s.TaskName = val
 }
 
-// SetRound sets the value of Round.
-func (s *PublicEvent) SetRound(val OptInt32) {
-	s.Round = val
+// SetFlagRound sets the value of FlagRound.
+func (s *PublicEvent) SetFlagRound(val OptInt32) {
+	s.FlagRound = val
+}
+
+// SetCaptureRound sets the value of CaptureRound.
+func (s *PublicEvent) SetCaptureRound(val OptInt32) {
+	s.CaptureRound = val
 }
 
 // SetAttackerDelta sets the value of AttackerDelta.

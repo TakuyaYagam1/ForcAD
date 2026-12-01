@@ -74,7 +74,11 @@ let teams: Team[] = [];
 let tasks: Task[] = [];
 let rawTeamTasks: RawTeamTask[] = [];
 let teamTaskHistory: TeamTaskStateRaw[] = [];
-const demoFirstBlood = new Map<string, FlagLiveEvent>();
+type DemoFlagLiveEvent = FlagLiveEvent & {
+  captureRound: number;
+};
+
+const demoFirstBlood = new Map<string, DemoFlagLiveEvent>();
 const demoAdminLogIds = new Map<string, string>();
 let round = DEMO_INITIAL_ROUND;
 let roundStart = 0;
@@ -274,10 +278,14 @@ function rememberSession(value: boolean) {
   }
 }
 
-function rememberDemoFirstBlood(events: FlagLiveEvent[]) {
+function rememberDemoFirstBlood(events: DemoFlagLiveEvent[]) {
   for (const event of events) {
     const previous = demoFirstBlood.get(event.taskId);
-    if (!previous || event.ts < previous.ts || (event.ts === previous.ts && event.id < previous.id)) {
+    if (
+      !previous ||
+      event.ts < previous.ts ||
+      (event.ts === previous.ts && event.id < previous.id)
+    ) {
       demoFirstBlood.set(event.taskId, event);
     }
   }
@@ -308,23 +316,31 @@ export function resetDemoData() {
   const captureCounts = new Map<number, number>();
   for (const event of DEMO_INITIAL_CAPTURE_EVENTS) {
     captureCounts.set(
-      event.roundOffset,
-      (captureCounts.get(event.roundOffset) ?? 0) + 1,
+      event.captureRoundOffset,
+      (captureCounts.get(event.captureRoundOffset) ?? 0) + 1,
     );
   }
   const capturePositions = new Map<number, number>();
   const seededEvents = DEMO_INITIAL_CAPTURE_EVENTS.map(
-    ({ attackerId, victimId, taskId, delta, roundOffset }, index): FlagLiveEvent => {
-      const capturePosition = capturePositions.get(roundOffset) ?? 0;
-      capturePositions.set(roundOffset, capturePosition + 1);
-      const captureCount = captureCounts.get(roundOffset)!;
+    ({
+      attackerId,
+      victimId,
+      taskId,
+      delta,
+      captureRoundOffset,
+      flagRoundOffset,
+    }, index): DemoFlagLiveEvent => {
+      const capturePosition = capturePositions.get(captureRoundOffset) ?? 0;
+      capturePositions.set(captureRoundOffset, capturePosition + 1);
+      const captureCount = captureCounts.get(captureRoundOffset)!;
       const roundEnd =
-        roundStart + demoGameSettings.round_time * (1 - roundOffset);
+        roundStart + demoGameSettings.round_time * (1 - captureRoundOffset);
       const secondsBeforeRoundEnd =
         ((capturePosition + 1) / (captureCount + 1)) * demoGameSettings.round_time;
       return {
         id: demoUuid(300_000 + index),
         ts: Math.floor(roundEnd - secondsBeforeRoundEnd) * 1000,
+        kind: "flag_stolen",
         attackerId,
         victimId,
         taskId,
@@ -334,10 +350,14 @@ export function resetDemoData() {
           .name,
         victimName: scoreboard.teams!.find((team) => {
           return team.id === victimId
-        })!.name,
+        })!
+          .name,
         taskName: tasks.find((task) => {
           return task.id === taskId
-        })!.name,
+        })!
+          .name,
+        flagRound: DEMO_INITIAL_ROUND - flagRoundOffset,
+        captureRound: DEMO_INITIAL_ROUND - captureRoundOffset,
         delta,
       }
     },
@@ -544,7 +564,7 @@ export function simulateDemoCapture(reorder = false) {
     team_tasks: rawTeamTasks.map(withDemoCheckerMessage),
   });
   if (captures.length > 0) {
-    const events = captures.map(({ attackerId, victimId, taskId, delta }, index): FlagLiveEvent => {
+    const events = captures.map(({ attackerId, victimId, taskId, delta }, index): DemoFlagLiveEvent => {
       return {
         id: `demo:${generation}:${round}:${index}`,
         ts: now,
@@ -555,6 +575,8 @@ export function simulateDemoCapture(reorder = false) {
         attackerName: teamNames.get(attackerId) ?? "",
         victimName: teamNames.get(victimId) ?? "",
         taskName: taskNames.get(taskId) ?? "",
+        flagRound: round,
+        captureRound: round,
         delta,
       }
     });
@@ -745,6 +767,8 @@ function handleClientRequest(
         victim_name: event.victimName,
         task_id: event.taskId,
         task_name: event.taskName,
+        flag_round: event.flagRound,
+        capture_round: event.captureRound,
       };
     });
     return makeResponse(config, pinned);

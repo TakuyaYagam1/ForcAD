@@ -57,7 +57,7 @@ func (s *eventServiceFixture) Announce(
 func TestPublicEventsAndAdminAnnouncementRoute(t *testing.T) {
 	attacker, victim, task := httpTeamID, uuid.MustParse("01912345-6789-7000-8000-000000000003"), httpTaskID
 	attackerName, victimName, taskName := "Red", "Blue", "Web"
-	delta, round := 12.5, int32(7)
+	delta, flagRound, captureRound := 12.5, int32(7), int32(9)
 	events := &eventServiceFixture{
 		events: []domain.Event{{
 			ID:            domain.FlagEventID(uuid.MustParse("01912345-6789-7000-8000-000000000004"), attacker),
@@ -70,7 +70,13 @@ func TestPublicEventsAndAdminAnnouncementRoute(t *testing.T) {
 			VictimName:    &victimName,
 			TaskID:        &task,
 			TaskName:      &taskName,
-			Round:         &round,
+			FlagRound:     &flagRound,
+			CaptureRound:  &captureRound,
+		}, {
+			ID:        domain.FlagEventID(uuid.MustParse("01912345-6789-7000-8000-000000000005"), attacker),
+			Kind:      domain.EventFlagStolen,
+			CreatedAt: time.Date(2026, 10, 28, 11, 58, 0, 0, time.UTC),
+			FlagRound: &flagRound,
 		}},
 	}
 	cfg := config.Config{
@@ -93,10 +99,19 @@ func TestPublicEventsAndAdminAnnouncementRoute(t *testing.T) {
 		t.Fatalf("public event feed: status=%d after=%q body=%s", feed.Code, events.after, feed.Body.String())
 	}
 
-	for _, publicField := range []string{`"kind":"flag_stolen"`, attacker.String(), victim.String(), task.String(), `"attacker_delta":12.5`, `"round":7`} {
+	for _, publicField := range []string{`"kind":"flag_stolen"`, attacker.String(), victim.String(), task.String(), `"attacker_delta":12.5`, `"flag_round":7`, `"capture_round":9`} {
 		if !strings.Contains(feed.Body.String(), publicField) {
 			t.Errorf("public event response lacks %s: %s", publicField, feed.Body.String())
 		}
+	}
+
+	if strings.Contains(feed.Body.String(), `"round":`) {
+		t.Errorf("public event response contains retired round field: %s", feed.Body.String())
+	}
+
+	if strings.Count(feed.Body.String(), `"flag_round":`) != 2 ||
+		strings.Count(feed.Body.String(), `"capture_round":`) != 1 {
+		t.Errorf("public event response did not omit missing capture round: %s", feed.Body.String())
 	}
 
 	for _, privateField := range []string{"flag_value", "private_data", "private_message", "SECRET-FLAG"} {
@@ -111,10 +126,14 @@ func TestPublicEventsAndAdminAnnouncementRoute(t *testing.T) {
 		t.Fatalf("first-blood response: status=%d generation=%d body=%s", firstBlood.Code, events.firstBloodGeneration, firstBlood.Body.String())
 	}
 
-	for _, publicField := range []string{`"kind":"flag_stolen"`, attacker.String(), victim.String(), task.String(), `"attacker_delta":12.5`, `"round":7`} {
+	for _, publicField := range []string{`"kind":"flag_stolen"`, attacker.String(), victim.String(), task.String(), `"attacker_delta":12.5`, `"flag_round":7`, `"capture_round":9`} {
 		if !strings.Contains(firstBlood.Body.String(), publicField) {
 			t.Errorf("first-blood response lacks %s: %s", publicField, firstBlood.Body.String())
 		}
+	}
+
+	if strings.Contains(firstBlood.Body.String(), `"round":`) {
+		t.Errorf("first-blood response contains retired round field: %s", firstBlood.Body.String())
 	}
 
 	for _, privateField := range []string{`"flag_value"`, `"private_flag_data"`, `"private_message"`, `"token"`, "secret-team-token", "private-data"} {
@@ -150,5 +169,11 @@ func TestPublicEventsAndAdminAnnouncementRoute(t *testing.T) {
 
 	if !strings.Contains(created.Body.String(), `"kind":"admin_message"`) || !strings.Contains(created.Body.String(), `"author":"admin"`) {
 		t.Fatalf("announcement response is incomplete: %s", created.Body.String())
+	}
+
+	if strings.Contains(created.Body.String(), `"flag_round":`) ||
+		strings.Contains(created.Body.String(), `"capture_round":`) ||
+		strings.Contains(created.Body.String(), `"round":`) {
+		t.Errorf("admin announcement contains flag round fields: %s", created.Body.String())
 	}
 }

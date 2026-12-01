@@ -55,6 +55,7 @@ curl -sS -i -X PUT "$FORCAD_URL/flags" \
 curl -fsS "$FORCAD_URL/api/v1/client/status/"      # фаза игры и раунд
 curl -fsS "$FORCAD_URL/api/v1/client/scoreboard/"  # показатели команд по сервисам
 curl -fsS "$FORCAD_URL/api/v1/client/ctftime/"     # таблица мест
+curl -fsS "$FORCAD_URL/api/v1/client/events/"      # захваты и объявления
 ```
 
 **SLA:** счёт команды - сумма `FP сервиса × SLA сервиса`, где SLA берётся как доля. До первого учтённого результата SLA равен 100%, и текущие FP сервиса входят в счёт целиком.

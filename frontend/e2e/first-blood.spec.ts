@@ -36,6 +36,14 @@ test("demo pins one first blood for each service", async ({ page }) => {
   });
   await expect(mailCapture).toHaveCount(1);
 
+  const marketCapture = pinned.locator(".event-item").filter({
+    hasText: "Signal Works Security Research Group",
+  }).filter({
+    hasText: "Market",
+  });
+  await expect(marketCapture).toContainText(/credited in round 127/i);
+  await expect(marketCapture).not.toContainText(/credited in round 128/i);
+
   const recent = page.getByRole("region", {
     name: "Recent competition events",
   });

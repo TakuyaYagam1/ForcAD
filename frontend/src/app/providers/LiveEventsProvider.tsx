@@ -5,10 +5,8 @@ import { getLiveEventsSocket } from "@/shared/lib/socket";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { getClientEvents } from "@/shared/api/generated/endpoints/client/client";
 import { PublicEvent } from "@/shared/api/generated/schemas/publicEvent.zod";
-import {
-  useLiveScoreboardStore,
-  type FlagNotificationPayload,
-} from "@/entities/live-scoreboard/model/store";
+import type { FlagStolenEventPayloadOutput } from "@/shared/api/generated/schemas/flagStolenEventPayload.zod";
+import { useLiveScoreboardStore } from "@/entities/live-scoreboard/model/store";
 import type { PublicEventRecord } from "@/entities/live-scoreboard/model/events";
 import {
   useCurrentScoreboardStore,
@@ -18,11 +16,11 @@ import {
 const eventPageSize = 100;
 const maximumCatchUpPages = 10;
 
-async function getEventPage(after?: string): Promise<PublicEventRecord[] | null> {
+async function getEventPage(signal: AbortSignal, after?: string): Promise<PublicEventRecord[] | null> {
   try {
     const events = await getClientEvents(after ? {
       after
-    } : undefined);
+    } : undefined, signal);
     return events.flatMap((event) => {
       const parsed = PublicEvent.safeParse(event);
       return parsed.success ? [parsed.data] : [];
@@ -45,8 +43,7 @@ export function LiveEventsProvider({ children }: {
     }
 
     const socket = getLiveEventsSocket();
-    let active = true;
-    let feedRevision = 0;
+    let feedRequest: AbortController | undefined;
 
     const updateCurrentScoreboard = () => {
       const state = useScoreboardStore.getState();
@@ -64,15 +61,15 @@ export function LiveEventsProvider({ children }: {
     updateCurrentScoreboard();
 
     const syncFeed = async () => {
-      const revision = ++feedRevision;
-      const isCurrent = () => {
-        return active && revision === feedRevision
-      };
+      feedRequest?.abort();
+      const request = new AbortController();
+      feedRequest = request;
+      const { signal } = request;
 
       try {
         const cursor = useLiveScoreboardStore.getState().events[0]?.id;
-        const latest = await getEventPage();
-        if (!isCurrent() || !latest) {
+        const latest = await getEventPage(signal);
+        if (signal.aborted || !latest) {
           return;
         }
 
@@ -83,15 +80,15 @@ export function LiveEventsProvider({ children }: {
 
         let after = cursor;
         for (let page = 0; page < maximumCatchUpPages; page += 1) {
-          const events = await getEventPage(after);
-          if (!isCurrent()) {
+          const events = await getEventPage(signal, after);
+          if (signal.aborted) {
             return;
           }
 
           if (events === null) {
             useLiveScoreboardStore.getState().clear();
-            const reset = await getEventPage();
-            if (isCurrent() && reset) {
+            const reset = await getEventPage(signal);
+            if (!signal.aborted && reset) {
               useLiveScoreboardStore.getState().hydrateEvents(reset);
             }
 
@@ -111,8 +108,12 @@ export function LiveEventsProvider({ children }: {
           after = newest;
         }
       } catch {
-        if (isCurrent()) {
+        if (!signal.aborted) {
           useLiveScoreboardStore.getState().setError("connectionLost");
+        }
+      } finally {
+        if (feedRequest === request) {
+          feedRequest = undefined;
         }
       }
     };
@@ -122,15 +123,10 @@ export function LiveEventsProvider({ children }: {
       void syncFeed();
     };
     const onError = () => {
-      feedRevision += 1;
+      feedRequest?.abort();
       useLiveScoreboardStore.getState().setError("connectionLost");
     };
-    const onEvent = (
-      payload: FlagNotificationPayload | {
-        data: FlagNotificationPayload
-      },
-    ) => {
-      const data = "data" in payload ? payload.data : payload;
+    const onEvent = ({ data }: FlagStolenEventPayloadOutput) => {
       useLiveScoreboardStore.getState().pushNotification(data);
     };
     const onAnnouncement = (payload: {
@@ -162,8 +158,7 @@ export function LiveEventsProvider({ children }: {
       }
     });
     return () => {
-      active = false;
-      feedRevision += 1;
+      feedRequest?.abort();
       unsubscribeScoreboard();
       socket.off("connect", onReady);
       socket.off("disconnect", onError);

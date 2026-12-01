@@ -247,7 +247,7 @@ func BenchmarkSpectatorMessageBuffer(b *testing.B) {
 	}{
 		{
 			name:    "flag-stolen",
-			payload: `{"type":"flag_stolen","payload":{"attacker":"team-1","victim":"team-2","service":"notes","round":42,"message":"` + strings.Repeat("x", 320) + `"}}`,
+			payload: `{"type":"flag_stolen","payload":{"attacker":"team-1","victim":"team-2","service":"notes","flag_round":7,"capture_round":9,"message":"` + strings.Repeat("x", 320) + `"}}`,
 		},
 		{
 			name:    "status",

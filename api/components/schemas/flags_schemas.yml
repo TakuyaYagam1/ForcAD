@@ -17,6 +17,8 @@ schemas:
     - attacker_id
     - victim_id
     - task_id
+    - flag_round
+    - capture_round
     - attacker_delta
     - generation
     - event_id
@@ -28,6 +30,14 @@ schemas:
         "$ref": "#/schemas/Uuid"
       task_id:
         "$ref": "#/schemas/Uuid"
+      flag_round:
+        description: Round when the checker issued the captured flag.
+        type: integer
+        format: int32
+      capture_round:
+        description: Round in which the receiver credited the capture.
+        type: integer
+        format: int32
       attacker_delta:
         type: number
       generation:

@@ -75,6 +75,10 @@ type FlagResponse struct {
 	Verdict string
 }
 
+type flagStolenPayload struct {
+	Data domain.FlagNotification `json:"data"`
+}
+
 // SetObserver is called during bootstrap, before the service handles requests.
 func (f *Flags) SetObserver(observer Observer) {
 	f.observer = observer
@@ -380,18 +384,20 @@ func (f *Flags) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case event := <-f.events:
-			data := struct {
-				EventID       string    `json:"event_id"`
-				CreatedAt     time.Time `json:"created_at"`
-				AttackerID    uuid.UUID `json:"attacker_id"`
-				VictimID      uuid.UUID `json:"victim_id"`
-				TaskID        uuid.UUID `json:"task_id"`
-				AttackerDelta float64   `json:"attacker_delta"`
-				Generation    int64     `json:"generation"`
-			}{event.EventID, event.CreatedAt, event.AttackerID, event.VictimID, event.TaskID, event.AttackerDelta, event.Generation}
+			data := domain.FlagNotification{
+				EventID:       event.EventID,
+				CreatedAt:     event.CreatedAt,
+				AttackerID:    event.AttackerID,
+				VictimID:      event.VictimID,
+				TaskID:        event.TaskID,
+				FlagRound:     event.FlagRound,
+				CaptureRound:  event.CaptureRound,
+				AttackerDelta: event.AttackerDelta,
+				Generation:    event.Generation,
+			}
 
-			if err := f.publisher.Publish(ctx, "flag_stolen", map[string]any{
-				"data": data,
+			if err := f.publisher.Publish(ctx, string(domain.EventFlagStolen), flagStolenPayload{
+				Data: data,
 			}); err != nil && ctx.Err() == nil {
 				f.logger.Warn("live flag event unavailable", "error", err)
 			}

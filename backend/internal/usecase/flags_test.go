@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -79,6 +80,25 @@ func (s *flagsState) Publish(context.Context, string, any) error {
 	return nil
 }
 
+type flagNotificationPublication struct {
+	event   string
+	payload any
+}
+
+type flagNotificationPublisher chan flagNotificationPublication
+
+func (p flagNotificationPublisher) Publish(ctx context.Context, event string, payload any) error {
+	select {
+	case p <- flagNotificationPublication{
+		event:   event,
+		payload: payload,
+	}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func newTestFlags() (*Flags, *flagsState) {
 	state := &flagsState{
 		life: domain.Lifecycle{
@@ -153,6 +173,74 @@ func TestNPCFlagReturnsTestMessageWithoutPublishingEvent(t *testing.T) {
 
 	if len(service.events) != 1 {
 		t.Fatalf("queued events = %d, want only the player attack", len(service.events))
+	}
+}
+
+func TestRunPublishesIssuedAndCaptureRounds(t *testing.T) {
+	service, _ := newTestFlags()
+	publisher := make(flagNotificationPublisher, 1)
+	service.publisher = publisher
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	done := make(chan struct{})
+
+	go func() {
+		service.Run(ctx)
+		close(done)
+	}()
+
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	service.events <- domain.AttackResult{
+		EventID:       "flag_stolen:flag:attacker",
+		CreatedAt:     time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC),
+		AttackerID:    uuid.MustParse("01912345-6789-7000-8000-000000000001"),
+		VictimID:      uuid.MustParse("01912345-6789-7000-8000-000000000002"),
+		TaskID:        uuid.MustParse("01912345-6789-7000-8000-000000000003"),
+		FlagRound:     7,
+		CaptureRound:  9,
+		AttackerDelta: 2.5,
+		Generation:    4,
+	}
+
+	var published flagNotificationPublication
+
+	select {
+	case published = <-publisher:
+	case <-ctx.Done():
+		t.Fatal("flag notification was not published")
+	}
+
+	if published.event != "flag_stolen" {
+		t.Fatalf("published event = %q, want flag_stolen", published.event)
+	}
+
+	encoded, err := json.Marshal(published.payload)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var wire struct {
+		Data struct {
+			FlagRound    int32           `json:"flag_round"`
+			CaptureRound int32           `json:"capture_round"`
+			Round        json.RawMessage `json:"round"`
+		} `json:"data"`
+	}
+
+	if err := json.Unmarshal(encoded, &wire); err != nil {
+		t.Fatal(err)
+	}
+
+	if wire.Data.FlagRound != 7 || wire.Data.CaptureRound != 9 {
+		t.Fatalf("notification wire rounds = (%d, %d), want (7, 9)", wire.Data.FlagRound, wire.Data.CaptureRound)
+	}
+
+	if len(wire.Data.Round) != 0 {
+		t.Fatalf("notification used retired round field: %s", encoded)
 	}
 }
 

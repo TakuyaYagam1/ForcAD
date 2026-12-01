@@ -12,6 +12,8 @@ export const FlagStolenEventPayload = zod.object({
     "attacker_id": zod.uuid(),
     "victim_id": zod.uuid(),
     "task_id": zod.uuid(),
+    "flag_round": zod.int().describe('Round when the checker issued the captured flag.'),
+    "capture_round": zod.int().describe('Round in which the receiver credited the capture.'),
     "attacker_delta": zod.number(),
     "generation": zod.int(),
     "event_id": zod.string(),

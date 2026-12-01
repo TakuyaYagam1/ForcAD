@@ -85,6 +85,110 @@ func TestPublicEventsSurviveReconnectAndSupportCursorPaging(t *testing.T) {
 	}
 }
 
+func TestPublicEventsKeepIssuedAndCaptureRoundsSeparate(t *testing.T) {
+	f := newSubmissionFixture(t)
+	values := f.flags(t, 1, 1, 2)
+
+	if _, err := f.pool.Exec(t.Context(), `UPDATE Flags SET round=7 WHERE flag = ANY($1::VARCHAR[])`, values); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.pool.Exec(t.Context(), `UPDATE GameConfig SET real_round=9`); err != nil {
+		t.Fatal(err)
+	}
+
+	first := f.request(0, values[:1])
+	first.ReceivedAt = time.Now().Add(-time.Second)
+	firstResult, err := f.repo.SubmitBatch(t.Context(), first)
+
+	if err != nil || len(firstResult) != 1 || firstResult[0].Err != nil {
+		t.Fatalf("submit first delayed flag: result=%+v err=%v", firstResult, err)
+	}
+
+	second := f.request(0, values[1:])
+	second.ReceivedAt = time.Now()
+	secondResult, err := f.repo.SubmitBatch(t.Context(), second)
+
+	if err != nil || len(secondResult) != 1 || secondResult[0].Err != nil {
+		t.Fatalf("submit second delayed flag: result=%+v err=%v", secondResult, err)
+	}
+
+	for _, result := range []domain.SubmissionResult{firstResult[0], secondResult[0]} {
+		if result.Attack.FlagRound != 7 || result.Attack.CaptureRound != 9 {
+			t.Errorf("accepted notification rounds = (%d, %d), want (7, 9)", result.Attack.FlagRound, result.Attack.CaptureRound)
+		}
+	}
+
+	latest, err := f.repo.ListEvents(t.Context(), "", 100)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(latest) != 2 {
+		t.Fatalf("latest events = %d, want two accepted flags", len(latest))
+	}
+
+	for _, event := range latest {
+		if event.FlagRound == nil || *event.FlagRound != 7 ||
+			event.CaptureRound == nil || *event.CaptureRound != 9 {
+			t.Errorf("historical flag event rounds = (%v, %v), want (7, 9)", event.FlagRound, event.CaptureRound)
+		}
+	}
+
+	after, err := f.repo.ListEvents(t.Context(), firstResult[0].Attack.EventID, 100)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(after) != 1 || after[0].ID != secondResult[0].Attack.EventID ||
+		after[0].FlagRound == nil || *after[0].FlagRound != 7 ||
+		after[0].CaptureRound == nil || *after[0].CaptureRound != 9 {
+		t.Fatalf("events after first capture = %+v, want the second flag at rounds (7, 9)", after)
+	}
+
+	firstBlood, err := f.repo.ListFirstBlood(t.Context(), f.generation)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(firstBlood) != 1 || firstBlood[0].ID != firstResult[0].Attack.EventID ||
+		firstBlood[0].FlagRound == nil || *firstBlood[0].FlagRound != 7 ||
+		firstBlood[0].CaptureRound == nil || *firstBlood[0].CaptureRound != 9 {
+		t.Fatalf("first blood = %+v, want earliest flag at rounds (7, 9)", firstBlood)
+	}
+
+	if _, err := f.pool.Exec(t.Context(), `
+		UPDATE StolenFlags AS stolen
+		SET applied_round=NULL
+		FROM Flags AS flag
+		WHERE flag.id=stolen.flag_id AND flag.flag=$1 AND stolen.attacker_id=$2`,
+		values[1], f.teams[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	archivedEvents, err := f.repo.ListEvents(t.Context(), "", 100)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var archived domain.Event
+
+	for _, event := range archivedEvents {
+		if event.ID == secondResult[0].Attack.EventID {
+			archived = event
+			break
+		}
+	}
+
+	if archived.ID == "" || archived.FlagRound == nil || *archived.FlagRound != 7 || archived.CaptureRound != nil {
+		t.Fatalf("legacy flag event = %+v, want issued round 7 and no capture round", archived)
+	}
+}
+
 func TestNPCFlagEventsAreExcludedBeforePagingAndCannotBeCursors(t *testing.T) {
 	f := newSubmissionFixture(t)
 
@@ -237,8 +341,8 @@ func TestFirstBloodReturnsEarliestPublicFlagPerService(t *testing.T) {
 			FROM generate_series(0, 100) AS generated(sequence)
 			RETURNING id, flag
 		)
-		INSERT INTO StolenFlags (flag_id, attacker_id, submit_time, attacker_delta)
-		SELECT id, $3, $4::TIMESTAMPTZ + substring(flag FROM 8)::INTEGER * INTERVAL '1 second', 0
+		INSERT INTO StolenFlags (flag_id, attacker_id, submit_time, attacker_delta, applied_round)
+		SELECT id, $3, $4::TIMESTAMPTZ + substring(flag FROM 8)::INTEGER * INTERVAL '1 second', 0, 2
 		FROM flags`,
 		f.teams[1], f.task, f.teams[0], start,
 	); err != nil {
@@ -283,6 +387,14 @@ func TestFirstBloodReturnsEarliestPublicFlagPerService(t *testing.T) {
 	insertFlag(selfFlag, selfTask, f.teams[0], "self")
 	insertStolen(selfFlag, f.teams[0], npcTime.Add(2*time.Second), &zero)
 
+	// Ineligible captures neither set the earliest time nor win a tie at that time.
+	earlyNPC := uuid.NewV7()
+	insertFlag(earlyNPC, f.task, f.teams[npc], "earlier-npc")
+	insertStolen(earlyNPC, f.teams[0], npcTime, &zero)
+	tiedSelf := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	insertFlag(tiedSelf, f.task, f.teams[0], "tied-self")
+	insertStolen(tiedSelf, f.teams[0], start, &zero)
+
 	events, err := f.repo.ListFirstBlood(ctx, f.generation)
 
 	if err != nil {
@@ -322,9 +434,17 @@ func TestFirstBloodReturnsEarliestPublicFlagPerService(t *testing.T) {
 			event.AttackerName == nil || *event.AttackerName != wantAttackerNames[i] ||
 			event.VictimName == nil || *event.VictimName != wantVictimNames[i] ||
 			event.TaskName == nil || *event.TaskName != wantTaskNames[i] ||
-			event.Round == nil || *event.Round != 1 ||
+			event.FlagRound == nil || *event.FlagRound != 1 ||
 			!event.CreatedAt.Equal(wantTimes[i]) {
 			t.Errorf("first blood event %d has incorrect public fields: %+v", i, event)
+		}
+
+		if event.TaskID != nil && *event.TaskID == f.task {
+			if event.CaptureRound == nil || *event.CaptureRound != 2 {
+				t.Errorf("first blood %s: want credited round 2, got %v", event.ID, event.CaptureRound)
+			}
+		} else if event.CaptureRound != nil {
+			t.Errorf("first blood %s: no credited round recorded, got %d", event.ID, *event.CaptureRound)
 		}
 
 		if i > 0 && event.CreatedAt.Before(events[i-1].CreatedAt) {

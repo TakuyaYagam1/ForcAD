@@ -153,7 +153,7 @@ test("demo history includes every completed round with its seed captures", () =>
   };
 
   for (const event of DEMO_INITIAL_CAPTURE_EVENTS) {
-    const eventRound = DEMO_INITIAL_ROUND - event.roundOffset;
+    const eventRound = DEMO_INITIAL_ROUND - event.captureRoundOffset;
     const captured = totalsFor(eventRound, event.attackerId, event.taskId);
     captured.flagsCaptured += 1;
     captured.fpGained += event.delta;

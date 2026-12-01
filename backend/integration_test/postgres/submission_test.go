@@ -275,6 +275,10 @@ func TestReceivedBatchSurvivesRoundAdvanceAndExpiredRetry(t *testing.T) {
 
 		if err == nil {
 			err = results[0].Err
+
+			if err == nil && results[0].Attack.CaptureRound != 4 {
+				t.Errorf("batch received in round 3: capture round = %d, want 4", results[0].Attack.CaptureRound)
+			}
 		}
 
 		done <- err

@@ -46,8 +46,13 @@ If a claim, renewal or deadline update loses its commit response, the worker rer
 
 In a service's checker history, expand a completed round to see which teams
 submitted its flags, how many they submitted, and how much FP they earned.
-Captures are grouped by receipt round, not flag creation round. A missing
-historical award is shown as unknown, not zero.
+New captures are grouped by the round in which scoring is applied. REST capture
+events, First Blood and live WebSocket notifications distinguish `flag_round`
+(when the checker issued the flag) from `capture_round` (when the receiver
+credited it). Expiry is checked at receipt, so a batch can still count in a
+later round if it waits for a database lock. Archived events omit
+`capture_round` if it was not recorded. A missing historical FP award is shown
+as unknown, not zero.
 
 ## Concurrency and shutdown
 

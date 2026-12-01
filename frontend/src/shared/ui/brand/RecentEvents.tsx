@@ -18,9 +18,7 @@ export function EventItem({
   compact?: boolean;
 }) {
   const { t } = useTranslation("common");
-  const teams = useScoreboardStore((state) => {
-    return state.teams
-  });
+  const teams = useScoreboardStore((state) => state.teams);
   const timestamp = new Date(event.ts);
   if (event.kind === "admin_message") {
     return (
@@ -41,13 +39,25 @@ export function EventItem({
     );
   }
 
-  const attacker = teams?.find((team) => {
-    return team.id === event.attackerId
-  });
-  const victim = teams?.find((team) => {
-    return team.id === event.victimId
-  });
+  const attacker = teams?.find((team) => team.id === event.attackerId);
+  const victim = teams?.find((team) => team.id === event.victimId);
   const delta = event.delta;
+  let roundSummary: string;
+  if (event.captureRound === event.flagRound) {
+    roundSummary = t("events.sameRound", {
+      round: event.flagRound,
+    });
+  } else if (event.captureRound === undefined) {
+    roundSummary = t("events.unknownCaptureRound", {
+      flagRound: event.flagRound,
+    });
+  } else {
+    roundSummary = t("events.differentRounds", {
+      flagRound: event.flagRound,
+      captureRound: event.captureRound,
+    });
+  }
+
   if (compact) {
     return (
       <li className="event-item event-item--compact">
@@ -99,6 +109,7 @@ export function EventItem({
               </span>
             )}
           </div>
+          <small className="event-rounds">{roundSummary}</small>
         </div>
       </li>
     );
@@ -134,6 +145,7 @@ export function EventItem({
             </span>
           </>
         )}
+        <small className="event-rounds">{roundSummary}</small>
       </p>
     </li>
   );

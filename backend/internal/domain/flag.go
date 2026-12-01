@@ -55,11 +55,25 @@ type AttackResult struct {
 	AttackerID    uuid.UUID
 	VictimID      uuid.UUID
 	TaskID        uuid.UUID
+	FlagRound     int32
+	CaptureRound  int32
 	AttackerDelta float64
 	VictimDelta   float64
 	Generation    int64
 	EventID       string
 	CreatedAt     time.Time
+}
+
+type FlagNotification struct {
+	EventID       string    `json:"event_id"`
+	CreatedAt     time.Time `json:"created_at"`
+	AttackerID    uuid.UUID `json:"attacker_id"`
+	VictimID      uuid.UUID `json:"victim_id"`
+	TaskID        uuid.UUID `json:"task_id"`
+	FlagRound     int32     `json:"flag_round"`
+	CaptureRound  int32     `json:"capture_round"`
+	AttackerDelta float64   `json:"attacker_delta"`
+	Generation    int64     `json:"generation"`
 }
 
 type FlagSubmission struct {

@@ -324,7 +324,12 @@ schemas:
         "$ref": "#/schemas/Uuid"
       task_name:
         type: string
-      round:
+      flag_round:
+        description: Round when the checker issued the captured flag. Present on flag captures.
+        type: integer
+        format: int32
+      capture_round:
+        description: Round in which the receiver credited the capture. Omitted if the stored capture has no recorded round.
         type: integer
         format: int32
       attacker_delta:

@@ -53,6 +53,7 @@ A flag consists of 31 uppercase ASCII letters or digits followed by `=`. On `200
 curl -fsS "$FORCAD_URL/api/v1/client/status/"      # game phase and round
 curl -fsS "$FORCAD_URL/api/v1/client/scoreboard/"  # team stats by service
 curl -fsS "$FORCAD_URL/api/v1/client/ctftime/"     # standings
+curl -fsS "$FORCAD_URL/api/v1/client/events/"      # captures and announcements
 ```
 
 **SLA:** A team's score is the sum of `service FP × service SLA` across its services, with SLA expressed as a fraction. Until the first counted check result, a service has 100% SLA and its current FP count in full.

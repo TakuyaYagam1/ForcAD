@@ -243,6 +243,8 @@ test("generated event schema accepts all public stream event envelopes", () => {
           attacker_id: teamId,
           victim_id: "0199f7c0-0000-7000-8000-000000000007",
           task_id: taskId,
+          flag_round: 7,
+          capture_round: 9,
           attacker_delta: 125.5,
           generation: 4,
           event_id: `flag_stolen:${taskId}:${teamId}`,
@@ -343,6 +345,8 @@ test("flag event parsing drops checker-private fields and rejects unknown events
           attacker_id: teamId,
           victim_id: "0199f7c0-0000-7000-8000-000000000007",
           task_id: taskId,
+          flag_round: 7,
+          capture_round: 9,
           attacker_delta: 125.5,
           generation: 4,
           event_id: `flag_stolen:${taskId}:${teamId}`,
@@ -366,6 +370,8 @@ test("flag event parsing drops checker-private fields and rejects unknown events
         generation: 4,
         event_id: `flag_stolen:${taskId}:${teamId}`,
         created_at: "2026-10-11T12:00:00Z",
+        flag_round: 7,
+        capture_round: 9,
       },
     },
     timestamp: "2026-10-11T12:00:00Z",
@@ -381,6 +387,10 @@ test("flag event parsing drops checker-private fields and rejects unknown events
             victim_id: "0199f7c0-0000-7000-8000-000000000007",
             task_id: taskId,
             attacker_delta: 125,
+            flag_round: 7,
+            capture_round: 9,
+            event_id: `flag_stolen:${taskId}:${teamId}`,
+            created_at: "2026-10-11T12:00:00Z",
             generation: 4,
           },
         },
@@ -399,4 +409,35 @@ test("flag event parsing drops checker-private fields and rejects unknown events
     ),
     null,
   );
+});
+
+test("live capture notifications require both flag and acceptance rounds", () => {
+  const missingCaptureRound = {
+    type: "flag_stolen",
+    payload: {
+      data: {
+        attacker_id: teamId,
+        victim_id: "0199f7c0-0000-7000-8000-000000000007",
+        task_id: taskId,
+        flag_round: 7,
+        attacker_delta: 125.5,
+        generation: 4,
+        event_id: `flag_stolen:${taskId}:${teamId}`,
+        created_at: "2026-10-11T12:00:00Z",
+      },
+    },
+    timestamp: "2026-10-11T12:00:00Z",
+  };
+  assert.equal(parseRealtimeEvent(JSON.stringify(missingCaptureRound)), null);
+  const missingFlagRound = {
+    ...missingCaptureRound,
+    payload: {
+      data: {
+        ...missingCaptureRound.payload.data,
+        flag_round: undefined,
+        capture_round: 9,
+      },
+    },
+  };
+  assert.equal(parseRealtimeEvent(JSON.stringify(missingFlagRound)), null);
 });

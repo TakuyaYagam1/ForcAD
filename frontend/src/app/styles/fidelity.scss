@@ -193,6 +193,15 @@ body {
   gap: 22px;
   margin-top: 4px;
 }
+.event-rounds {
+  display: block;
+  margin-top: 5px;
+  color: #93a5b9;
+  font-size: 11px;
+}
+.event-item--compact .event-rounds {
+  font-size: 10px;
+}
 .event-item--compact .event-service,
 .event-item--compact .event-gain {
   font-size: 16px;

@@ -11264,9 +11264,15 @@ func (s *PublicEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.Round.Set {
-			e.FieldStart("round")
-			s.Round.Encode(e)
+		if s.FlagRound.Set {
+			e.FieldStart("flag_round")
+			s.FlagRound.Encode(e)
+		}
+	}
+	{
+		if s.CaptureRound.Set {
+			e.FieldStart("capture_round")
+			s.CaptureRound.Encode(e)
 		}
 	}
 	{
@@ -11295,7 +11301,7 @@ func (s *PublicEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPublicEvent = [14]string{
+var jsonFieldsNameOfPublicEvent = [15]string{
 	0:  "id",
 	1:  "kind",
 	2:  "created_at",
@@ -11305,11 +11311,12 @@ var jsonFieldsNameOfPublicEvent = [14]string{
 	6:  "victim_name",
 	7:  "task_id",
 	8:  "task_name",
-	9:  "round",
-	10: "attacker_delta",
-	11: "title",
-	12: "markdown",
-	13: "author",
+	9:  "flag_round",
+	10: "capture_round",
+	11: "attacker_delta",
+	12: "title",
+	13: "markdown",
+	14: "author",
 }
 
 // Decode decodes PublicEvent from json.
@@ -11415,15 +11422,25 @@ func (s *PublicEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"task_name\"")
 			}
-		case "round":
+		case "flag_round":
 			if err := func() error {
-				s.Round.Reset()
-				if err := s.Round.Decode(d); err != nil {
+				s.FlagRound.Reset()
+				if err := s.FlagRound.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"round\"")
+				return errors.Wrap(err, "decode field \"flag_round\"")
+			}
+		case "capture_round":
+			if err := func() error {
+				s.CaptureRound.Reset()
+				if err := s.CaptureRound.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"capture_round\"")
 			}
 		case "attacker_delta":
 			if err := func() error {

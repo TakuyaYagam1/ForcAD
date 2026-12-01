@@ -69,6 +69,8 @@ test("event facade dispatches validated payloads and supports off", () => {
         attacker_id: "0199f7c0-0000-7000-8000-000000000003",
         victim_id: "0199f7c0-0000-7000-8000-000000000007",
         task_id: "0199f7c0-0000-7000-8000-000000000008",
+        flag_round: 7,
+        capture_round: 9,
         attacker_delta: 125,
         generation: 4,
         event_id: "flag_stolen:0199f7c0-0000-7000-8000-000000000009:0199f7c0-0000-7000-8000-000000000003",

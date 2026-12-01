@@ -1,10 +1,10 @@
 import type { PublicEventOutput } from "../../../shared/api/generated/schemas/publicEvent.zod.ts";
-import { randomUuid } from "../../../shared/lib/random.ts";
+import type { FlagNotificationOutput } from "../../../shared/api/generated/schemas/flagNotification.zod.ts";
 
 export interface FlagLiveEvent {
   id: string;
   ts: number;
-  kind?: "flag_stolen";
+  kind: "flag_stolen";
   attackerId: string;
   victimId: string;
   taskId: string;
@@ -12,6 +12,8 @@ export interface FlagLiveEvent {
   victimName: string;
   taskName: string;
   delta?: number;
+  flagRound: number;
+  captureRound?: number;
 }
 
 export interface AnnouncementLiveEvent {
@@ -26,16 +28,6 @@ export interface AnnouncementLiveEvent {
 export type LiveEvent = FlagLiveEvent | AnnouncementLiveEvent;
 
 export type PublicEventRecord = PublicEventOutput;
-
-export interface FlagNotification {
-  event_id?: string;
-  created_at?: string;
-  attacker_id: string;
-  victim_id: string;
-  task_id: string;
-  attacker_delta: number;
-  generation?: number;
-}
 
 export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | null {
   const ts = Date.parse(event.created_at);
@@ -56,6 +48,7 @@ export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | nu
 
   if (
     event.kind !== "flag_stolen" ||
+    event.flag_round === undefined ||
     !event.attacker_id ||
     !event.victim_id ||
     !event.task_id
@@ -73,22 +66,25 @@ export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | nu
     attackerName: event.attacker_name ?? `#${event.attacker_id}`,
     victimName: event.victim_name ?? `#${event.victim_id}`,
     taskName: event.task_name ?? `task ${event.task_id}`,
+    flagRound: event.flag_round,
+    captureRound: event.capture_round,
     delta: event.attacker_delta,
   };
 }
 
 export function notificationToLiveEvent(
-  payload: FlagNotification,
-  now = Date.now(),
+  payload: FlagNotificationOutput,
 ): FlagLiveEvent {
-  const ts = payload.created_at ? Date.parse(payload.created_at) : now;
+  const ts = Date.parse(payload.created_at);
   return {
-    id: payload.event_id ?? randomUuid(),
-    ts: Number.isFinite(ts) ? ts : now,
+    id: payload.event_id,
+    ts,
     kind: "flag_stolen",
     attackerId: payload.attacker_id,
     victimId: payload.victim_id,
     taskId: payload.task_id,
+    flagRound: payload.flag_round,
+    captureRound: payload.capture_round,
     attackerName: `#${payload.attacker_id}`,
     victimName: `#${payload.victim_id}`,
     taskName: `task ${payload.task_id}`,
@@ -137,18 +133,20 @@ export function mergeLiveEvents(current: LiveEvent[], incoming: LiveEvent[]): Li
   }));
   for (const event of incoming) {
     const previous = byID.get(event.id);
-    if (
-      previous &&
-      previous.kind !== "admin_message" &&
-      event.kind !== "admin_message" &&
-      event.delta === undefined &&
-      previous.delta !== undefined
-    ) {
-      byID.set(event.id, {
+    if (previous?.kind === "flag_stolen" && event.kind === "flag_stolen") {
+      const merged = {
         ...previous,
-        ...event,
-        delta: previous.delta
-      });
+        ...event
+      };
+      if (event.captureRound === undefined && previous.captureRound !== undefined) {
+        merged.captureRound = previous.captureRound;
+      }
+
+      if (event.delta === undefined && previous.delta !== undefined) {
+        merged.delta = previous.delta;
+      }
+
+      byID.set(event.id, merged);
       continue;
     }
 

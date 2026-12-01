@@ -6,7 +6,7 @@ import (
 )
 
 func TestDecodeEventUsesExactNamesAndTypedJSONValues(t *testing.T) {
-	const payload = `{"id":"flag_stolen:flag:attacker","kind":"flag_stolen","created_at":"2025-03-04T05:06:07.123456789Z","attacker_id":"01912345-6789-7000-8000-000000000001","attacker_name":"red","attacker_delta":-1.25,"victim_id":"01912345-6789-7000-8000-000000000002","victim_name":"blue","task_id":"01912345-6789-7000-8000-000000000003","task_name":"web","round":9}`
+	const payload = `{"id":"flag_stolen:flag:attacker","kind":"flag_stolen","created_at":"2025-03-04T05:06:07.123456789Z","attacker_id":"01912345-6789-7000-8000-000000000001","attacker_name":"red","attacker_delta":-1.25,"victim_id":"01912345-6789-7000-8000-000000000002","victim_name":"blue","task_id":"01912345-6789-7000-8000-000000000003","task_name":"web","flag_round":7,"capture_round":9}`
 
 	event, err := decodeEvent(payload)
 
@@ -20,7 +20,9 @@ func TestDecodeEventUsesExactNamesAndTypedJSONValues(t *testing.T) {
 		t.Fatalf("event identity or timestamp = %+v", event)
 	}
 
-	if event.AttackerDelta == nil || *event.AttackerDelta != -1.25 || event.Round == nil || *event.Round != 9 {
+	if event.AttackerDelta == nil || *event.AttackerDelta != -1.25 ||
+		event.FlagRound == nil || *event.FlagRound != 7 ||
+		event.CaptureRound == nil || *event.CaptureRound != 9 {
 		t.Fatalf("event numeric fields = %+v", event)
 	}
 
@@ -38,7 +40,8 @@ func TestDecodeEventUsesExactNamesAndTypedJSONValues(t *testing.T) {
 
 	if announcement.Title == nil || *announcement.Title != "Notice" ||
 		announcement.Markdown == nil || *announcement.Markdown != "Round starts soon" ||
-		announcement.Author == nil || *announcement.Author != "admin" {
+		announcement.Author == nil || *announcement.Author != "admin" ||
+		announcement.FlagRound != nil || announcement.CaptureRound != nil {
 		t.Fatalf("announcement fields = %+v", announcement)
 	}
 }
@@ -51,6 +54,10 @@ func TestDecodeEventRejectsAmbiguousOrUnknownJSON(t *testing.T) {
 		{
 			name:    "unknown field",
 			payload: `{"id":"event-1","kind":"admin_message","created_at":"2025-03-04T05:06:07Z","extra":true}`,
+		},
+		{
+			name:    "retired round field",
+			payload: `{"id":"event-1","kind":"admin_message","created_at":"2025-03-04T05:06:07Z","round":9}`,
 		},
 		{
 			name:    "duplicate field",

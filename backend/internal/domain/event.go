@@ -23,7 +23,8 @@ type Event struct {
 	VictimName    *string    `json:"victim_name,omitempty"`
 	TaskID        *uuid.UUID `json:"task_id,omitempty"`
 	TaskName      *string    `json:"task_name,omitempty"`
-	Round         *int32     `json:"round,omitempty"`
+	FlagRound     *int32     `json:"flag_round,omitempty"`
+	CaptureRound  *int32     `json:"capture_round,omitempty"`
 	Title         *string    `json:"title,omitempty"`
 	Markdown      *string    `json:"markdown,omitempty"`
 	Author        *string    `json:"author,omitempty"`

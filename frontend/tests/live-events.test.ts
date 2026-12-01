@@ -15,9 +15,11 @@ test("feed hydration replaces a matching live notification with its durable even
       attacker_id: "attacker",
       victim_id: "victim",
       task_id: "task",
+      flag_round: 7,
+      capture_round: 9,
+      generation: 1,
       attacker_delta: 12.5,
     },
-    0,
   );
   const persisted = publicEventToLiveEvent({
     id: "flag_stolen:flag:team",
@@ -30,6 +32,8 @@ test("feed hydration replaces a matching live notification with its durable even
     victim_name: "Blue team",
     task_id: "task",
     task_name: "Web",
+    flag_round: 7,
+    capture_round: 9,
   });
 
   assert.ok(persisted);
@@ -37,14 +41,26 @@ test("feed hydration replaces a matching live notification with its durable even
   assert.equal(events.length, 1);
   assert.equal(events[0]?.attackerName, "Red team");
   assert.equal(events[0]?.id, notification.id);
+  const capture = events[0];
+  assert.ok(capture);
+  if (capture.kind === "admin_message") {
+    assert.fail("expected a flag capture");
+  }
+
+  assert.equal(capture.flagRound, 7);
+  assert.equal(capture.captureRound, 9);
 });
 
 test("live notification uses names from an already loaded scoreboard", () => {
   const notification = notificationToLiveEvent({
     event_id: "flag_stolen:known:team",
+    created_at: "2026-10-28T12:00:00Z",
     attacker_id: "attacker",
     victim_id: "victim",
     task_id: "task",
+    flag_round: 7,
+    capture_round: 9,
+    generation: 1,
     attacker_delta: 12.5,
   });
   const named = resolveEventNames(
@@ -83,10 +99,31 @@ test("old flag events without a stored delta keep the delta absent", () => {
     attacker_id: "attacker",
     victim_id: "victim",
     task_id: "task",
+    flag_round: 7,
   });
 
   assert.ok(event);
   assert.equal("delta" in event ? event.delta : undefined, undefined);
+  if (event.kind === "admin_message") {
+    assert.fail("expected a flag capture");
+  }
+
+  assert.equal(event.flagRound, 7);
+  assert.equal(event.captureRound, undefined);
+});
+
+test("durable captures without their flag round are rejected", () => {
+  const event = publicEventToLiveEvent({
+    id: "flag_stolen:missing-flag-round:team",
+    kind: "flag_stolen",
+    created_at: "2026-10-28T12:00:00Z",
+    attacker_id: "attacker",
+    victim_id: "victim",
+    task_id: "task",
+    capture_round: 9,
+  });
+
+  assert.equal(event, null);
 });
 
 test("hydrating an old row keeps the live delta already received for it", () => {
@@ -97,9 +134,11 @@ test("hydrating an old row keeps the live delta already received for it", () => 
       attacker_id: "attacker",
       victim_id: "victim",
       task_id: "task",
+      flag_round: 7,
+      capture_round: 9,
+      generation: 1,
       attacker_delta: 12.5,
     },
-    0,
   );
   const persisted = publicEventToLiveEvent({
     id: notification.id,
@@ -111,12 +150,54 @@ test("hydrating an old row keeps the live delta already received for it", () => 
     victim_name: "Blue team",
     task_id: "task",
     task_name: "Web",
+    flag_round: 7,
   });
 
   assert.ok(persisted);
   const [event] = mergeLiveEvents([notification], [persisted]);
   assert.equal(event?.delta, 12.5);
   assert.equal(event?.attackerName, "Red team");
+  if (event?.kind === "admin_message") {
+    assert.fail("expected a flag capture");
+  }
+
+  assert.equal(event?.flagRound, 7);
+  assert.equal(event?.captureRound, 9);
+});
+
+test("REST delta updates independently from a known live capture round", () => {
+  const notification = notificationToLiveEvent({
+    event_id: "flag_stolen:hydrated:team",
+    created_at: "2026-10-28T12:00:00Z",
+    attacker_id: "attacker",
+    victim_id: "victim",
+    task_id: "task",
+    flag_round: 7,
+    capture_round: 9,
+    generation: 1,
+    attacker_delta: 12.5,
+  });
+  const persisted = publicEventToLiveEvent({
+    id: notification.id,
+    kind: "flag_stolen",
+    created_at: "2026-10-28T12:00:00Z",
+    attacker_id: "attacker",
+    attacker_delta: 25,
+    victim_id: "victim",
+    task_id: "task",
+    flag_round: 7,
+  });
+
+  assert.ok(persisted);
+  const [event] = mergeLiveEvents([notification], [persisted]);
+  assert.ok(event);
+  assert.equal(event.kind, "flag_stolen");
+  if (event.kind !== "flag_stolen") {
+    assert.fail("expected a flag capture");
+  }
+
+  assert.equal(event.delta, 25);
+  assert.equal(event.captureRound, 9);
 });
 
 test("announcement content stays a text event and shares the bounded feed", () => {
@@ -144,6 +225,9 @@ test("feed merge sorts newest first and retains at most one hundred rows", () =>
     return {
       id: `old-${i}`,
       ts: i,
+      kind: "flag_stolen" as const,
+      flagRound: 1,
+      captureRound: 1,
       attackerId: "attacker",
       victimId: "victim",
       taskId: "task",
@@ -158,6 +242,9 @@ test("feed merge sorts newest first and retains at most one hundred rows", () =>
     return {
       id: `new-${i}`,
       ts: 100 + i,
+      kind: "flag_stolen" as const,
+      flagRound: 1,
+      captureRound: 1,
       attackerId: "attacker",
       victimId: "victim",
       taskId: "task",

@@ -414,3 +414,124 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
   await expect(rows.first().locator(".total-column")).toContainText("900");
   await expect(page.locator(".header-round")).toHaveText("Round 8/60");
 });
+
+test("event views distinguish issue round from acceptance round across HTTP and WebSocket", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "en");
+  });
+
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sockets.push(socket);
+  });
+  const firstBloodEvent = {
+    id: `flag_stolen:${taskId}:${firstTeamId}`,
+    kind: "flag_stolen",
+    created_at: "2026-10-11T12:00:00Z",
+    attacker_id: firstTeamId,
+    attacker_name: "First Team",
+    attacker_delta: 125,
+    victim_id: secondTeamId,
+    victim_name: "Second Team",
+    task_id: taskId,
+    task_name: "Vault",
+    flag_round: 7,
+    capture_round: 9,
+  };
+  const archivedEvent = {
+    id: `flag_stolen:${taskId}:${secondTeamId}:archive`,
+    kind: "flag_stolen",
+    created_at: "2026-10-11T11:59:00Z",
+    attacker_id: secondTeamId,
+    attacker_name: "Second Team",
+    attacker_delta: 25,
+    victim_id: firstTeamId,
+    victim_name: "First Team",
+    task_id: taskId,
+    task_name: "Vault",
+    flag_round: 6,
+  };
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/v1/client/scoreboard/") {
+      return route.fulfill({
+        json: scoreboard
+      });
+    }
+
+    if (url.pathname === "/api/v1/client/status/") {
+      return route.fulfill({
+        json: runtime
+      });
+    }
+
+    if (url.pathname === "/api/v1/client/config/") {
+      return route.fulfill({
+        json: scoreboard.config
+      });
+    }
+
+    if (url.pathname === "/api/v1/client/events/") {
+      return route.fulfill({
+        json: [firstBloodEvent, archivedEvent]
+      });
+    }
+
+    if (url.pathname === "/api/v1/client/first-blood/") {
+      return route.fulfill({
+        json: [firstBloodEvent]
+      });
+    }
+
+    return route.abort();
+  });
+
+  await page.goto("/live?demo=0");
+  const pinned = page.getByRole("region", {
+    name: "First Blood"
+  });
+  const httpCapture = pinned.locator(".event-item").filter({
+    hasText: "First Team",
+  });
+  await expect(httpCapture).toContainText("Flag issued in round 7");
+  await expect(httpCapture).toContainText("Capture credited in round 9");
+  const recent = page.getByRole("region", {
+    name: "Recent competition events",
+  });
+  const archivedCapture = recent.locator(".event-item").filter({
+    hasText: "Capture round unavailable",
+  });
+  await expect(archivedCapture).toContainText("Second Team");
+  await expect(archivedCapture).toContainText("Flag issued in round 6");
+
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  const socket = sockets.at(-1);
+  if (!socket) {
+    throw new Error("The live events WebSocket is not connected.");
+  }
+
+  socket.send(JSON.stringify({
+    type: "flag_stolen",
+    payload: {
+      data: {
+        attacker_id: secondTeamId,
+        victim_id: firstTeamId,
+        task_id: taskId,
+        flag_round: 7,
+        capture_round: 9,
+        attacker_delta: 125,
+        generation: 4,
+        event_id: `flag_stolen:${taskId}:${secondTeamId}`,
+        created_at: "2026-10-11T12:01:00Z",
+      },
+    },
+    timestamp: "2026-10-11T12:01:00Z",
+  }));
+  const websocketCapture = recent.locator(".event-item").filter({
+    hasText: "Second Team",
+  }).filter({
+    hasText: "Capture credited in round 9",
+  });
+  await expect(websocketCapture).toContainText("Flag issued in round 7");
+  await expect(websocketCapture).toContainText("Capture credited in round 9");
+});

@@ -26,6 +26,7 @@ func predictionFixture() *attackBatch {
 				ID:     uuid.NewV7(),
 				TeamID: victim,
 				TaskID: task,
+				Round:  7,
 			},
 		}
 	}
@@ -41,6 +42,7 @@ func predictionFixture() *attackBatch {
 			game: sqlc.LockGameForAttackRow{
 				GameHardness: 10,
 				Inflation:    true,
+				RealRound:    9,
 			},
 			generation: 3,
 		},
@@ -79,8 +81,10 @@ func TestPredictChangesPreservesInputOrderAndOriginalScores(t *testing.T) {
 	}
 
 	if prediction.results[0].Attack.AttackerDelta != first.Attacker || prediction.results[1].Attack.AttackerDelta != second.Attacker ||
+		prediction.results[0].Attack.FlagRound != 7 || prediction.results[0].Attack.CaptureRound != 9 ||
+		prediction.results[1].Attack.FlagRound != 7 || prediction.results[1].Attack.CaptureRound != 9 ||
 		!errors.Is(prediction.results[2].Err, domain.ErrFlagAlreadyStolen) || !errors.Is(prediction.results[3].Err, domain.ErrFlagNotFound) {
-		t.Fatalf("prediction changed input ordering or duplicate verdicts: %+v", prediction.results)
+		t.Fatalf("prediction changed input ordering or round metadata: %+v", prediction.results)
 	}
 
 	if !reflect.DeepEqual(prediction.changes.FlagIds, []uuid.UUID{b.flags["first"].row.ID, b.flags["second"].row.ID}) ||
@@ -184,8 +188,10 @@ func TestPartialPredictionRecomputesOnlyActualInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !errors.Is(results[0].Err, domain.ErrFlagAlreadyStolen) || results[1].Err != nil || results[1].Attack.AttackerDelta != first.Attacker {
-		t.Fatalf("fallback used speculative scores or accepted conflict: %+v", results)
+	if !errors.Is(results[0].Err, domain.ErrFlagAlreadyStolen) || results[1].Err != nil ||
+		results[1].Attack.AttackerDelta != first.Attacker ||
+		results[1].Attack.FlagRound != 7 || results[1].Attack.CaptureRound != 9 {
+		t.Fatalf("fallback used speculative scores, accepted a conflict, or lost round metadata: %+v", results)
 	}
 
 	if db.rowCalls != 2 || len(db.applyArgs) != 8 || !reflect.DeepEqual(db.applyArgs[5], []uuid.UUID{id}) ||
