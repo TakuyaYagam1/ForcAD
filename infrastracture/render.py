@@ -890,13 +890,18 @@ def forcad_config(config):
     return "\n".join(lines) + "\n"
 
 
+def board_origin(config):
+    env = config["env"]
+    return f"{env['public_scheme']}://{env['public_host']}"
+
+
 def forcad_environment(config):
     env = config["env"]
     values = {
         "COMPOSE_PROJECT_NAME": FORCAD_COMPOSE_PROJECT,
         "FORCAD_NGINX_BIND": env["public_host"],
         "FORCAD_ADMIN_CIDR": config["network"]["admin_vpn"],
-        "PUBLIC_ORIGIN": f"{env['public_scheme']}://{env['public_host']}",
+        "PUBLIC_ORIGIN": board_origin(config),
         "PUBLIC_SCHEME": env["public_scheme"],
         "VITE_BRAND_NAME": env["brand_name"],
         "VITE_BRAND_LOGO": "/brand/" + env["brand_logo"],
@@ -1126,11 +1131,7 @@ def fresh_forcad_files(config):
             'FORCAD_NGINX_BIND="'
             + config["env"]["public_host"]
             + '"\n'
-            + 'PUBLIC_ORIGIN="'
-            + config["env"]["public_scheme"]
-            + "://"
-            + config["env"]["public_host"]
-            + '"\nPUBLIC_SCHEME="'
+            + f'PUBLIC_ORIGIN="{board_origin(config)}"\nPUBLIC_SCHEME="'
             + config["env"]["public_scheme"]
             + '"\n'
             + f'FORCAD_ADMIN_CIDR="{config["network"]["admin_vpn"]}"\n'
@@ -1225,6 +1226,11 @@ def render(config):
     files.update(game_metrics(config))
     files.update(host_bundle(config))
     files.update(fresh_forcad_files(config))
+    origin = board_origin(config)
+    for guide in ("players_data/API.md", "players_data/API.ru.md"):
+        files[guide] = (ROOT.parent / guide).read_text(encoding="utf-8").replace(
+            "http://<forcad-host>", origin
+        )
     files["teams.json"] = (
         json.dumps(
             [

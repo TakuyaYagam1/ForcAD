@@ -48,6 +48,9 @@ Both are public in every game phase.
 Set `extra_checks` before initial setup; YAML does not update an initialized game.
 Round duration can also be changed in Game settings during play; the new value
 applies from the next round.
+The public header keeps the round timer visible across pages. It shows the current round and limit (for example, `127/300`),
+or just the round in an unlimited game. Changing the limit or rolling back to
+an earlier round updates the counter for connected viewers without a reload.
 The demo sets `extra_checks` to `0`; `2` is a separate experiment.
 Migration 1 includes the pinned round duration, extra-CHECK columns, NPC
 kind/index, and round rollback data. It does not upgrade older databases.

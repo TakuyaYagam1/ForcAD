@@ -406,6 +406,8 @@ class RenderTests(unittest.TestCase):
         self.assertIn("address 172.27.101.1/24", files["router/interfaces"])
         self.assertIn("172.26.200.0/24", files["router/interfaces"])
         self.assertIn("172.27.101.2", files["forcad/config.yml"])
+        for guide in ("players_data/API.md", "players_data/API.ru.md"):
+            self.assertIn("export FORCAD_URL='http://172.25.2.20'", files[guide])
         self.assertIn("172.25.2.1:9109", files["forcad/routers.yml"])
         self.assertIn("define attack_net = 172.26.200.0/24", files["vpn/firewall.nft"])
         self.assertIn("define router_ip = 192.168.10.1", files["vpn/firewall.nft"])

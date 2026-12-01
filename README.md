@@ -54,6 +54,7 @@ an event that has already started.
 
 | Task | Guide |
 | --- | --- |
+| Play: read the rules and submit flags | [Player API in English](players_data/API.md) · [Русский](players_data/API.ru.md); open `/api/v1/rules` on the event board for its current rules |
 | Configure the event or operate the board | [Configuration](docs/CONFIGURATION.md), [control commands](docs/CONTROL.md), [operations and backups](docs/OPERATIONS.md) |
 | Monitor services and network traffic | [Prometheus, Grafana and Zeek](docs/MONITORING.md) |
 | Write a service checker | [Checker protocol](docs/CHECKERS.md) |

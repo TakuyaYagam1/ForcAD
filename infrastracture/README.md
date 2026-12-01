@@ -9,6 +9,22 @@ and ForcAD bundles from `settings.toml`, then install them in that order.
 Before provisioning, [size the ForcAD host](../docs/OPERATIONS.md#sizing-the-forcad-host).
 Budget Router, VPN and each team's vulnbox separately.
 
+## How teams reach the board
+
+```mermaid
+flowchart LR
+    Players[Team members] -->|WireGuard UDP| Router
+    Router -->|Forward tunnel| VPN[VPN server]
+    VPN -->|Participant traffic| Router
+    Router -->|Rules, scoreboard and flag submissions| Board[ForcAD]
+    Board -->|Service checks| Router
+    Router -->|Configured game ports| Services[Services on team VLANs]
+```
+
+The board and team services are on separate networks. Pre-game firewall
+rules restrict access to team services, not access to the board's public
+rules. The game phase controls flag acceptance independently of routing.
+
 ## Configure and render
 
 From the repository root:
@@ -55,6 +71,11 @@ and `runtime/wireguard/` with server and individual client configs.
 into its role directory and includes `COMMANDS.md`, `APPLY.txt` and
 `UNINSTALL.txt`. Keep archives and keys private; give each client only its own
 VPN config. The VPN archive contains server configs, not client configs.
+
+Give all teams the two handouts from `runtime/players_data/`:
+`API.md` (English) and `API.ru.md` (Russian). They contain the configured
+board address but no tokens or VPN keys. Give each team its token separately;
+do not distribute the runtime directory.
 
 ## Deploy
 
