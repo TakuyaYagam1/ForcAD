@@ -5,7 +5,7 @@ import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface ServiceCheckerSummaryProps {
@@ -69,26 +69,37 @@ function latestSnapshots(
   });
 }
 
-export function ServiceCheckerSummary({
+export function ServiceCheckerSummary(props: ServiceCheckerSummaryProps) {
+  const generation = useScoreboardStore((state) => state.generation);
+  const key = `${generation}:${props.teamId ?? ""}:${props.taskId ?? ""}:${props.snapshotRound ?? ""}`;
+  return <RoundHistory key={key} {...props} generation={generation} />;
+}
+
+function RoundHistory({
   teamId,
   taskId,
   snapshotRound,
-}: ServiceCheckerSummaryProps) {
+  generation,
+}: ServiceCheckerSummaryProps & {
+  generation: number;
+}) {
   const { t } = useTranslation("common");
-  const publishedRound = useScoreboardStore((state) => {
-    return state.round;
-  });
-  const runtimeRound = useScoreboardStore((state) => {
-    return state.runtimeRound;
-  });
-  const generation = useScoreboardStore((state) => {
-    return state.generation;
-  });
-  const latestRound = snapshotRound ?? publishedRound;
-  // A newly published round must not move the reader back to the first page.
-  const [scrollAnchor, setScrollAnchor] = useState<number | null>(null);
-  const [openRoundKey, setOpenRoundKey] = useState<string | null>(null);
-  const maxRound = Math.min(scrollAnchor ?? latestRound, latestRound);
+  const publishedRound = useScoreboardStore((state) => state.round);
+  const runtimeRound = useScoreboardStore((state) => state.runtimeRound);
+  const publishedGeneration = useScoreboardStore((state) => state.publishedGeneration);
+  const latestRound = snapshotRound ?? (
+    publishedGeneration === generation ? publishedRound : 0
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const [maxRound, setMaxRound] = useState(latestRound);
+  const [openRound, setOpenRound] = useState<number | null>(null);
+
+  // Follow new rounds only at the top; keep the loaded page while someone is reading.
+  useEffect(() => {
+    if (openRound === null && !listRef.current?.scrollTop) {
+      setMaxRound(latestRound);
+    }
+  }, [latestRound, openRound]);
   const historyQuery = useInfiniteQuery(
     roundHistoryQueryOptions(teamId, taskId, maxRound, generation),
   );
@@ -152,14 +163,15 @@ export function ServiceCheckerSummary({
         </p>
       ) : (
         <div
+          ref={listRef}
           className="checker-round-list"
           role="region"
           tabIndex={0}
           aria-label={t("service.checkerHistory")}
           onScroll={({ currentTarget }) => {
             const { scrollTop, scrollHeight, clientHeight } = currentTarget;
-            if (snapshotRound === undefined) {
-              setScrollAnchor(scrollTop > 0 ? maxRound : null);
+            if (scrollTop === 0 && openRound === null && maxRound !== latestRound) {
+              setMaxRound(latestRound);
             }
 
             if (
@@ -211,11 +223,10 @@ export function ServiceCheckerSummary({
                 const roundLabel = t("service.round", {
                   round: snapshot.round,
                 });
-                const key = `${generation}:${teamId}:${taskId}:${snapshot.round}`;
-                const expanded = openRoundKey === key;
+                const expanded = openRound === snapshot.round;
 
                 return (
-                  <Fragment key={key}>
+                  <Fragment key={snapshot.round}>
                     <tr
                       className={`checker-round-entry${statusMeta ? " checker-round-entry--colored" : ""}`}
                       style={
@@ -233,7 +244,7 @@ export function ServiceCheckerSummary({
                             className="checker-round-toggle"
                             aria-expanded={expanded}
                             onClick={() => {
-                              setOpenRoundKey(expanded ? null : key);
+                              setOpenRound(expanded ? null : snapshot.round);
                             }}
                           >
                             {roundLabel}

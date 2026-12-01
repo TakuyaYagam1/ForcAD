@@ -5,7 +5,7 @@ import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { getLocale } from "@/shared/i18n";
+import { formatScore } from "@/shared/lib/formatScore";
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import "./TeamsPage.css";
@@ -16,8 +16,7 @@ function TeamCard({ team, rank }: {
 }) {
   const { t } = useTranslation("public");
   const podium = rank >= 1 && rank <= 3;
-  const locale = getLocale();
-  const formattedRank = new Intl.NumberFormat(locale).format(rank);
+  const formattedRank = formatScore(rank);
 
   return (
     <Link

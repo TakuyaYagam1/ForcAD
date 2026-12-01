@@ -11,7 +11,7 @@ import {
 } from "@/shared/api/generated/endpoints";
 import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { compareUuid } from "@/shared/lib/uuid";
-import { ServiceCheckerSummary } from "@/shared/ui/brand/ServiceCheckerSummary";
+import { ServiceCheckerSummary } from "./ServiceCheckerSummary";
 import "./CheckerStatusPanel.css";
 
 function CheckerResults({ teamId, round, serviceId }: {
@@ -20,18 +20,10 @@ function CheckerResults({ teamId, round, serviceId }: {
   serviceId: string;
 }) {
   const { t } = useTranslation("admin");
-  const generation = useScoreboardStore((state) => {
-    return state.generation
-  });
-  const phase = useScoreboardStore((state) => {
-    return state.phase
-  });
-  const pending = useScoreboardStore((state) => {
-    return state.resultsPending
-  });
-  const publishedRound = useScoreboardStore((state) => {
-    return state.round;
-  });
+  const generation = useScoreboardStore((state) => state.generation);
+  const phase = useScoreboardStore((state) => state.phase);
+  const pending = useScoreboardStore((state) => state.resultsPending);
+  const publishedRound = useScoreboardStore((state) => state.round);
   const params = {
     team_id: teamId,
     round,
@@ -208,15 +200,9 @@ export function CheckerStatusPanel() {
       return fetchTeamsAdmin(signal)
     },
   });
-  const currentRound = useScoreboardStore((state) => {
-    return state.runtimeRound
-  });
-  const generation = useScoreboardStore((state) => {
-    return state.generation
-  });
-  const services = useScoreboardStore((state) => {
-    return state.tasks;
-  });
+  const currentRound = useScoreboardStore((state) => state.runtimeRound);
+  const generation = useScoreboardStore((state) => state.generation);
+  const services = useScoreboardStore((state) => state.tasks);
   const [serviceSelection, setServiceSelection] = useState("");
   const serviceId = services?.some(({ id }) => {
     return id === serviceSelection;

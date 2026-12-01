@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type WebSocketRoute } from "@playwright/test";
 import type { ParticipantTeamTaskHistory } from "../src/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
 import type { Scoreboard } from "../src/shared/api/generated/schemas/client/scoreboard.zod";
 import { createE2EContext } from "./support";
@@ -160,10 +160,11 @@ test("a demo event updates every service and records both sides of each capture"
     reducedMotion: "reduce",
   });
   await page.goto("/?demo=1");
+  const cells = page.locator(".scoreboard-table tbody .service-cell");
+  await expect(cells).toHaveCount(20 * 5);
   const counter = page.locator(".header-round");
   const initialCounter = await counter.innerText();
   const [round] = initialCounter.split("/");
-  const cells = page.locator(".scoreboard-table tbody .service-cell");
   const readCells = () => {
     return cells.evaluateAll((elements) => {
       return elements.map((cell) => {
@@ -810,6 +811,172 @@ test("service history shows the latest published snapshots for the selected task
     ).toHaveCount(0);
     await expect(preStartDialog).not.toContainText("UP");
     await expect(preStartDialog).not.toContainText("OK");
+  } finally {
+    await context.close();
+  }
+});
+
+test("open checker history resets across generations but stays anchored across live rounds", async ({
+  browser,
+}) => {
+  const context = await createE2EContext(browser);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "en");
+  });
+  let activeScoreboard = scoreboard;
+  const sockets: WebSocketRoute[] = [];
+  const historyRequests: Array<{
+    task: string | null;
+    through: string | null;
+  }> = [];
+
+  try {
+    await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+      sockets.push(socket);
+    });
+    await page.route("**/api/v1/**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/v1/client/scoreboard/") {
+        return route.fulfill({
+          json: activeScoreboard,
+        });
+      }
+
+      if (url.pathname === "/api/v1/client/status/") {
+        return route.fulfill({
+          json: activeScoreboard.runtime,
+        });
+      }
+
+      if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
+        historyRequests.push({
+          task: url.searchParams.get("task_id"),
+          through: url.searchParams.get("through_round"),
+        });
+        return route.fulfill({
+          json: history,
+        });
+      }
+
+      return route.abort();
+    });
+
+    await page.goto("/?demo=0");
+    const cell = page.locator(".scoreboard-reveal .service-cell").first();
+    await expect(cell).toBeVisible();
+    await expect.poll(() => {
+      return sockets.length;
+    }).toBeGreaterThan(0);
+
+    await cell.click();
+    const dialog = page.getByRole("dialog");
+    const summary = dialog.locator(".checker-round-summary");
+    const list = summary.locator(".checker-round-list");
+    const scrollPosition = () => {
+      return list.evaluate((element) => {
+        return element.scrollTop;
+      });
+    };
+    await expect(list.locator(".checker-round-entry")).toHaveCount(12);
+    await expect.poll(() => {
+      return historyRequests.length;
+    }).toBe(1);
+    expect(historyRequests[0]).toEqual({
+      task: taskId,
+      through: "12",
+    });
+
+    await summary.getByRole("button", {
+      name: "Round 12",
+    }).click();
+    await expect(summary.getByRole("region", {
+      name: "Teams that stole your flags",
+    })).toBeVisible();
+    await list.focus();
+    await page.keyboard.press("End");
+    await expect.poll(scrollPosition).toBeGreaterThan(0);
+
+    const score = page.locator(".scoreboard-table tbody tr")
+      .first()
+      .locator(".service-cell .service-metric")
+      .nth(1)
+      .locator("strong");
+    const socket = sockets.at(-1);
+    if (!socket) {
+      throw new Error("The public WebSocket is not connected.");
+    }
+
+    socket.send(JSON.stringify({
+      type: "update_scoreboard",
+      payload: {
+        data: {
+          ...activeScoreboard.state,
+          round: 13,
+          round_start: 1780,
+          team_tasks: activeScoreboard.state.team_tasks.map((entry) => {
+            return {
+              ...entry,
+              score: 1234,
+            };
+          }),
+        },
+      },
+      timestamp: "2026-11-01T04:15:00Z",
+    }));
+    await expect.poll(async () => {
+      return (await score.textContent() ?? "").replace(/\D/g, "");
+    }).toBe("1234");
+    await expect(summary.getByRole("region", {
+      name: "Teams that stole your flags",
+    })).toBeVisible();
+    await expect.poll(scrollPosition).toBeGreaterThan(0);
+    expect(historyRequests).toHaveLength(1);
+
+    activeScoreboard = {
+      ...scoreboard,
+      state: {
+        ...scoreboard.state,
+        round: 15,
+        round_start: 1900,
+        team_tasks: scoreboard.state.team_tasks.map((entry) => {
+          return {
+            ...entry,
+            score: 1500,
+          };
+        }),
+      },
+      runtime: {
+        ...runtime,
+        generation: runtime.generation + 1,
+        round: 15,
+        round_start: 1900,
+      },
+    };
+    socket.send(JSON.stringify({
+      type: "init_scoreboard",
+      payload: {
+        data: activeScoreboard,
+      },
+      timestamp: "2026-11-01T04:16:00Z",
+    }));
+
+    await expect.poll(async () => {
+      return (await score.textContent() ?? "").replace(/\D/g, "");
+    }).toBe("1500");
+    await expect(dialog).toBeVisible();
+    await expect(summary.getByRole("region", {
+      name: "Teams that stole your flags",
+    })).toHaveCount(0);
+    await expect(list.locator(".checker-round-entry")).toHaveCount(13);
+    await expect.poll(() => {
+      return historyRequests.length;
+    }).toBe(2);
+    expect(historyRequests.at(-1)).toEqual({
+      task: taskId,
+      through: "15",
+    });
+    await expect.poll(scrollPosition).toBe(0);
   } finally {
     await context.close();
   }

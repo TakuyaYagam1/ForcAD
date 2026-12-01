@@ -6,7 +6,7 @@ import {
 } from "@/entities/team-scoreboard/api";
 import { fetchTeamsAdmin } from "@/entities/team/api/admin";
 import { formatScore } from "@/shared/lib/formatScore";
-import { ServiceCheckerSummary } from "@/shared/ui/brand/ServiceCheckerSummary";
+import { ServiceCheckerSummary } from "@/features/view-checker-status/ui/ServiceCheckerSummary";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -192,15 +192,9 @@ function TeamRoundHistory({
 
 export function TeamStatistics() {
   const { t } = useTranslation(["admin", "common"]);
-  const publishedRound = useScoreboardStore((state) => {
-    return state.round;
-  });
-  const generation = useScoreboardStore((state) => {
-    return state.generation;
-  });
-  const services = useScoreboardStore((state) => {
-    return state.tasks;
-  });
+  const publishedRound = useScoreboardStore((state) => state.round);
+  const generation = useScoreboardStore((state) => state.generation);
+  const services = useScoreboardStore((state) => state.tasks);
   const [tab, setTab] = useState("statistics");
   const [teamSelection, setTeamSelection] = useState("");
   const [serviceSelection, setServiceSelection] = useState("");

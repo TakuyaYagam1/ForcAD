@@ -1,4 +1,5 @@
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import { ServiceCheckerSummary } from "@/features/view-checker-status/ui/ServiceCheckerSummary";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
 import { RankBadge } from "@/shared/ui/brand/RankBadge";
 import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
@@ -59,18 +60,13 @@ export function ScoreboardTable({
   const { t } = useTranslation("public");
   const navigate = useNavigate();
   const { search } = useLocation();
-  const motionEpoch = useScoreboardStore((state) => {
-    return state.snapshotEpoch
-  });
+  const motionEpoch = useScoreboardStore((state) => state.snapshotEpoch);
   const frameRef = useRef<HTMLDivElement>(null);
   const previewLarge =
     !admin &&
     ["127.0.0.1", "localhost"].includes(window.location.hostname) &&
     new URLSearchParams(search).get("preview") === "large";
 
-  const ranks = new Map(teams.map((team, index) => {
-    return [team.id, index + 1]
-  }));
   useViewportAnimations(frameRef, teams.length > 0);
 
   const cells = useMemo(
@@ -154,8 +150,8 @@ export function ScoreboardTable({
           </thead>
 
           <ScoreboardRows teams={teams} motionEpoch={motionEpoch}>
-            {teams.map((team) => {
-              const rank = ranks.get(team.id) ?? 0;
+            {teams.map((team, index) => {
+              const rank = index + 1;
               return (
                 <tr
                   key={team.id}
@@ -196,8 +192,6 @@ export function ScoreboardTable({
                       <td key={task.id} className="service-column">
                         <span className="service-cell-name">{task.name}</span>
                         <ServiceCell
-                          teamId={team.id}
-                          taskId={task.id}
                           firstBlood={firstBloodWinners.get(task.id) === team.id}
                           motionEpoch={motionEpoch}
                           value={
@@ -211,7 +205,9 @@ export function ScoreboardTable({
                               : value
                           }
                           name={`${team.name} · ${task.name}`}
-                        />
+                        >
+                          <ServiceCheckerSummary teamId={team.id} taskId={task.id} />
+                        </ServiceCell>
                       </td>
                     );
                   })}

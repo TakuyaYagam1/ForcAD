@@ -8,11 +8,10 @@ import {
 } from "@/components/ui/dialog";
 import { STATUS_META_BY_CODE } from "@/shared/config/statuses";
 import { SCOREBOARD_UPDATE_DURATION_MS } from "@/shared/config/scoreboardMotion";
-import { ServiceCheckerSummary } from "./ServiceCheckerSummary";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useTranslation } from "react-i18next";
 import { Droplet } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { isMotionAllowed, watchMotionDisable } from "@/shared/lib/motionPreference";
 import { useAnimatedScore } from "./useAnimatedScore";
 
@@ -29,18 +28,14 @@ interface ServiceValue {
 export function ServiceCell({
   value,
   name,
-  teamId,
-  taskId,
+  children,
   firstBlood = false,
-  snapshotRound,
   motionEpoch = null,
 }: {
   value?: ServiceValue;
   name: string;
-  teamId?: string;
-  taskId?: string;
+  children?: ReactNode;
   firstBlood?: boolean;
-  snapshotRound?: number;
   motionEpoch?: number | null;
 }) {
   const { t } = useTranslation("common");
@@ -214,13 +209,7 @@ export function ServiceCell({
             <strong>-{formatScore(value?.lost ?? 0)}</strong>
           </div>
         </div>
-        {open && (
-          <ServiceCheckerSummary
-            teamId={teamId}
-            taskId={taskId}
-            snapshotRound={snapshotRound}
-          />
-        )}
+        {open && children}
       </DialogContent>
     </Dialog>
   );

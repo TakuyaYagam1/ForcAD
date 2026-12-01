@@ -3,6 +3,7 @@ import type { Task } from "@/entities/task/model/types";
 import { teamHistoryQueryOptions } from "@/entities/team-scoreboard/api";
 import { normalizeTeamTaskHistory } from "@/entities/team-scoreboard/model/normalizeHistory";
 import { groupHistoryByRound } from "@/entities/team-scoreboard/model/history";
+import { ServiceCheckerSummary } from "@/features/view-checker-status/ui/ServiceCheckerSummary";
 import { formatScore } from "@/shared/lib/formatScore";
 import { getCombinedSlaPercent } from "@/shared/lib/sla";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
@@ -31,21 +32,11 @@ export function TeamScoreboardView() {
   const teamId = normalizeUuid(rawTeamId) ?? null;
   const invalid = teamId === null;
 
-  const teams = useScoreboardStore((state) => {
-    return state.teams
-  });
-  const tasks = useScoreboardStore((state) => {
-    return state.tasks
-  }) ?? EMPTY_TASKS;
-  const current = useScoreboardStore((state) => {
-    return state.teamTasks
-  }) ?? [];
-  const publishedRound = useScoreboardStore((state) => {
-    return state.round
-  });
-  const generation = useScoreboardStore((state) => {
-    return state.generation
-  });
+  const teams = useScoreboardStore((state) => state.teams);
+  const tasks = useScoreboardStore((state) => state.tasks) ?? EMPTY_TASKS;
+  const current = useScoreboardStore((state) => state.teamTasks) ?? [];
+  const publishedRound = useScoreboardStore((state) => state.round);
+  const generation = useScoreboardStore((state) => state.generation);
 
   const team = teams?.find((item) => {
     return item.id === teamId
@@ -218,9 +209,12 @@ export function TeamScoreboardView() {
                       <ServiceCell
                         name={task.name}
                         value={value}
-                        teamId={teamId ?? undefined}
-                        taskId={task.id ?? undefined}
-                      />
+                      >
+                        <ServiceCheckerSummary
+                          teamId={teamId ?? undefined}
+                          taskId={task.id ?? undefined}
+                        />
+                      </ServiceCell>
                     </div>
                   </div>
                 );
@@ -360,10 +354,13 @@ export function TeamScoreboardView() {
                                         return value.taskId === task.id
                                       },
                                     )}
-                                    teamId={teamId ?? undefined}
-                                    taskId={task.id ?? undefined}
-                                    snapshotRound={row.round}
-                                  />
+                                  >
+                                    <ServiceCheckerSummary
+                                      teamId={teamId ?? undefined}
+                                      taskId={task.id ?? undefined}
+                                      snapshotRound={row.round}
+                                    />
+                                  </ServiceCell>
                                 </td>
                               )
                             })}

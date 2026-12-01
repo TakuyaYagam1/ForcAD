@@ -89,10 +89,8 @@ export function useScoreboardViewport(
       const tableFrame = reveal?.querySelector<HTMLElement>(".table-frame");
       const scroll = tableFrame?.querySelector<HTMLElement>(".table-scroll");
       const head = scroll?.querySelector<HTMLElement>("thead");
-      const rows = Array.from(
-        scroll?.querySelectorAll<HTMLElement>("tbody tr") ?? [],
-      );
-      const firstRow = rows[0];
+      const rows = scroll?.querySelector("tbody")?.rows;
+      const firstRow = rows?.[0];
       const empty = reveal?.querySelector<HTMLElement>(".empty-state");
 
       const available =
@@ -115,7 +113,7 @@ export function useScoreboardViewport(
         : 0;
       // Keep twenty rows in the viewport; additional teams scroll in the table.
       // Very short windows retain scrolling instead of shrinking text further.
-      if (rows.length && teamCount > 0) {
+      if (rows?.length && teamCount > 0) {
         const rowHeight = `${Math.max(
           24,
           (Math.floor(available) - (head?.offsetHeight ?? 0) - scrollbar) /
