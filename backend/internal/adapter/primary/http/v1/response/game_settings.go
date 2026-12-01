@@ -9,8 +9,9 @@ import (
 
 func AdminGameSettings(life domain.Lifecycle) *api.AdminGameSettings {
 	return &api.AdminGameSettings{
-		Config:      GameConfig(life.Config),
-		Runtime:     *RuntimeStatus(life.Runtime(time.Now())),
-		ExtraChecks: life.Config.ExtraChecks,
+		Config:          GameConfig(life.Config),
+		Runtime:         *RuntimeStatus(life.Runtime(time.Now())),
+		ExtraChecks:     life.Config.ExtraChecks,
+		SettingsVersion: life.Config.SettingsVersion(),
 	}
 }

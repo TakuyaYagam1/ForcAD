@@ -16,10 +16,11 @@ import (
 type adminMutationGame struct {
 	GameService
 
-	settings domain.GameSettingsUpdate
-	teams    []uuid.UUID
-	tasks    []uuid.UUID
-	calls    int
+	settings    domain.GameSettingsUpdate
+	settingsErr error
+	teams       []uuid.UUID
+	tasks       []uuid.UUID
+	calls       int
 }
 
 func (g *adminMutationGame) Lifecycle(context.Context) (domain.Lifecycle, error) {
@@ -40,8 +41,13 @@ func (g *adminMutationGame) UpdateGameSettings(ctx context.Context, input domain
 	g.calls++
 	g.settings = input
 	life, err := g.Lifecycle(ctx)
+
+	if err != nil {
+		return life, err
+	}
+
 	life.Config.Rounds = input.Rounds
-	return life, err
+	return life, g.settingsErr
 }
 
 func (g *adminMutationGame) DeactivateTeams(_ context.Context, ids []uuid.UUID) (int32, error) {
@@ -154,11 +160,12 @@ func TestAdminGameSettingsRouteAndCSRF(t *testing.T) {
 
 	if got := performRequest(router, http.MethodGet, path, "", map[string]string{
 		"Cookie": "session=valid",
-	}); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"extra_checks":0`) {
+	}); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"extra_checks":0`) ||
+		!strings.Contains(got.Body.String(), `"settings_version":"`) {
 		t.Fatalf("admin settings: %d %s", got.Code, got.Body.String())
 	}
 
-	body := `{"generation":0,"rounds":360,"flag_lifetime":5,"game_hardness":10,"inflation":true,"volga_attacks_mode":false,"round_time":60,"extra_checks":0,"mode":"classic","timezone":"UTC","start_time":"2027-01-01T12:00:00Z"}`
+	body := `{"generation":0,"settings_version":"settings-v1","rounds":360,"flag_lifetime":5,"game_hardness":10,"inflation":true,"volga_attacks_mode":false,"round_time":60,"extra_checks":0,"mode":"classic","timezone":"UTC","start_time":"2027-01-01T12:00:00Z"}`
 
 	for _, tc := range []struct {
 		name    string
@@ -183,8 +190,25 @@ func TestAdminGameSettingsRouteAndCSRF(t *testing.T) {
 		})
 	}
 
-	if game.calls != 1 || game.settings.Rounds == nil || *game.settings.Rounds != 360 || game.settings.Generation != 0 {
+	if game.calls != 1 || game.settings.Rounds == nil || *game.settings.Rounds != 360 ||
+		game.settings.Generation != 0 || game.settings.SettingsVersion != "settings-v1" {
 		t.Fatalf("settings request: calls=%d input=%+v", game.calls, game.settings)
+	}
+
+	game.settingsErr = &domain.StateError{
+		Message: "Game settings have changed",
+	}
+	stale := performRequest(router, http.MethodPut, path, body, map[string]string{
+		"Cookie":       "session=valid",
+		"X-CSRF-Token": strings.Repeat("c", 64),
+	})
+
+	if stale.Code != http.StatusConflict {
+		t.Fatalf("stale settings response: %d %s, want 409", stale.Code, stale.Body.String())
+	}
+
+	if game.calls != 2 {
+		t.Fatalf("settings calls = %d, want valid update and stale conflict", game.calls)
 	}
 }
 

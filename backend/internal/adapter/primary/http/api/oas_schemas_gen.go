@@ -277,6 +277,9 @@ type AdminGameSettings struct {
 	Config      GameConfig        `json:"config"`
 	Runtime     GameRuntimeStatus `json:"runtime"`
 	ExtraChecks int32             `json:"extra_checks"`
+	// Opaque version of the editable configuration returned by this endpoint; send unchanged with an
+	// update.
+	SettingsVersion string `json:"settings_version"`
 }
 
 // GetConfig returns the value of Config.
@@ -294,6 +297,11 @@ func (s *AdminGameSettings) GetExtraChecks() int32 {
 	return s.ExtraChecks
 }
 
+// GetSettingsVersion returns the value of SettingsVersion.
+func (s *AdminGameSettings) GetSettingsVersion() string {
+	return s.SettingsVersion
+}
+
 // SetConfig sets the value of Config.
 func (s *AdminGameSettings) SetConfig(val GameConfig) {
 	s.Config = val
@@ -309,6 +317,11 @@ func (s *AdminGameSettings) SetExtraChecks(val int32) {
 	s.ExtraChecks = val
 }
 
+// SetSettingsVersion sets the value of SettingsVersion.
+func (s *AdminGameSettings) SetSettingsVersion(val string) {
+	s.SettingsVersion = val
+}
+
 func (*AdminGameSettings) getAdminGameSettingsRes() {
 }
 
@@ -317,7 +330,9 @@ func (*AdminGameSettings) updateAdminGameSettingsRes() {
 
 // Ref: #/components/schemas/AdminGameSettingsUpdate
 type AdminGameSettingsUpdate struct {
-	Generation       int64                       `json:"generation"`
+	Generation int64 `json:"generation"`
+	// Opaque version returned by the settings GET; it must match the current editable configuration.
+	SettingsVersion  string                      `json:"settings_version"`
 	Rounds           NilInt32                    `json:"rounds"`
 	FlagLifetime     int32                       `json:"flag_lifetime"`
 	GameHardness     float64                     `json:"game_hardness"`
@@ -333,6 +348,11 @@ type AdminGameSettingsUpdate struct {
 // GetGeneration returns the value of Generation.
 func (s *AdminGameSettingsUpdate) GetGeneration() int64 {
 	return s.Generation
+}
+
+// GetSettingsVersion returns the value of SettingsVersion.
+func (s *AdminGameSettingsUpdate) GetSettingsVersion() string {
+	return s.SettingsVersion
 }
 
 // GetRounds returns the value of Rounds.
@@ -388,6 +408,11 @@ func (s *AdminGameSettingsUpdate) GetStartTime() time.Time {
 // SetGeneration sets the value of Generation.
 func (s *AdminGameSettingsUpdate) SetGeneration(val int64) {
 	s.Generation = val
+}
+
+// SetSettingsVersion sets the value of SettingsVersion.
+func (s *AdminGameSettingsUpdate) SetSettingsVersion(val string) {
+	s.SettingsVersion = val
 }
 
 // SetRounds sets the value of Rounds.

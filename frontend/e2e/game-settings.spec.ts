@@ -34,6 +34,7 @@ interface SettingsFixture {
     results_pending: boolean;
   };
   extra_checks: number;
+  settings_version: string;
 }
 
 const baseSettings: SettingsFixture = {
@@ -68,6 +69,7 @@ const baseSettings: SettingsFixture = {
     results_pending: false,
   },
   extra_checks: 2,
+  settings_version: "settings-v1",
 };
 
 async function openSettings(page: Page) {
@@ -85,6 +87,7 @@ async function handleSettingsRoute(
     onUpdate(body);
     settings.config.rounds = body.rounds as number | null;
     settings.config.round_time = body.round_time as number;
+    settings.settings_version = "settings-v2";
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(settings),
@@ -158,6 +161,7 @@ test("running game saves round duration and limit while other settings stay lock
       }).toBe(1);
       expect(updates[0]).toEqual({
         generation: 7,
+        settings_version: "settings-v1",
         rounds: 360,
         flag_lifetime: 60,
         game_hardness: 1.25,
@@ -249,5 +253,130 @@ test("invalid settings and finished round limits never issue an update", async (
     expect(updates).toBe(0);
   } finally {
     await context.close();
+  }
+});
+
+test("conflicting settings drafts reload current values before resubmitting", async ({ page }) => {
+  const settings = structuredClone(baseSettings);
+  settings.config.round_time = 60;
+  settings.runtime.round_time = 60;
+  const updates: Array<Record<string, unknown>> = [];
+  const csrfToken = "a".repeat(64);
+  const clientScoreboard = {
+    state: {
+      round: settings.runtime.round,
+      round_start: settings.runtime.round_start ?? 0,
+      team_tasks: [],
+    },
+    teams: [],
+    tasks: [],
+    config: settings.config,
+    runtime: settings.runtime,
+  };
+
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem("forcad-language", "ru");
+    });
+    await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+      socket.close();
+    });
+    await page.route("**/api/v1/**", async (route) => {
+      const url = new URL(route.request().url());
+      const method = route.request().method();
+
+      if (url.pathname === "/api/v1/admin/status/") {
+        return route.fulfill({
+          json: {
+            status: "ok",
+            username: "organizer",
+            csrf_token: csrfToken,
+          },
+        });
+      }
+
+      if (url.pathname === "/api/v1/client/scoreboard/") {
+        return route.fulfill({
+          json: clientScoreboard,
+        });
+      }
+
+      if (url.pathname === "/api/v1/client/status/") {
+        return route.fulfill({
+          json: settings.runtime,
+        });
+      }
+
+      if (url.pathname === "/api/v1/client/config/") {
+        return route.fulfill({
+          json: settings.config,
+        });
+      }
+
+      if (url.pathname === "/api/v1/client/events/") {
+        return route.fulfill({
+          json: [],
+        });
+      }
+
+      if (url.pathname === "/api/v1/admin/game/config/") {
+        if (method === "PUT") {
+          const body = route.request().postDataJSON() as Record<string, unknown>;
+          updates.push(body);
+
+          if (updates.length === 1) {
+            settings.config.rounds = 360;
+            settings.config.round_time = 60;
+            settings.settings_version = "settings-v2";
+            return route.fulfill({
+              status: 409,
+              contentType: "application/json",
+              body: JSON.stringify({
+                message: "Game settings have changed",
+              }),
+            });
+          }
+
+          settings.config.rounds = body.rounds as number | null;
+          settings.config.round_time = body.round_time as number;
+          settings.settings_version = "settings-v3";
+        }
+
+        return route.fulfill({
+          json: settings,
+        });
+      }
+
+      return route.abort();
+    });
+
+    await page.goto("/admin/scoreboard?demo=0");
+    await openSettings(page);
+    await page.getByTestId("game-settings-round-time").fill("90");
+    await page.getByTestId("game-settings-submit").click();
+
+    await expect(page.getByRole("alert")).toContainText("Игра изменилась.");
+    await expect(page.getByTestId("game-settings-rounds")).toHaveValue("360");
+    await expect(page.getByTestId("game-settings-round-time")).toHaveValue("60");
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({
+      generation: 7,
+      settings_version: "settings-v1",
+      rounds: 300,
+      round_time: 90,
+    });
+
+    await page.getByTestId("game-settings-round-time").fill("90");
+    await page.getByTestId("game-settings-submit").click();
+    await expect(page.getByTestId("admin-notification")).toContainText("Настройки сохранены.");
+    expect(updates).toHaveLength(2);
+    expect(updates[1]).toMatchObject({
+      generation: 7,
+      settings_version: "settings-v2",
+      rounds: 360,
+      round_time: 90,
+    });
+  } finally {
+    await page.close();
   }
 });

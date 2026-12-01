@@ -397,6 +397,7 @@ schemas:
     - config
     - runtime
     - extra_checks
+    - settings_version
     properties:
       config:
         "$ref": "#/schemas/GameConfig"
@@ -405,11 +406,17 @@ schemas:
       extra_checks:
         type: integer
         format: int32
+      settings_version:
+        description: Opaque version of the editable configuration returned by this endpoint; send unchanged with an update.
+        type: string
+        minLength: 1
+        maxLength: 128
   AdminGameSettingsUpdate:
     type: object
     additionalProperties: false
     required:
     - generation
+    - settings_version
     - rounds
     - flag_lifetime
     - game_hardness
@@ -424,6 +431,11 @@ schemas:
       generation:
         type: integer
         format: int64
+      settings_version:
+        description: Opaque version returned by the settings GET; it must match the current editable configuration.
+        type: string
+        minLength: 1
+        maxLength: 128
       rounds:
         type:
         - integer

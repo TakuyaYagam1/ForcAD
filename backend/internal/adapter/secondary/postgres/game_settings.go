@@ -115,6 +115,12 @@ func validateGameSettingsState(life domain.Lifecycle, input domain.GameSettingsU
 		})
 	}
 
+	if input.SettingsVersion != life.Config.SettingsVersion() {
+		return fmt.Errorf("%s - validate editable settings version: %w", location, &domain.StateError{
+			Message: "Game settings have changed",
+		})
+	}
+
 	if life.Finished() {
 		return fmt.Errorf("%s - validate terminal lifecycle: %w", location, &domain.StateError{
 			Message: "Game settings cannot be changed after the game has finished",

@@ -56,7 +56,7 @@ const ADMIN_ENTITY_PATH = new RegExp(`^/admin/(teams|tasks)(?:/(${UUID_PATH}))?$
 const ADMIN_BULK_PATH = /^\/admin\/(teams|tasks)\/(activate|deactivate)$/;
 const CLIENT_TEAM_HISTORY_PATH = new RegExp(`^/client/teams/(${UUID_PATH})$`, "i");
 
-const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" | "start_time"> => {
+const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" | "settings_version" | "start_time"> => {
   return {
     rounds: 300,
     flag_lifetime: 3,
@@ -84,6 +84,7 @@ let isLoggedIn = false;
 let phase: "waiting" | "running" | "paused" | "finished" = "running";
 let practice = false;
 let generation = 0;
+let demoSettingsRevision = 0;
 let scheduledStart = new Date(Date.now() - ONE_HOUR_MS).toISOString();
 let pausedAt: number | null = null;
 let pausedSeconds = 0;
@@ -287,6 +288,7 @@ export function resetDemoData() {
   generation += 1;
   scheduledStart = new Date(Date.now() - ONE_HOUR_MS).toISOString();
   demoGameSettings = initialDemoGameSettings();
+  demoSettingsRevision = 0;
   phase = "running";
   pausedAt = null;
   pausedSeconds = 0;
@@ -901,6 +903,7 @@ function handleGameSettingsRequest(
       config: getDemoConfig(),
       runtime: getRuntime(),
       extra_checks: demoGameSettings.extra_checks,
+      settings_version: `demo-settings-${demoSettingsRevision}`,
     });
   }
 
@@ -930,7 +933,8 @@ function handleGameSettingsRequest(
     fail(config, 400, "Invalid timezone");
   }
 
-  if (next.generation !== generation || phase === "finished") {
+  if (next.generation !== generation || next.settings_version !== `demo-settings-${demoSettingsRevision}` ||
+    phase === "finished") {
     fail(config, 409, "Game session has changed");
   }
 
@@ -962,12 +966,14 @@ function handleGameSettingsRequest(
     mode: next.mode,
     timezone: next.timezone,
   };
+  demoSettingsRevision++;
   scheduledStart = new Date(next.start_time).toISOString();
   publishState();
   return makeResponse(config, {
     config: getDemoConfig(),
     runtime: getRuntime(),
     extra_checks: demoGameSettings.extra_checks,
+    settings_version: `demo-settings-${demoSettingsRevision}`,
   });
 }
 

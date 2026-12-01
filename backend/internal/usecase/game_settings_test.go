@@ -29,6 +29,7 @@ func (r *gameSettingsRepository) UpdateGameSettings(_ context.Context, input dom
 
 func validGameSettingsUpdate() domain.GameSettingsUpdate {
 	return domain.GameSettingsUpdate{
+		SettingsVersion:  "settings-v1",
 		Generation:       4,
 		Rounds:           new(int32(300)),
 		FlagLifetime:     3,
@@ -181,7 +182,8 @@ func TestUpdateGameSettingsReturnsLifecycleAndSignalsChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if repo.calls != 1 || repo.input.Generation != input.Generation || repo.input.StartTime != input.StartTime {
+	if repo.calls != 1 || repo.input.Generation != input.Generation || repo.input.SettingsVersion != input.SettingsVersion ||
+		repo.input.StartTime != input.StartTime {
 		t.Fatalf("repository call = %d, %+v, want one call with %+v", repo.calls, repo.input, input)
 	}
 

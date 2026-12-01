@@ -291,9 +291,10 @@ type Handler interface {
 	SubmitFlags(ctx context.Context, req []string) (SubmitFlagsRes, error)
 	// UpdateAdminGameSettings implements updateAdminGameSettings operation.
 	//
-	// After a game starts, only the round limit and round duration can change. A new duration is saved
-	// immediately and applies starting with the next round; the current timer is unchanged. No settings
-	// can change after finish. The supplied generation must match the locked session.
+	// After a game starts, only the round limit and round duration can change; a new duration applies to
+	// the next round without changing the current timer. Settings cannot change after finish. The supplied
+	// generation must match the locked session and settings_version must match the editable configuration
+	// returned by GET.
 	//
 	// PUT /api/v1/admin/game/config/
 	UpdateAdminGameSettings(ctx context.Context, req *AdminGameSettingsUpdate) (UpdateAdminGameSettingsRes, error)

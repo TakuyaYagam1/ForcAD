@@ -28,6 +28,7 @@ func gameSettingsStateFixture() (domain.Lifecycle, domain.GameSettingsUpdate, ti
 		},
 	}
 	input := domain.GameSettingsUpdate{
+		SettingsVersion:  life.Config.SettingsVersion(),
 		Generation:       life.Session.Generation,
 		Rounds:           new(*life.Config.Rounds),
 		FlagLifetime:     life.Config.FlagLifetime,
@@ -53,6 +54,20 @@ func TestValidateGameSettingsStateRejectsStaleGeneration(t *testing.T) {
 
 	if !errors.As(err, &stateErr) || stateErr.Message != "Game session has changed" {
 		t.Fatalf("validateGameSettingsState() error = %v, want stale-generation StateError", err)
+	}
+}
+
+func TestValidateGameSettingsStateRejectsStaleSettingsVersion(t *testing.T) {
+	life, input, now := gameSettingsStateFixture()
+	life.Config.Rounds = new(int32(360))
+	input.RoundTime = 90
+
+	err := validateGameSettingsState(life, input, now)
+
+	var stateErr *domain.StateError
+
+	if !errors.As(err, &stateErr) || stateErr.Message != "Game settings have changed" {
+		t.Fatalf("validateGameSettingsState() error = %v, want stale-settings StateError", err)
 	}
 }
 

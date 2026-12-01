@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const updateAdminGameSettingsBodySettingsVersionMax = 128;
+
 
 
 
@@ -19,6 +21,7 @@ export const updateAdminGameSettingsBodyTimezoneMax = 128;
 
 export const UpdateAdminGameSettingsBody = zod.object({
   "generation": zod.int(),
+  "settings_version": zod.string().min(1).max(updateAdminGameSettingsBodySettingsVersionMax).describe('Opaque version returned by the settings GET; it must match the current editable configuration.'),
   "rounds": zod.int().min(1).nullable(),
   "flag_lifetime": zod.int().min(1),
   "game_hardness": zod.number().min(1),

@@ -327,6 +327,7 @@ function buildUpdate(
 
   const body: AdminGameSettingsUpdate = {
     generation: settings.runtime.generation,
+    settings_version: settings.settings_version,
     rounds,
     flag_lifetime: flagLifetime,
     game_hardness: gameHardness,
@@ -391,6 +392,8 @@ export function GameSettings() {
   const notify = useAdminNotification();
   const idPrefix = useId();
   const [open, setOpen] = useState(false);
+  const [draftSettings, setDraftSettings] = useState<AdminGameSettings | null>(null);
+  const [draftLoading, setDraftLoading] = useState(false);
   const [formOverride, setFormOverride] = useState<SettingsForm | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, ValidationIssue>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -404,12 +407,25 @@ export function GameSettings() {
   const settingsKey = getGetAdminGameSettingsQueryKey();
   const settingsQuery = useGetAdminGameSettings({
     query: {
-      enabled: open,
+      enabled: false,
       refetchOnWindowFocus: false,
       retry: false,
       staleTime: 0,
     },
   }, queryClient);
+  const loadDraftSettings = async () => {
+    setDraftLoading(true);
+
+    try {
+      const { data, isSuccess } = await settingsQuery.refetch({
+        throwOnError: false,
+      });
+      return isSuccess ? data : null;
+    } finally {
+      setDraftLoading(false);
+    }
+  };
+
   const mutation = useMutation({
     mutationFn: (body: AdminGameSettingsUpdate) => {
       return updateAdminGameSettings(body)
@@ -419,6 +435,7 @@ export function GameSettings() {
     },
     onSuccess: (settings) => {
       setQuerySnapshot(queryClient, settingsKey, settings);
+      setDraftSettings(settings);
       useScoreboardStore.getState().setRuntime(settings.runtime);
       setFormOverride(null);
       setFieldErrors({});
@@ -439,12 +456,16 @@ export function GameSettings() {
         }),
       ]);
     },
-    onError: (cause) => {
+    onError: async (cause) => {
       if (isAxiosError(cause) && cause.response?.status === 409) {
         setFormError(t("gameSettings.errors.stale"));
-        setFormOverride(null);
         setFieldErrors({});
-        void settingsQuery.refetch();
+        const latest = await loadDraftSettings();
+        if (latest) {
+          setDraftSettings(latest);
+          setFormOverride(null);
+        }
+
         return;
       }
 
@@ -455,8 +476,8 @@ export function GameSettings() {
 
   const updateForm = <Key extends keyof SettingsForm>(key: Key, value: SettingsForm[Key]) => {
     setFormOverride((current) => {
-      const source = current ?? (settingsQuery.data
-        ? settingsToForm(settingsQuery.data)
+      const source = current ?? (draftSettings
+        ? settingsToForm(draftSettings)
         : null);
       return source ? {
         ...source,
@@ -479,15 +500,28 @@ export function GameSettings() {
     }
 
     setOpen(false);
+    setDraftSettings(null);
     setFormOverride(null);
     setFieldErrors({});
     setFormError(null);
     mutation.reset();
   };
+  const openSettings = () => {
+    setDraftSettings(null);
+    setFormOverride(null);
+    setFieldErrors({});
+    setFormError(null);
+    setOpen(true);
+    void loadDraftSettings().then((settings) => {
+      if (settings) {
+        setDraftSettings(settings);
+      }
+    });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const settings = settingsQuery.data;
+    const settings = draftSettings;
     const form = formOverride ?? (settings ? settingsToForm(settings) : null);
     if (!settings || !form || mutation.isPending) {
       return;
@@ -511,7 +545,7 @@ export function GameSettings() {
     mutation.mutate(result.body);
   };
 
-  const settings = settingsQuery.data;
+  const settings = draftSettings;
   const canEditAll = settings?.runtime.can_start === true
     && (livePhase === "unknown" || liveCanStart);
   const canEditRoundSettings = settings?.runtime.phase !== "finished" && livePhase !== "finished";
@@ -544,12 +578,7 @@ export function GameSettings() {
         type="button"
         variant="outline"
         data-testid="game-settings-trigger"
-        onClick={() => {
-          setFormOverride(null);
-          setFieldErrors({});
-          setFormError(null);
-          setOpen(true);
-        }}
+        onClick={openSettings}
       >
         <Settings />
         {t("gameSettings.open")}
@@ -565,28 +594,28 @@ export function GameSettings() {
             <DialogDescription>{t("gameSettings.description")}</DialogDescription>
           </DialogHeader>
 
-          {settingsQuery.isPending && (
+          {(settingsQuery.isPending || draftLoading) && !settings && (
             <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground" role="status">
               <LoaderCircle className="animate-spin" />
               {t("gameSettings.loading")}
             </div>
           )}
-          {settingsQuery.isError && !settings && (
+          {settingsQuery.isError && (
             <div className="space-y-3 py-4">
               <p className="text-sm text-red-300" role="alert">
                 {apiErrorMessage(settingsQuery.error, t("gameSettings.errors.loadFailed"))}
               </p>
-              <Button type="button" variant="outline" onClick={() => {
-                return void settingsQuery.refetch()
+              <Button type="button" variant="outline" disabled={draftLoading || mutation.isPending} onClick={() => {
+                void loadDraftSettings().then((latest) => {
+                  if (latest) {
+                    setDraftSettings(latest);
+                    setFormOverride(null);
+                  }
+                });
               }}>
                 {t("gameSettings.retry")}
               </Button>
             </div>
-          )}
-          {settingsQuery.isError && settings && (
-            <p className="text-sm text-red-300" role="alert">
-              {apiErrorMessage(settingsQuery.error, t("gameSettings.errors.loadFailed"))}
-            </p>
           )}
 
           {settings && form && (

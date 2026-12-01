@@ -45,7 +45,7 @@ team tokens; give each team only its own. YAML edits do not update an initialize
 game; database state persists across restarts and `setup`.
 Only active teams/tasks get jobs; queued jobs may finish after deactivation.
 Activation/deactivation batches accept 1-100 IDs atomically. During practice or a final, including while paused, only the round limit and duration can change; no settings can change after finish.
-Authenticated writes need a session cookie and CSRF header. [Editing game settings](../api/routes/admin-game-config.yml) also requires the current `generation`; [lifecycle actions](../api/routes/admin-game-by-action.yml) accept it as an optional guard. After a timeout, check state before repeating a write.
+Authenticated writes need a session cookie and CSRF header. [Editing game settings](../api/routes/admin-game-config.yml) sends the form's GET `generation` and opaque `settings_version`: the generation guards the game session, while the version fingerprints editable configuration. On `409`, reload settings, review the latest values, and reapply intended changes; do not resubmit a stale form. [Lifecycle actions](../api/routes/admin-game-by-action.yml) accept generation as an optional guard. After a timeout, check state before repeating a write.
 
 ## Competition backups
 

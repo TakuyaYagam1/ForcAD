@@ -12,6 +12,7 @@ import (
 
 func gameSettingsInput(life domain.Lifecycle) domain.GameSettingsUpdate {
 	return domain.GameSettingsUpdate{
+		SettingsVersion:  life.Config.SettingsVersion(),
 		Generation:       life.Session.Generation,
 		Rounds:           life.Config.Rounds,
 		FlagLifetime:     life.Config.FlagLifetime,
@@ -101,6 +102,114 @@ func TestUpdateGameSettingsRejectsStaleGenerationWithoutChanges(t *testing.T) {
 	if after.Config.FlagLifetime != before.Config.FlagLifetime || after.Session.Generation != before.Session.Generation {
 		t.Fatalf("stale update changed lifecycle: before=%+v after=%+v", before, after)
 	}
+}
+
+func TestUpdateGameSettingsConcurrentSameVersionOnlyOneWins(t *testing.T) {
+	pool, _ := testutil.Database(t)
+	store := postgres.NewGameStore(pool)
+
+	if _, err := store.Initialize(t.Context(), gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := store.Lifecycle(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if before.Config.RoundTime == 90 || (before.Config.Rounds != nil && *before.Config.Rounds == 360) {
+		t.Fatalf("fixture already has a requested test value: %+v", before.Config)
+	}
+
+	roundsInput := gameSettingsInput(before)
+	rounds := int32(360)
+	roundsInput.Rounds = &rounds
+
+	durationInput := gameSettingsInput(before)
+	durationInput.RoundTime = 90
+
+	if roundsInput.Generation != durationInput.Generation ||
+		roundsInput.SettingsVersion != durationInput.SettingsVersion {
+		t.Fatal("concurrent drafts must share generation and settings version")
+	}
+
+	type updateResult struct {
+		input domain.GameSettingsUpdate
+		err   error
+	}
+
+	ctx := t.Context()
+	start := make(chan struct{})
+	results := make(chan updateResult, 2)
+
+	for _, input := range []domain.GameSettingsUpdate{roundsInput, durationInput} {
+		go func(input domain.GameSettingsUpdate) {
+			<-start
+			_, err := store.UpdateGameSettings(ctx, input)
+			results <- updateResult{
+				input: input,
+				err:   err,
+			}
+		}(input)
+	}
+
+	close(start)
+
+	var winner domain.GameSettingsUpdate
+
+	successes := 0
+	conflicts := 0
+
+	for range 2 {
+		result := <-results
+
+		if result.err == nil {
+			successes++
+			winner = result.input
+			continue
+		}
+
+		var stateErr *domain.StateError
+
+		if !errors.As(result.err, &stateErr) || stateErr.Message != "Game settings have changed" {
+			t.Fatalf("UpdateGameSettings() error = %v, want stale-settings StateError", result.err)
+		}
+
+		conflicts++
+	}
+
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("concurrent updates: successes=%d conflicts=%d, want one each", successes, conflicts)
+	}
+
+	after, err := store.Lifecycle(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if after.Session.Generation != before.Session.Generation {
+		t.Fatalf("same-generation settings edit changed generation: before=%d after=%d",
+			before.Session.Generation, after.Session.Generation)
+	}
+
+	if winner.RoundTime == before.Config.RoundTime {
+		if after.Config.Rounds == nil || *after.Config.Rounds != 360 ||
+			after.Config.RoundTime != before.Config.RoundTime {
+			t.Fatalf("persisted settings are not the winning rounds edit: %+v", after.Config)
+		}
+	} else if after.Config.RoundTime != 90 || !sameGameSettingsRounds(after.Config.Rounds, before.Config.Rounds) {
+		t.Fatalf("persisted settings are not the winning duration edit: %+v", after.Config)
+	}
+}
+
+func sameGameSettingsRounds(a, b *int32) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+
+	return *a == *b
 }
 
 func TestUpdateGameSettingsRollsBackConstraintFailure(t *testing.T) {
@@ -197,6 +306,20 @@ func TestRoundDurationChangesAtNextRound(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			initial, err := game.Lifecycle(ctx)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			initialInput := gameSettingsInput(initial)
+			initialInput.Rounds = new(int32(300))
+			initialInput.RoundTime = 60
+
+			if _, err := game.UpdateGameSettings(ctx, initialInput); err != nil {
+				t.Fatal(err)
+			}
+
 			start := time.Now().UTC().Truncate(time.Second)
 
 			if err := game.ChangeState(ctx, tc.action, nil, start); err != nil {
@@ -253,6 +376,31 @@ func TestRoundDurationChangesAtNextRound(t *testing.T) {
 			}
 
 			life, err := game.Lifecycle(ctx)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			staleInput := gameSettingsInput(life)
+			staleInput.Rounds = new(int32(300))
+			staleInput.RoundTime = 90
+
+			limitInput := gameSettingsInput(life)
+			limitInput.Rounds = new(int32(360))
+			updatedLimit, err := game.UpdateGameSettings(ctx, limitInput)
+
+			if err != nil || updatedLimit.Config.Rounds == nil || *updatedLimit.Config.Rounds != 360 ||
+				updatedLimit.Config.RoundTime != 60 {
+				t.Fatalf("update round limit = %+v, %v; want 360 rounds at 60 seconds", updatedLimit.Config, err)
+			}
+
+			var stateErr *domain.StateError
+
+			if _, err := game.UpdateGameSettings(ctx, staleInput); !errors.As(err, &stateErr) {
+				t.Fatalf("stale 300/90 settings update error = %v, want StateError", err)
+			}
+
+			life, err = game.Lifecycle(ctx)
 
 			if err != nil {
 				t.Fatal(err)

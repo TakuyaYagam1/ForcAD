@@ -7,6 +7,9 @@
  */
 import * as zod from 'zod';
 
+export const adminGameSettingsSettingsVersionMax = 128;
+
+
 export const AdminGameSettings = zod.object({
   "config": zod.object({
     "id": zod.int(),
@@ -38,7 +41,8 @@ export const AdminGameSettings = zod.object({
     "round_waiting": zod.boolean(),
     "results_pending": zod.boolean()
   }),
-  "extra_checks": zod.int()
+  "extra_checks": zod.int(),
+  "settings_version": zod.string().min(1).max(adminGameSettingsSettingsVersionMax).describe('Opaque version of the editable configuration returned by this endpoint; send unchanged with an update.')
 })
 
 export type AdminGameSettings = zod.input<typeof AdminGameSettings>;

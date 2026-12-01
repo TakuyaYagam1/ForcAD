@@ -14,6 +14,7 @@ func GameSettings(req *api.AdminGameSettingsUpdate) domain.GameSettingsUpdate {
 
 	return domain.GameSettingsUpdate{
 		Generation:       req.Generation,
+		SettingsVersion:  req.SettingsVersion,
 		Rounds:           rounds,
 		FlagLifetime:     req.FlagLifetime,
 		GameHardness:     req.GameHardness,

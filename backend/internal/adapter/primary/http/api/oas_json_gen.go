@@ -1140,12 +1140,17 @@ func (s *AdminGameSettings) encodeFields(e *jx.Encoder) {
 		e.FieldStart("extra_checks")
 		e.Int32(s.ExtraChecks)
 	}
+	{
+		e.FieldStart("settings_version")
+		e.Str(s.SettingsVersion)
+	}
 }
 
-var jsonFieldsNameOfAdminGameSettings = [3]string{
+var jsonFieldsNameOfAdminGameSettings = [4]string{
 	0: "config",
 	1: "runtime",
 	2: "extra_checks",
+	3: "settings_version",
 }
 
 // Decode decodes AdminGameSettings from json.
@@ -1189,6 +1194,18 @@ func (s *AdminGameSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"extra_checks\"")
 			}
+		case "settings_version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.SettingsVersion = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"settings_version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -1199,7 +1216,7 @@ func (s *AdminGameSettings) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -1261,6 +1278,10 @@ func (s *AdminGameSettingsUpdate) encodeFields(e *jx.Encoder) {
 		e.Int64(s.Generation)
 	}
 	{
+		e.FieldStart("settings_version")
+		e.Str(s.SettingsVersion)
+	}
+	{
 		e.FieldStart("rounds")
 		s.Rounds.Encode(e)
 	}
@@ -1302,18 +1323,19 @@ func (s *AdminGameSettingsUpdate) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminGameSettingsUpdate = [11]string{
+var jsonFieldsNameOfAdminGameSettingsUpdate = [12]string{
 	0:  "generation",
-	1:  "rounds",
-	2:  "flag_lifetime",
-	3:  "game_hardness",
-	4:  "inflation",
-	5:  "volga_attacks_mode",
-	6:  "round_time",
-	7:  "extra_checks",
-	8:  "mode",
-	9:  "timezone",
-	10: "start_time",
+	1:  "settings_version",
+	2:  "rounds",
+	3:  "flag_lifetime",
+	4:  "game_hardness",
+	5:  "inflation",
+	6:  "volga_attacks_mode",
+	7:  "round_time",
+	8:  "extra_checks",
+	9:  "mode",
+	10: "timezone",
+	11: "start_time",
 }
 
 // Decode decodes AdminGameSettingsUpdate from json.
@@ -1337,8 +1359,20 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"generation\"")
 			}
-		case "rounds":
+		case "settings_version":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.SettingsVersion = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"settings_version\"")
+			}
+		case "rounds":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Rounds.Decode(d); err != nil {
 					return err
@@ -1348,7 +1382,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rounds\"")
 			}
 		case "flag_lifetime":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.FlagLifetime = int32(v)
@@ -1360,7 +1394,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"flag_lifetime\"")
 			}
 		case "game_hardness":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Float64()
 				s.GameHardness = float64(v)
@@ -1372,7 +1406,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"game_hardness\"")
 			}
 		case "inflation":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Bool()
 				s.Inflation = bool(v)
@@ -1384,7 +1418,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"inflation\"")
 			}
 		case "volga_attacks_mode":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.VolgaAttacksMode = bool(v)
@@ -1396,7 +1430,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"volga_attacks_mode\"")
 			}
 		case "round_time":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.RoundTime = int32(v)
@@ -1408,7 +1442,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"round_time\"")
 			}
 		case "extra_checks":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.ExtraChecks = int32(v)
@@ -1420,7 +1454,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"extra_checks\"")
 			}
 		case "mode":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Mode.Decode(d); err != nil {
 					return err
@@ -1430,7 +1464,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"mode\"")
 			}
 		case "timezone":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Timezone = string(v)
@@ -1442,7 +1476,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"timezone\"")
 			}
 		case "start_time":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.StartTime = v
@@ -1464,7 +1498,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
