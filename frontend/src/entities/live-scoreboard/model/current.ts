@@ -72,10 +72,12 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
         if (comparison < 0) {
           return;
         }
+
         if (comparison === 0) {
           current.reconcile();
           return;
         }
+
         current.reconcile(frame);
       },
 
@@ -107,10 +109,12 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
           });
           return;
         }
+
         if (scoreboard.resetPending) {
           current.reset();
           return;
         }
+
         if (scoreboard.phase === "waiting") {
           set({
             frame: null,
@@ -119,6 +123,7 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
           });
           return;
         }
+
         if (!isNonnegativeSafeInteger(scoreboard.generation)) {
           set({
             frame: null,
@@ -131,9 +136,11 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
         if (frame && frame.generation !== scoreboard.generation) {
           frame = null;
         }
+
         if (pending && pending.generation < scoreboard.generation) {
           pending = null;
         }
+
         if (pending && pending.generation > scoreboard.generation) {
           frame = null;
           set({
@@ -157,6 +164,7 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
           });
           return;
         }
+
         if (scoreboard.phase === "unknown") {
           set({
             frame,
@@ -218,6 +226,7 @@ export const useCurrentScoreboardStore = create<CurrentScoreboardState>()(
         ) {
           return;
         }
+
         set({
           context: null,
           frame: null,
@@ -260,6 +269,7 @@ export function selectVisibleLiveScoreboardFrame(
   if (context.phase === "finished") {
     return frame;
   }
+
   if (
     (context.phase === "running" || context.phase === "paused") &&
     context.runtimeRound !== null &&
@@ -269,8 +279,10 @@ export function selectVisibleLiveScoreboardFrame(
   ) {
     return frame;
   }
+
   return null;
 }
+
 export function applyLiveScoreboardFrame(
   teams: ScoreboardTeam[],
   teamTasks: TeamTask[],
@@ -320,6 +332,7 @@ function isValidFrame(frame: LiveScoreboardFrame): boolean {
   ) {
     return false;
   }
+
   return frame.team_tasks.every((cell) => {
     return typeof cell.team_id === "string" &&
       typeof cell.task_id === "string" &&
@@ -357,10 +370,12 @@ function hasCompleteMatrix(
     if (!teamIds.has(cell.team_id) || !taskIds.has(cell.task_id)) {
       return false;
     }
+
     const key = cellKey(cell.team_id, cell.task_id);
     if (seen.has(key)) {
       return false;
     }
+
     seen.add(key);
   }
   return seen.size === expectedCount;
@@ -401,12 +416,15 @@ function compareVersions(first: FrameVersion, second: FrameVersion): number {
   if (first.generation !== second.generation) {
     return first.generation < second.generation ? -1 : 1
   }
+
   if (first.round !== second.round) {
     return first.round < second.round ? -1 : 1
   }
+
   if (first.revision !== second.revision) {
     return first.revision < second.revision ? -1 : 1
   }
+
   return 0;
 }
 

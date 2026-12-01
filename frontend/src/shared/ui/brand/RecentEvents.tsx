@@ -40,6 +40,7 @@ export function EventItem({
       </li>
     );
   }
+
   const attacker = teams?.find((team) => {
     return team.id === event.attackerId
   });
@@ -102,6 +103,7 @@ export function EventItem({
       </li>
     );
   }
+
   return (
     <li className="event-item event-item--full">
       <time dateTime={timestamp.toISOString()}>

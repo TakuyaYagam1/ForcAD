@@ -1,4 +1,5 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
+
 export const queryClient = new QueryClient();
 
 export function setQuerySnapshot<TData>(

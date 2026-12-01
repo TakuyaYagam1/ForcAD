@@ -9,6 +9,7 @@ export function parseRealtimeEvent(value: unknown): RealtimeEventMessage | null 
   }
 
   let decoded: unknown;
+
   try {
     decoded = JSON.parse(value);
   } catch {

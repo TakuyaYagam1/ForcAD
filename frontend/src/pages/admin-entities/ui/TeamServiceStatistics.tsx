@@ -40,6 +40,7 @@ export function TeamServiceStatistics({ teamId, serviceId }: {
         byService = new Map();
         byTeam.set(value.teamId, byService);
       }
+
       byService.set(value.taskId, value);
     }
     return byTeam;
@@ -48,6 +49,7 @@ export function TeamServiceStatistics({ teamId, serviceId }: {
   if (error === "stateUnavailable") {
     return <p role="alert">{t("statistics.scoreboardError")}</p>;
   }
+
   if (teams === null || services === null || teamTasks === null) {
     return (
       <>
@@ -58,6 +60,7 @@ export function TeamServiceStatistics({ teamId, serviceId }: {
       </>
     );
   }
+
   if (!visibleTeams.length || !visibleServices.length) {
     return <p role="status">{t("statistics.noPublishedStats")}</p>;
   }

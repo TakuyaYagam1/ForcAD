@@ -24,6 +24,7 @@ function outerHeight(element: HTMLElement): number {
   if (style.display === "none") {
     return 0;
   }
+
   return (
     element.offsetHeight +
     pixels(style.marginTop) +
@@ -126,6 +127,7 @@ export function useScoreboardViewport(
           page.style.setProperty("--scoreboard-row-height", rowHeight);
         }
       }
+
       const minimum = scroll
         ? (head?.offsetHeight ?? 0) + (firstRow?.offsetHeight ?? 0) + scrollbar
         : empty
@@ -164,6 +166,7 @@ export function useScoreboardViewport(
           elements.add(sibling);
         }
       }
+
       elements.forEach((element) => {
         return observer.observe(element)
       });
@@ -186,6 +189,7 @@ export function useScoreboardViewport(
       if (frame) {
         window.cancelAnimationFrame(frame);
       }
+
       observer.disconnect();
       mutations.disconnect();
       window.removeEventListener("resize", schedule);

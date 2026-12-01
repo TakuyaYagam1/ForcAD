@@ -30,6 +30,7 @@ export class ScoreboardRows extends Component<Props, object, RowPositions | null
     ) {
       return null;
     }
+
     const positions: RowPositions = new Map();
     const top = body.getBoundingClientRect().top;
     for (const row of body.rows) {
@@ -44,11 +45,13 @@ export class ScoreboardRows extends Component<Props, object, RowPositions | null
     if (!positions && previous.motionEpoch === this.props.motionEpoch) {
       return;
     }
+
     this.stopAnimations?.();
     const body = this.body.current;
     if (!positions || !body) {
       return;
     }
+
     const top = body.getBoundingClientRect().top;
     const moves: [HTMLTableRowElement, number][] = [];
     for (const row of body.rows) {
@@ -56,6 +59,7 @@ export class ScoreboardRows extends Component<Props, object, RowPositions | null
       if (oldTop === undefined) {
         continue;
       }
+
       const delta = oldTop - (row.getBoundingClientRect().top - top);
       if (Math.abs(delta) >= 1) {
         moves.push([row, delta]);
@@ -64,6 +68,7 @@ export class ScoreboardRows extends Component<Props, object, RowPositions | null
     if (moves.length === 0) {
       return;
     }
+
     const animations = moves.map(([row, delta]) => {
       return row.animate([{
         transform: `translateY(${delta}px)`

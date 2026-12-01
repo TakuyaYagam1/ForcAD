@@ -45,6 +45,10 @@ From the repository root, `make -C frontend dev` starts Vite. Its `/api` and `/a
 Use **New event** in the demo toolbar to advance one round and preview status, SLA, FP, and flag updates across the active scoreboard.
 Use **Shuffle ranks** to move every team to a new rank and change every active service status, without recording flag captures.
 
+In handwritten JS, TS, and TSX, ESLint separates an import block from the following statement and a finished `if`, `try`, or `switch` from the next statement. Consecutive imports can stay together. For steps the syntax doesn't distinguish (such as fetching a backup, naming it, and starting its download), add the blank lines by hand.
+
+Local `make -C frontend lint` applies ESLint layout fixes across `frontend/` before checking it. CI and `make -C frontend lint LINT_FORMAT=0` run without rewriting source files. Generated API code is checked but only its generator formats it.
+
 ## Tests
 
 From the repository root:

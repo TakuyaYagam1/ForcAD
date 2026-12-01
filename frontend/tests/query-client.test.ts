@@ -27,6 +27,7 @@ async function waitForIdle(client: QueryClient) {
     } else {
       idleTicks = 0;
     }
+
     if (idleTicks === 2) {
       return;
     }

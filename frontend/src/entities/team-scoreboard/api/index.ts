@@ -49,6 +49,7 @@ export function roundHistoryQueryOptions(
       if (rounds.size < TEAM_HISTORY_PAGE_SIZE || oldest === undefined || oldest <= 1 || oldest > through) {
         return undefined
       }
+
       return oldest - 1
     },
     // Completed snapshots are immutable within a game generation.

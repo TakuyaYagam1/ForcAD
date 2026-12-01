@@ -38,6 +38,7 @@ test("English is the default and Russian remains a supported preference", async 
   assert.equal(resolveLanguage("ru"), "ru");
   assert.equal(getLanguage(), "en");
   const status = STATUS_META_BY_CODE[101];
+
   try {
     await setLanguage("en");
     assert.equal(getLanguage(), "en");

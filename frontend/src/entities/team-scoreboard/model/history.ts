@@ -1,4 +1,5 @@
 import type { TeamTaskState } from "../api";
+
 export function groupHistoryByRound(
   states: TeamTaskState[],
   activeTaskIds: string[],
@@ -10,11 +11,13 @@ export function groupHistoryByRound(
     if (!active.has(state.taskId)) {
       continue;
     }
+
     const services =
       rounds.get(state.round) ?? new Map<string, TeamTaskState>();
     if (!services.has(state.taskId)) {
       services.set(state.taskId, state);
     }
+
     rounds.set(state.round, services);
   }
   return [...rounds]

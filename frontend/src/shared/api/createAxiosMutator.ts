@@ -24,9 +24,11 @@ export function createAxiosMutator(api: AxiosInstance, http: AxiosInstance) {
     if (csrfToken) {
       return csrfToken;
     }
+
     if (pendingToken) {
       return pendingToken;
     }
+
     const version = sessionVersion;
     const request = api.request({
       url: "/admin/status/",
@@ -37,10 +39,12 @@ export function createAxiosMutator(api: AxiosInstance, http: AxiosInstance) {
         if (version !== sessionVersion) {
           throw new Error("Administrator session changed; try again");
         }
+
         csrfToken = rememberToken(data);
         if (!csrfToken) {
           throw new Error("Administrator session has no CSRF token; sign in again");
         }
+
         return csrfToken;
       }).finally(() => {
         if (pendingToken === request) {
@@ -77,9 +81,11 @@ export function createAxiosMutator(api: AxiosInstance, http: AxiosInstance) {
     if (admin && merged.baseURL && merged.baseURL !== api.defaults?.baseURL) {
       throw new Error("Administrative requests must use the configured same-origin API");
     }
+
     if (admin && mutation && !login) {
       headers.set("X-CSRF-Token", await sessionToken());
     }
+
     const request = {
       ...merged,
       url
@@ -87,25 +93,31 @@ export function createAxiosMutator(api: AxiosInstance, http: AxiosInstance) {
     if (suppliedCSRF || (admin && mutation && !login)) {
       request.headers = headers;
     }
+
     if (login) {
       forgetToken();
     }
+
     const version = sessionVersion;
+
     try {
       const { data } = await instance.request<T>(request);
       if (version === sessionVersion) {
         if (login || status) {
           csrfToken = rememberToken(data);
         }
+
         if (logout) {
           forgetToken();
         }
       }
+
       return data;
     } catch (error) {
       if (admin && version === sessionVersion && [401, 403].includes((error as AxiosError).response?.status ?? 0)) {
         forgetToken();
       }
+
       // Never retry a mutation automatically: its side effects may have committed.
       throw error;
     }
@@ -113,4 +125,5 @@ export function createAxiosMutator(api: AxiosInstance, http: AxiosInstance) {
 }
 
 export type ErrorType<Error> = AxiosError<Error>;
+
 export type BodyType<Body> = Body;

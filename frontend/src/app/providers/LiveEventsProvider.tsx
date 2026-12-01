@@ -31,6 +31,7 @@ async function getEventPage(after?: string): Promise<PublicEventRecord[] | null>
     if (after && axios.isAxiosError(error) && error.response?.status === 400) {
       return null;
     }
+
     throw error;
   }
 }
@@ -67,38 +68,46 @@ export function LiveEventsProvider({ children }: {
       const isCurrent = () => {
         return active && revision === feedRevision
       };
+
       try {
         const cursor = useLiveScoreboardStore.getState().events[0]?.id;
         const latest = await getEventPage();
         if (!isCurrent() || !latest) {
           return;
         }
+
         useLiveScoreboardStore.getState().hydrateEvents(latest);
         if (!cursor) {
           return;
         }
+
         let after = cursor;
         for (let page = 0; page < maximumCatchUpPages; page += 1) {
           const events = await getEventPage(after);
           if (!isCurrent()) {
             return;
           }
+
           if (events === null) {
             useLiveScoreboardStore.getState().clear();
             const reset = await getEventPage();
             if (isCurrent() && reset) {
               useLiveScoreboardStore.getState().hydrateEvents(reset);
             }
+
             return;
           }
+
           useLiveScoreboardStore.getState().hydrateEvents(events);
           if (events.length < eventPageSize) {
             return;
           }
+
           const newest = events.at(-1)?.id;
           if (!newest || newest === after) {
             return;
           }
+
           after = newest;
         }
       } catch {
@@ -145,6 +154,7 @@ export function LiveEventsProvider({ children }: {
     if (socket.connected) {
       onReady();
     }
+
     const unsubscribeScoreboard = useScoreboardStore.subscribe((state, previous) => {
       updateCurrentScoreboard();
       if (state.generation !== previous.generation && socket.connected) {

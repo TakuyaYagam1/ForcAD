@@ -84,6 +84,7 @@ export class EventSocket {
     if (this.socket) {
       return this;
     }
+
     if (this.reconnectTimer !== undefined) {
       this.cancel(this.reconnectTimer);
       this.reconnectTimer = undefined;
@@ -118,10 +119,12 @@ export class EventSocket {
     if (socket) {
       socket.close(1000, "Client disconnected");
     }
+
     if (this.isConnected) {
       this.isConnected = false;
       this.dispatch("disconnect");
     }
+
     return this;
   }
 
@@ -157,6 +160,7 @@ export class EventSocket {
     if (this.socket !== socket) {
       return;
     }
+
     const message = this.options.parseMessage(event.data);
     if (message) {
       this.dispatch(message.type, message.payload);
@@ -173,11 +177,13 @@ export class EventSocket {
     if (this.socket !== socket) {
       return;
     }
+
     this.socket = null;
     if (this.isConnected) {
       this.isConnected = false;
       this.dispatch("disconnect");
     }
+
     if (!this.manuallyDisconnected) {
       this.scheduleReconnect();
     }
@@ -207,6 +213,7 @@ export class EventSocket {
     if (!handlers) {
       return;
     }
+
     for (const handler of handlers) {
       if (payload === undefined) {
         handler();

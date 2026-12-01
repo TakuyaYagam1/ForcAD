@@ -94,6 +94,7 @@ export async function observeCSP(page: Page): Promise<CSPViolation[]> {
         blocked = new URL(event.blockedURI).origin === location.origin
           ? "same-origin-url" : "other-url";
       }
+
       let source = "<document-or-unknown>";
       if (event.sourceFile) {
         try {
@@ -103,6 +104,7 @@ export async function observeCSP(page: Page): Promise<CSPViolation[]> {
           }
         } catch { /* Never emit unparsed URLs or script contents. */ }
       }
+
       // No URLs, query strings, script samples or response contents leave the page.
       void report({
         directive: event.effectiveDirective,
@@ -137,11 +139,13 @@ export async function readAdminCredentials(): Promise<AdminCredentials> {
   }
 
   let contents: string;
+
   try {
     const file = await stat(envFile);
     if (!file.isFile() || (file.mode & 0o077) !== 0) {
       throw new Error("Admin env file permissions are not private.");
     }
+
     contents = await readFile(envFile, "utf8");
   } catch {
     throw new Error("Could not read a private generated admin env file.");
@@ -152,10 +156,12 @@ export async function readAdminCredentials(): Promise<AdminCredentials> {
     if (!line || line.startsWith("#")) {
       continue;
     }
+
     const separator = line.indexOf("=");
     if (separator < 0) {
       continue;
     }
+
     values.set(line.slice(0, separator), line.slice(separator + 1));
   }
 
@@ -164,6 +170,7 @@ export async function readAdminCredentials(): Promise<AdminCredentials> {
   if (!username || !password) {
     throw new Error("The generated admin env file must define both admin credentials.");
   }
+
   return {
     username,
     password
@@ -213,6 +220,7 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
       if (!clientSocket) {
         throw new Error("The public WebSocket is not connected.");
       }
+
       clientSocket.send(JSON.stringify({
         type: "update_scoreboard",
         payload: {
@@ -244,6 +252,7 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
       });
       return;
     }
+
     // Chromium's offline mode alone leaves existing sockets open.
     const server = socket.connectToServer();
     active = [socket, server];
@@ -252,22 +261,27 @@ export async function observePublicStream(page: Page): Promise<PublicStreamObser
     server.onMessage((payload) => {
       const frame = typeof payload === "string" ? payload : payload.toString("utf8");
       let event: ScoreboardEvent;
+
       try {
         event = JSON.parse(frame) as ScoreboardEvent;
       } catch {
         socket.send(payload);
         return;
       }
+
       if (suppressUpdate && event.type === "update_scoreboard") {
         return;
       }
+
       if (event.type !== "init_scoreboard") {
         socket.send(payload);
         return;
       }
+
       if (suppressInit) {
         return;
       }
+
       socket.send(payload);
       const phase = event.payload?.data?.runtime?.phase;
       if (typeof phase === "string") {
@@ -304,6 +318,7 @@ export async function currentRuntime(page: Page): Promise<RuntimeStatus> {
     if (!response.ok) {
       throw new Error("Could not read game runtime status.");
     }
+
     return (await response.json()) as RuntimeStatus;
   });
 }

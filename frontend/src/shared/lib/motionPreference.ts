@@ -19,6 +19,7 @@ export function watchMotionDisable(
     if (!active) {
       return;
     }
+
     active = false;
     preference.removeEventListener("change", checkPreference);
     document.removeEventListener("visibilitychange", checkPreference);

@@ -43,12 +43,14 @@ const transformForHttpClient = defineTransformer((spec) => {
         if (!response || typeof response !== "object" || Array.isArray(response)) {
           continue;
         }
+
         const reference = (response as {
           $ref?: unknown
         }).$ref;
         if (typeof reference !== "string") {
           continue;
         }
+
         const responseName = reference.match(
           /^#\/components\/responses\/([^/]+)$/,
         )?.[1];

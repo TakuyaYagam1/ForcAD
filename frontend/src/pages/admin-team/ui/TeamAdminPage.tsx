@@ -145,6 +145,7 @@ export function TeamAdminPage({ mode }: TeamAdminPageProps) {
         if (!isCreate || currentTeam.kind === value) {
           return currentTeam;
         }
+
         if (value === "npc") {
           playerDraft.current = currentTeam;
           return {
@@ -157,12 +158,14 @@ export function TeamAdminPage({ mode }: TeamAdminPageProps) {
             active: true
           };
         }
+
         if (value === "player") {
           return playerDraft.current ?? {
             ...currentTeam,
             kind: "player"
           };
         }
+
         return currentTeam;
       }
 

@@ -24,6 +24,7 @@ interface ServiceValue {
   stolen: number;
   lost: number;
 }
+
 export function ServiceCell({
   value,
   name,
@@ -74,6 +75,7 @@ export function ServiceCell({
     if (motionEpoch === null || before.motionEpoch !== motionEpoch) {
       return;
     }
+
     const colorChanged = before.color !== undefined && color !== undefined && before.color !== color;
     const slaChanged = before.slaPoints !== undefined && slaPoints !== undefined && before.slaPoints !== slaPoints;
     const flagsChanged = before.stolen !== undefined && stolen !== undefined &&
@@ -81,10 +83,12 @@ export function ServiceCell({
     if (!colorChanged && !slaChanged && !flagsChanged) {
       return;
     }
+
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!isMotionAllowed(preference) || document.documentElement.dataset.motion === "off") {
       return;
     }
+
     const animations: Animation[] = [];
     if (colorChanged && cellRef.current) {
       animations.push(cellRef.current.animate(
@@ -99,6 +103,7 @@ export function ServiceCell({
         },
       ));
     }
+
     const pulse = (element: HTMLElement | null) => {
       if (element) {
         animations.push(element.animate(
@@ -117,9 +122,11 @@ export function ServiceCell({
     if (slaChanged) {
       pulse(slaRef.current);
     }
+
     if (flagsChanged) {
       pulse(flagsRef.current);
     }
+
     const stop = () => {
       stopWatching();
       for (const animation of animations) {

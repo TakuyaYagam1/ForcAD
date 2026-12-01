@@ -69,6 +69,7 @@ test("live notification uses names from an already loaded scoreboard", () => {
   if (named.kind === "admin_message") {
     return;
   }
+
   assert.equal(named.attackerName, "Red team");
   assert.equal(named.victimName, "Blue team");
   assert.equal(named.taskName, "Web");

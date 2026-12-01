@@ -28,6 +28,7 @@ export function getCombinedSlaPercent(
     if (!Number.isSafeInteger(cell.checks) || cell.checks <= 0) {
       continue;
     }
+
     checks += cell.checks;
     if (Number.isSafeInteger(cell.checksPassed)) {
       checksPassed += Math.min(cell.checks, Math.max(0, cell.checksPassed));

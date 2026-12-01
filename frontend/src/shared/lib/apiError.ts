@@ -15,6 +15,7 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
         ns: "admin"
       });
     }
+
     if (status === 404) {
       return i18n.t("errors.recordNotFound", {
         ns: "admin"
@@ -31,5 +32,6 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return data.error;
     }
   }
+
   return fallback;
 }

@@ -134,6 +134,7 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
 
         let pathname: string;
         let decodedPathname: string;
+
         try {
           pathname = new URL(request.url, "http://vite.local").pathname;
           decodedPathname = decodeURIComponent(pathname);
@@ -166,12 +167,14 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
 
         const encodedFile = pathname.slice("/team-logos/".length);
         let logoFile: string;
+
         try {
           if (!encodedFile || encodedFile.includes("/")) {
             response.statusCode = 404;
             response.end("Not found");
             return;
           }
+
           logoFile = decodeURIComponent(encodedFile);
         } catch {
           response.statusCode = 404;
@@ -195,6 +198,7 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
           response.end("Not found");
           return;
         }
+
         const extension = logoFile.slice(logoFile.lastIndexOf(".") + 1).toLowerCase();
         const contentType = {
           png: "image/png",
@@ -209,6 +213,7 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
           response.end("Not found");
           return;
         }
+
         response.setHeader("Content-Type", contentType);
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("X-Content-Type-Options", "nosniff");
@@ -218,6 +223,7 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
             "default-src 'none'; style-src 'unsafe-inline'; sandbox",
           );
         }
+
         if (request.method === "HEAD") {
           response.end();
           return;
@@ -229,6 +235,7 @@ export function createPublicAssetsPlugin(publicDirectory: string): Plugin {
             response.destroy(error);
             return;
           }
+
           response.statusCode = error.code === "ENOENT" ? 404 : 500;
           response.end();
         });

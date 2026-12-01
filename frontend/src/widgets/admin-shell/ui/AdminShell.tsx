@@ -36,7 +36,9 @@ export function AdminShell({ children, headerProgress }: AdminShellProps) {
     if (logoutPending) {
       return;
     }
+
     setLogoutPending(true);
+
     try {
       await logout();
       navigate("/admin/login", {

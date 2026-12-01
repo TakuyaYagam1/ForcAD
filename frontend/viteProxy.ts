@@ -6,6 +6,7 @@ function parseHttpUrl(value: string): URL | undefined {
     if (url.protocol !== "http:" && url.protocol !== "https:") {
       return undefined;
     }
+
     return url;
   } catch {
     return undefined;
@@ -24,6 +25,7 @@ function parseOrigin(value: string): URL | undefined {
   ) {
     return undefined;
   }
+
   return url;
 }
 

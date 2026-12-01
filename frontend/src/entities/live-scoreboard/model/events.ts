@@ -42,6 +42,7 @@ export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | nu
   if (!event.id || !Number.isFinite(ts)) {
     return null;
   }
+
   if (event.kind === "admin_message") {
     return {
       id: event.id,
@@ -52,6 +53,7 @@ export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | nu
       author: event.author,
     };
   }
+
   if (
     event.kind !== "flag_stolen" ||
     !event.attacker_id ||
@@ -60,6 +62,7 @@ export function publicEventToLiveEvent(event: PublicEventRecord): LiveEvent | nu
   ) {
     return null;
   }
+
   return {
     id: event.id,
     ts,
@@ -107,6 +110,7 @@ export function resolveEventNames(
   if (event.kind === "admin_message") {
     return event;
   }
+
   return {
     ...event,
     attackerName:
@@ -147,6 +151,7 @@ export function mergeLiveEvents(current: LiveEvent[], incoming: LiveEvent[]): Li
       });
       continue;
     }
+
     byID.set(event.id, event);
   }
   return [...byID.values()]

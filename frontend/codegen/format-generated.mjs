@@ -32,6 +32,7 @@ export async function formatGeneratedSource(source) {
     const message = result.messages[0]
     throw new Error(`Generated client style: ${message.ruleId}: ${message.message}`)
   }
+
   return (result.output ?? canonical).trimEnd() + '\n'
 }
 
@@ -39,10 +40,12 @@ export async function formatGeneratedClient(paths) {
   if (!Array.isArray(paths)) {
     throw new TypeError('Expected generated paths')
   }
+
   for (const filename of paths) {
     if (typeof filename !== 'string' || !filename.endsWith('.ts')) {
       continue
     }
+
     const source = await readFile(filename, 'utf8')
     await writeFile(filename, await formatGeneratedSource(source))
   }

@@ -218,6 +218,7 @@ function publishState() {
 function rememberSession(value: boolean) {
   isLoggedIn = value;
   demoCsrfToken = value ? randomHex(32) : "";
+
   try {
     if (value) {
       sessionStorage.setItem(DEMO_SESSION_STORAGE_KEY, "on");
@@ -343,9 +344,11 @@ function recordSnapshot(
       if (entry.round !== snapshotRound) {
         break;
       }
+
       previousSnapshots.set(`${entry.team_id}:${entry.task_id}`, entry);
     }
   }
+
   const now = Math.floor(Date.now() / 1000);
   const snapshots = rawTeamTasks.map((teamTask) => {
     const key = `${teamTask.team_id}:${teamTask.task_id}`;
@@ -384,6 +387,7 @@ function shuffleDemoScores(cells: readonly RawTeamTask[]) {
   if (ranked.length < 2) {
     return;
   }
+
   const order = ranked.map(({ id }) => {
     return id
   });
@@ -422,6 +426,7 @@ function demoRoundCaptures(
   if (participantTeams.length < 2) {
     return [];
   }
+
   return participantTasks.flatMap((task, serviceIndex) => {
     const span = participantTeams.length - 1;
     const offset = 1 + ((round - DEMO_INITIAL_ROUND + serviceIndex) % span + span) % span;
@@ -442,6 +447,7 @@ export function simulateDemoCapture(reorder = false) {
   if (phase !== "running") {
     return;
   }
+
   const participantTeams = getParticipantTeams().filter((team) => {
     return team.kind !== "npc"
   });
@@ -449,6 +455,7 @@ export function simulateDemoCapture(reorder = false) {
   if (!participantTeams.length || !participantTasks.length) {
     return;
   }
+
   const teamNames = new Map(participantTeams.map(({ id, name }) => {
     return [id, name]
   }));
@@ -468,6 +475,7 @@ export function simulateDemoCapture(reorder = false) {
       cell.stolen += capturesForCell.stolen;
       cell.lost += capturesForCell.lost;
     }
+
     cell.status = cell.status === STATUS_OK ? DEMO_FAILED_STATUSES[(round + index) % DEMO_FAILED_STATUSES.length] : STATUS_OK;
     cell.checks += 1;
     cell.checks_passed += Number(cell.status === STATUS_OK);
@@ -475,6 +483,7 @@ export function simulateDemoCapture(reorder = false) {
   if (reorder) {
     shuffleDemoScores(activeCells);
   }
+
   pausedSeconds = 0;
   refreshGameQueries();
   roundStart = currentRoundStart;
@@ -558,9 +567,11 @@ function readBody(config: InternalAxiosRequestConfig): Record<string, unknown> {
       fail(config, 400, "Invalid demo request data");
     }
   }
+
   if (data && typeof data === "object" && !Array.isArray(data)) {
     return data as Record<string, unknown>;
   }
+
   return {};
 }
 
@@ -583,6 +594,7 @@ function addMissingCells() {
       if (existingCells.has(cellKey)) {
         continue;
       }
+
       rawTeamTasks.push({
         team_id: team.id!,
         task_id: task.id!,
@@ -610,6 +622,7 @@ function demoLogs(teamId: string, taskId: string): TeamTaskLogEntry[] {
     if (entry.team_id !== teamId || entry.task_id !== taskId) {
       continue;
     }
+
     entries.push(entry);
     if (entries.length > DEMO_ADMIN_LOG_LIMIT) {
       break;
@@ -659,12 +672,15 @@ function handleClientRequest(
   if (requestPath === "/client/status") {
     return makeResponse(config, getRuntime());
   }
+
   if (requestPath === "/client/config") {
     return makeResponse(config, getDemoConfig());
   }
+
   if (requestPath === "/client/scoreboard") {
     return makeResponse(config, getDemoScoreboard());
   }
+
   if (requestPath === "/client/first-blood") {
     const pinned = [...demoFirstBlood.values()].sort((a, b) => {
       return a.ts - b.ts || a.id.localeCompare(b.id);
@@ -684,9 +700,11 @@ function handleClientRequest(
     });
     return makeResponse(config, pinned);
   }
+
   if (requestPath === "/client/teams") {
     return makeResponse(config, getParticipantTeams());
   }
+
   if (requestPath === "/client/tasks") {
     return makeResponse(config, getParticipantTasks());
   }
@@ -695,6 +713,7 @@ function handleClientRequest(
   if (!teamHistoryMatch) {
     return;
   }
+
   const teamId = teamHistoryMatch[1]!.toLowerCase();
 
   const params = config.params as
@@ -707,6 +726,7 @@ function handleClientRequest(
   if (taskIdValue !== undefined && !UUID_PATTERN.test(taskIdValue)) {
     fail(config, 400, "Invalid team history task ID");
   }
+
   const taskId = taskIdValue?.toLowerCase();
   const throughRound = params?.through_round;
   if (
@@ -728,19 +748,23 @@ function handleClientRequest(
     if (entry.round <= 0 || entry.round > latestPublishedRound) {
       continue;
     }
+
     const matchesTeam = entry.team_id === teamId;
     const matchesScope = matchesTeam &&
       (taskId === undefined || entry.task_id === taskId);
     if ((taskId !== undefined || throughRound !== undefined) && !matchesScope) {
       continue;
     }
+
     if (entry.round !== previousRound) {
       if (includedRounds >= TEAM_HISTORY_PAGE_SIZE) {
         break;
       }
+
       previousRound = entry.round;
       includedRounds += 1;
     }
+
     if (matchesScope) {
       history.push(withDemoCheckerMessage(entry));
     }
@@ -758,39 +782,47 @@ function handleAdminSessionRequest(
     if (method !== "POST") {
       fail(config, 405, "Sign-in requires POST");
     }
+
     if (
       body.username !== DEMO_ADMIN_USERNAME ||
       body.password !== DEMO_ADMIN_PASSWORD
     ) {
       fail(config, 403, "Use demo as both the username and password");
     }
+
     rememberSession(true);
     if (!isLoggedIn) {
       fail(config, 403, "No active demo session");
     }
+
     return makeResponse(config, {
       status: "ok",
       username: DEMO_ADMIN_USERNAME,
       csrf_token: demoCsrfToken
     });
   }
+
   if (requestPath === "/admin/status") {
     if (method !== "GET") {
       fail(config, 405, "Session checks require GET");
     }
+
     if (!isLoggedIn) {
       fail(config, 403, "No active demo session");
     }
+
     return makeResponse(config, {
       username: DEMO_ADMIN_USERNAME,
       status: "ok",
       csrf_token: demoCsrfToken,
     });
   }
+
   if (requestPath === "/admin/logout") {
     if (method !== "POST") {
       fail(config, 405, "Sign-out requires POST");
     }
+
     rememberSession(false);
     return makeResponse(config, {
       status: "ok"
@@ -816,6 +848,7 @@ function handleGameSettingsRequest(
   if (requestPath !== "/admin/game/config") {
     return;
   }
+
   if (method === "GET") {
     return makeResponse(config, {
       config: getDemoConfig(),
@@ -823,30 +856,37 @@ function handleGameSettingsRequest(
       extra_checks: demoGameSettings.extra_checks,
     });
   }
+
   if (method !== "PUT") {
     fail(config, 405, "Game settings require PUT");
   }
+
   const parsed = AdminGameSettingsUpdate.safeParse(body);
   if (!parsed.success) {
     fail(config, 400, "Invalid game settings");
   }
+
   const next = parsed.data;
   if (next.game_hardness <= 1 || (next.mode !== "classic" && next.extra_checks > 0)) {
     fail(config, 400, "Invalid game settings");
   }
+
   try {
     if (next.timezone === "Local") {
       fail(config, 400, "Invalid timezone");
     }
+
     new Intl.DateTimeFormat("en", {
       timeZone: next.timezone
     });
   } catch {
     fail(config, 400, "Invalid timezone");
   }
+
   if (next.generation !== generation || phase === "finished") {
     fail(config, 409, "Game session has changed");
   }
+
   const changedRules =
     next.flag_lifetime !== demoGameSettings.flag_lifetime ||
     next.game_hardness !== demoGameSettings.game_hardness ||
@@ -859,9 +899,11 @@ function handleGameSettingsRequest(
   if (phase !== "waiting" && changedRules) {
     fail(config, 409, "Only the round limit and duration can change after game start");
   }
+
   if (phase !== "waiting" && next.rounds !== null && next.rounds <= round) {
     fail(config, 409, "Round limit must exceed the current round");
   }
+
   demoGameSettings = {
     rounds: next.rounds,
     flag_lifetime: next.flag_lifetime,
@@ -892,6 +934,7 @@ function handleBulkStateRequest(
   if (!match) {
     return;
   }
+
   const activate = match[2] === "activate";
   if (method !== "POST") {
     fail(
@@ -902,14 +945,17 @@ function handleBulkStateRequest(
         : "Batch deactivation requires POST",
     );
   }
+
   const parsed = AdminBulkDeactivateRequest.safeParse(body);
   if (!parsed.success) {
     fail(config, 400, "Batch must contain 1–100 unique IDs");
   }
+
   const requestedIds = new Set(parsed.data.ids);
   if (requestedIds.size !== parsed.data.ids.length) {
     fail(config, 400, "Batch must contain 1–100 unique IDs");
   }
+
   const collection = match[1] === "teams" ? teams : tasks;
   const collectionIds = new Set(collection.flatMap((record) => {
     return record.id === null ? [] : [record.id]
@@ -919,6 +965,7 @@ function handleBulkStateRequest(
   })) {
     fail(config, 404, "Record not found");
   }
+
   let changed = 0;
   for (const record of collection) {
     if (
@@ -934,6 +981,7 @@ function handleBulkStateRequest(
     addMissingCells();
     publishState();
   }
+
   return makeResponse(
     config,
     activate
@@ -960,15 +1008,18 @@ function handleGameActionRequest(
   if (method !== "POST") {
     fail(config, 405, "Game controls require POST");
   }
+
   if (
     (gameAction === "finish" || gameAction === "start_final") &&
     body.confirm !== true
   ) {
     fail(config, 400, "Game action confirmation is required");
   }
+
   if (body.generation !== undefined && body.generation !== generation) {
     fail(config, 409, "Game session has changed");
   }
+
   if (phase === "finished" && gameAction !== "finish") {
     fail(config, 409, "Game has already finished");
   }
@@ -981,11 +1032,13 @@ function handleGameActionRequest(
     if (phase !== "waiting") {
       fail(config, 409, "Game cannot be started in its current state");
     }
+
     const scheduledStartIsFuture =
       new Date(scheduledStart).getTime() > Date.now();
     if (gameAction === "start_practice" && !scheduledStartIsFuture) {
       fail(config, 409, "The scheduled start has arrived; rehearsal cannot start");
     }
+
     practice = gameAction !== "start_final" && scheduledStartIsFuture;
     generation += 1;
     phase = "running";
@@ -1001,6 +1054,7 @@ function handleGameActionRequest(
     if (pausedAt !== null) {
       pausedSeconds += Date.now() / 1000 - pausedAt;
     }
+
     pausedAt = null;
     phase = "running";
   } else {
@@ -1034,15 +1088,19 @@ function handleAdminEntityRequest(
     if (recordId === null) {
       return makeResponse(config, collection);
     }
+
     if (!existingRecord) {
       fail(config, 404, "Record not found");
     }
+
     return makeResponse(config, existingRecord);
   }
+
   if (method === "DELETE") {
     if (!existingRecord) {
       fail(config, 404, "Record not found");
     }
+
     existingRecord.active = false;
     addMissingCells();
     publishState();
@@ -1050,9 +1108,11 @@ function handleAdminEntityRequest(
       status: "ok"
     });
   }
+
   if (method !== "POST" && method !== "PUT") {
     fail(config, 405, "Action is not supported in demo mode");
   }
+
   if (method === "PUT" && !existingRecord) {
     fail(config, 404, "Record not found");
   }
@@ -1070,10 +1130,12 @@ function handleAdminEntityRequest(
     if (method === "POST") {
       savedTeam.token = randomHex(8);
     }
+
     const validationError = validateTeam(savedTeam, method === "POST");
     if (validationError) {
       fail(config, 400, validationError);
     }
+
     const tokenAlreadyExists = teams.some(
       (team) => {
         return team.id !== nextId && team.token === savedTeam.token
@@ -1082,6 +1144,7 @@ function handleAdminEntityRequest(
     if (tokenAlreadyExists) {
       fail(config, 409, "Token is already used by another team");
     }
+
     savedTeam.name = savedTeam.name.trim();
     savedTeam.ip = savedTeam.ip.trim();
     teams = [...teams.filter((team) => {
@@ -1099,6 +1162,7 @@ function handleAdminEntityRequest(
     if (validationError) {
       fail(config, 400, validationError);
     }
+
     tasks = [...tasks.filter((task) => {
       return task.id !== nextId
     }), savedTask];
@@ -1116,6 +1180,7 @@ function demoCheckerStats(config: InternalAxiosRequestConfig): DemoResponse {
   if (!parsed.success) {
     fail(config, 400, "Expected a team ID and a round of -1 or greater");
   }
+
   const { team_id, round: requestedRound } = parsed.data;
   const active = teams.some((team) => {
     return team.active && team.id === team_id
@@ -1148,6 +1213,7 @@ function demoCheckerStats(config: InternalAxiosRequestConfig): DemoResponse {
       }
     }
   }
+
   return makeResponse(config, result);
 }
 
@@ -1250,6 +1316,7 @@ const demoAdapter: AxiosAdapter = async (config) => {
     if (method !== "GET") {
       fail(config, 405, "Checker statistics require GET");
     }
+
     return demoCheckerStats(config);
   }
 
@@ -1267,6 +1334,7 @@ export function installDemoData() {
   } catch {
     isLoggedIn = false;
   }
+
   demoCsrfToken = isLoggedIn ? randomHex(32) : "";
   api.defaults.adapter = demoAdapter;
   http.defaults.adapter = demoAdapter;

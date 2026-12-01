@@ -14,6 +14,7 @@ test("browser schemas validate without attempting dynamic code generation", asyn
       throw new Error("Dynamic code generation is disabled in this fixture");
     },
   });
+
   try {
     await import("../src/shared/lib/schemaRuntime.ts");
     const { AdminSession } = await import("../src/shared/api/generated/schemas/admin/adminSession.zod.ts");

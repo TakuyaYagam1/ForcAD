@@ -1,5 +1,6 @@
 PNPM ?= pnpm
 PYTHON ?= python3
+LINT_FORMAT ?= $(if $(filter true 1,$(CI)),0,1)
 
 .PHONY: sync sync-codegen build dev generate oapi-generate lint typecheck test e2e
 
@@ -19,6 +20,9 @@ generate oapi-generate:
 	$(PNPM) generate:api
 
 lint:
+ifeq ($(LINT_FORMAT),1)
+	$(PNPM) exec eslint --fix --fix-type layout --ignore-pattern 'src/shared/api/generated/**' .
+endif
 	$(PNPM) lint
 	$(MAKE) typecheck
 

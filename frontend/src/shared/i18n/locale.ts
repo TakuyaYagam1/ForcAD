@@ -1,7 +1,9 @@
 export const LANGUAGES = ["ru", "en"] as const;
+
 export type Language = (typeof LANGUAGES)[number];
 
 export const LANGUAGE_STORAGE_KEY = "forcad-language";
+
 export const DEFAULT_LANGUAGE: Language = "en";
 
 export function resolveLanguage(value: unknown): Language {

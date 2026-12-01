@@ -112,6 +112,7 @@ test("demo history includes every completed round with its seed captures", () =>
       };
       totalsByCell.set(key, totals);
     }
+
     return totals;
   };
 

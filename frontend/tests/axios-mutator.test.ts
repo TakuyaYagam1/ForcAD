@@ -187,6 +187,7 @@ test("403 clears cached token without replaying a mutation", async () => {
         csrf_token: fail ? firstToken : secondToken
       };
     }
+
     if (fail) {
       throw {
         response: {
@@ -194,6 +195,7 @@ test("403 clears cached token without replaying a mutation", async () => {
         }
       };
     }
+
     return {
       status: "ok"
     };

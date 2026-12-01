@@ -8,6 +8,7 @@ test("team creation and edits show distinct confirmation after navigation", asyn
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   let team: Record<string, unknown> | null = null;
+
   try {
     await loginAsAdmin(page, await readAdminCredentials());
     await page.route("**/api/v1/admin/teams/", async (route) => {
@@ -15,6 +16,7 @@ test("team creation and edits show distinct confirmation after navigation", asyn
         await route.continue();
         return;
       }
+
       team = {
         ...route.request().postDataJSON(),
         id: teamId,
@@ -31,6 +33,7 @@ test("team creation and edits show distinct confirmation after navigation", asyn
           id: teamId
         };
       }
+
       await route.fulfill({
         json: team
       });
@@ -86,6 +89,7 @@ test("service creation and edits show distinct confirmation after navigation", a
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   let task: Record<string, unknown> | null = null;
+
   try {
     await loginAsAdmin(page, await readAdminCredentials());
     await page.route("**/api/v1/admin/tasks/", async (route) => {
@@ -93,6 +97,7 @@ test("service creation and edits show distinct confirmation after navigation", a
         await route.continue();
         return;
       }
+
       task = {
         ...route.request().postDataJSON(),
         id: taskId
@@ -108,6 +113,7 @@ test("service creation and edits show distinct confirmation after navigation", a
           id: taskId
         };
       }
+
       await route.fulfill({
         json: task
       });

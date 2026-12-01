@@ -181,6 +181,7 @@ test("unsupported saved language falls back to English", async ({ browser }) => 
     return localStorage.setItem("forcad-language", "de")
   });
   const page = await context.newPage();
+
   try {
     await page.goto("/");
     await expect(page.getByRole("heading", {

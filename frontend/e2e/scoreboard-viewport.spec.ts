@@ -267,6 +267,7 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
         if (style.visibility !== "visible") {
           return 0
         }
+
         const color = style.color.match(/[\d.]+/g)!.map(Number);
         const alpha = color[3] ?? 1;
         const foreground = color.slice(0, 3).map((channel, index) => {

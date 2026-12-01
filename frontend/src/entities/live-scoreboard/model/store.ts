@@ -12,6 +12,7 @@ import {
 } from "./events";
 
 export type { LiveEvent } from "./events";
+
 export type { FlagNotification as FlagNotificationPayload } from "./events";
 
 interface LiveScoreboardState {
@@ -65,6 +66,7 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
         if ((payload.generation ?? currentGeneration) !== currentGeneration) {
           return;
         }
+
         const event = resolveEventNames(notificationToLiveEvent(payload), teams, tasks);
         set((state) => {
           return {
@@ -83,9 +85,11 @@ useScoreboardStore.subscribe((state, previous) => {
     useLiveScoreboardStore.getState().clear();
     return;
   }
+
   if (state.teams === previous.teams && state.tasks === previous.tasks) {
     return;
   }
+
   useLiveScoreboardStore.setState((current) => {
     return {
       events: current.events.map((event) => {

@@ -270,6 +270,7 @@ test("desktop capture headers fit on one line and align with their values", asyn
       if (!(table instanceof HTMLTableElement)) {
         throw new Error("Expected round history table");
       }
+
       const viewport = table.parentElement!;
       viewport.scrollLeft = viewport.scrollWidth;
       const rail = viewport.getBoundingClientRect().left + viewport.clientWidth;
@@ -408,11 +409,13 @@ test("scrolling a 140-round game reaches the first published result", async ({ p
         json: game,
       });
     }
+
     if (url.pathname === "/api/v1/client/status/") {
       return route.fulfill({
         json: game.runtime,
       });
     }
+
     if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
       const through = Number(url.searchParams.get("through_round") ?? 140);
       requestedRounds.push(through);
@@ -426,6 +429,7 @@ test("scrolling a 140-round game reaches the first published result", async ({ p
         json: rounds,
       });
     }
+
     return route.abort();
   });
 
@@ -488,11 +492,13 @@ test("service history shows the latest published snapshots for the selected task
           json: activeScoreboard,
         });
       }
+
       if (url.pathname === "/api/v1/client/status/") {
         return route.fulfill({
           json: activeScoreboard.runtime,
         });
       }
+
       if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
         historyRequests.push({
           task: url.searchParams.get("task_id"),

@@ -20,9 +20,11 @@ export function useAnimatedScore<T extends HTMLElement>(
     if (!element) {
       return;
     }
+
     if (from === target) {
       return;
     }
+
     const render = (value: number | null) => {
       displayed.current = value;
       element.textContent = value === null ? "-" : formatScore(value);
@@ -35,6 +37,7 @@ export function useAnimatedScore<T extends HTMLElement>(
       render(target);
       return;
     }
+
     render(from);
     const start = performance.now();
     let frame: number;
@@ -50,11 +53,13 @@ export function useAnimatedScore<T extends HTMLElement>(
         render(target);
         return;
       }
+
       const eased = 1 - (1 - progress) ** 3;
       const value = Math.round((from + (target - from) * eased) * precision) / precision;
       if (value !== displayed.current) {
         render(value);
       }
+
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

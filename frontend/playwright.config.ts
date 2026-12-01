@@ -8,11 +8,13 @@ if (!project || !/^forcad-deployment-[a-z0-9][a-z0-9_-]*$/.test(project)) {
 
 const baseURL = process.env.FORCAD_E2E_BASE_URL || "http://nginx:8080";
 let target: URL;
+
 try {
   target = new URL(baseURL);
 } catch {
   throw new Error("FORCAD_E2E_BASE_URL must target nginx or localhost.");
 }
+
 if (
   !["http:", "https:"].includes(target.protocol) ||
   !["nginx", "localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||

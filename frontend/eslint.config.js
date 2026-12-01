@@ -30,6 +30,36 @@ export default defineConfig([
     },
   },
   {
+    files: ['**/*.{js,mjs,cjs,ts,tsx}'],
+    ignores: ['src/shared/api/generated/**'],
+    rules: {
+      'padding-line-between-statements': [
+        'error',
+        {
+          blankLine: 'always',
+          prev: 'import',
+          next: '*',
+        },
+        // Keep consecutive imports together by overriding the wildcard above.
+        {
+          blankLine: 'any',
+          prev: 'import',
+          next: 'import',
+        },
+        {
+          blankLine: 'always',
+          prev: ['function', 'class', 'if', 'switch', 'try'],
+          next: '*',
+        },
+        {
+          blankLine: 'always',
+          prev: '*',
+          next: ['function', 'class', 'export', 'try'],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/components/ui/{badge,button,form}.tsx'],
     rules: {
       'react-refresh/only-export-components': ['error', {

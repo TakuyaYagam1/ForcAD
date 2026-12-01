@@ -38,6 +38,7 @@ async function recordRoundMarker(page: Page) {
           return;
         }
       }
+
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);

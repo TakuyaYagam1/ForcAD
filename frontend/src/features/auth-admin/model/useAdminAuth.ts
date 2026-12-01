@@ -10,6 +10,7 @@ export interface AdminLoginPayload {
   username: string;
   password: string;
 }
+
 export interface AdminUser {
   username: string;
 }
@@ -42,6 +43,7 @@ interface AuthState {
 }
 let checkInFlight: Promise<void> | null = null;
 let revision = 0;
+
 export const useAdminAuthStore = create<AuthState>((set) => {
   return {
     isAuthChecked: false,
@@ -53,6 +55,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
       set({
         error: null
       });
+
       try {
         const data = await adminLogin(payload);
         if (revision === current) {
@@ -82,6 +85,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
               },
           });
         }
+
         throw error;
       }
     },
@@ -90,6 +94,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
       set({
         error: null
       });
+
       try {
         await adminLogout();
         if (revision === current) {
@@ -109,6 +114,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
             }
           });
         }
+
         throw error;
       }
     },
@@ -116,6 +122,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
       if (checkInFlight) {
         return checkInFlight;
       }
+
       const current = revision;
       checkInFlight = (async () => {
         try {
@@ -134,6 +141,7 @@ export const useAdminAuthStore = create<AuthState>((set) => {
           if (revision !== current) {
             return;
           }
+
           const invalid =
           isAxiosError(error) &&
           [401, 403].includes(error.response?.status ?? 0);

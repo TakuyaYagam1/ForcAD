@@ -53,6 +53,7 @@ export function AdminLoginForm() {
     if (!isAuthenticated) {
       return;
     }
+
     const state = location.state as {
       from?: string | {
         pathname?: string

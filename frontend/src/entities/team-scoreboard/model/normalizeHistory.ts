@@ -59,6 +59,7 @@ export function normalizeTeamTaskHistory(
     if (first.timestampSecs === second.timestampSecs) {
       return second.timestampNum - first.timestampNum;
     }
+
     return second.timestampSecs - first.timestampSecs;
   });
 }

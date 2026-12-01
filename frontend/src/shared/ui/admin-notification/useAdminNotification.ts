@@ -7,5 +7,6 @@ export function useAdminNotification(): (message: string) => void {
   if (!notify) {
     throw new Error("useAdminNotification must be used within AdminNotificationProvider");
   }
+
   return notify;
 }

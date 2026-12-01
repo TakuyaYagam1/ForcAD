@@ -3,6 +3,7 @@
 import { i18n } from "../i18n/index.ts";
 
 export const STATUS_OK = 101 as const;
+
 export type ScoreboardStatusCode = typeof STATUS_OK | 102 | 103 | 104 | 110;
 
 export interface ScoreboardStatusMeta {

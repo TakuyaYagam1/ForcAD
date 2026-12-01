@@ -68,6 +68,7 @@ test("admin actions align to the same column edges", async ({ browser }) => {
     if (!addTeam || !addService || !settings || !pause) {
       throw new Error("Admin actions are missing");
     }
+
     expect(Math.abs(addTeam.x - addService.x)).toBeLessThan(2);
     expect(Math.abs(addTeam.x - settings.x)).toBeLessThan(2);
     expect(Math.abs(addTeam.x - pause.x)).toBeLessThan(2);

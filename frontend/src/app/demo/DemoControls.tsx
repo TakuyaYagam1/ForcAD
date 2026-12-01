@@ -9,11 +9,13 @@ export function DemoControls({ onDataChange }: {
 }) {
   const { t } = useTranslation("shell");
   const [message, setMessage] = useState<"prepared" | "reordered" | "advanced" | "restored" | null>(null);
+
   function run(action: () => void, feedback: NonNullable<typeof message>) {
     action();
     onDataChange();
     setMessage(feedback);
   }
+
   return (
     <aside className="demo-panel" aria-label={t("demo.controls")}>
       <strong title={t("demo.description")}>{t("demo.title")}</strong>

@@ -27,6 +27,7 @@ function playEntrance(steps: EntranceStep[]) {
     if (stopped) {
       return;
     }
+
     stopped = true;
 
     stopWatchingMotion();

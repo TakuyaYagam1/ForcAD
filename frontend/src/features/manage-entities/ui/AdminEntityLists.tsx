@@ -152,6 +152,7 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
         const result = await mutationConfig.activate(variables.ids);
         return result.activated
       }
+
       const result = await mutationConfig.deactivate(variables.ids);
       return result.deactivated
     },
@@ -221,6 +222,7 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
           context.previousItems,
         );
       }
+
       setRequestError(cause);
     },
     onSettled: (_data, _error, variables) => {
@@ -256,6 +258,7 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
       } else if (!checked) {
         ids.delete(id);
       }
+
       return {
         kind,
         action: ids.size > 0 ? action : null,

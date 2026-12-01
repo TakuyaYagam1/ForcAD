@@ -45,6 +45,7 @@ function saveLanguage(language: string) {
   if (typeof document !== "undefined") {
     document.documentElement.lang = supported;
   }
+
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, supported);
   } catch {

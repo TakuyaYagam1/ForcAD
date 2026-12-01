@@ -60,6 +60,7 @@ export function TeamStatisticsEvents({ teamId }: {
     if (!teamId) {
       return events;
     }
+
     return events.filter((event) => {
       return event.kind !== "admin_message" &&
         (event.attackerId === teamId || event.victimId === teamId);

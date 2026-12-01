@@ -5,6 +5,7 @@ import { createE2EContext, loginAsAdmin, readAdminCredentials } from "./support"
 
 test("a clean board exports an importable setup and rejects a damaged archive", async ({ browser }) => {
   const context = await createE2EContext(browser);
+
   try {
     const page = await context.newPage();
     await loginAsAdmin(page, await readAdminCredentials());
@@ -24,6 +25,7 @@ test("a clean board exports an importable setup and rejects a damaged archive", 
     if (!file) {
       throw new Error("The exported archive was not downloaded");
     }
+
     const [validChooser] = await Promise.all([page.waitForEvent("filechooser"), importButton.click()]);
     await validChooser.setFiles({
       name: download.suggestedFilename(),

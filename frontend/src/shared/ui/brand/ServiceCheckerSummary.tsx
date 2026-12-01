@@ -30,6 +30,7 @@ function compareTimestamps(first: string, second: string): number {
   if (secondsDifference !== 0) {
     return secondsDifference
   }
+
   return (Number(first.slice(firstSeparator + 1)) || 0) -
     (Number(second.slice(secondSeparator + 1)) || 0);
 }
@@ -51,6 +52,7 @@ function latestSnapshots(
       ) {
         continue
       }
+
       const current = latestByRound.get(snapshot.round);
       if (!current || compareTimestamps(snapshot.timestamp, current.timestamp) > 0) {
         latestByRound.set(snapshot.round, snapshot);
@@ -88,6 +90,7 @@ export function ServiceCheckerSummary({
     if (!pages || !teamId || !taskId || maxRound <= 0) {
       return []
     }
+
     return latestSnapshots(pages, teamId, taskId, maxRound)
   }, [maxRound, pages, taskId, teamId]);
   const retry = historyQuery.isFetchNextPageError ? historyQuery.fetchNextPage : historyQuery.refetch;
@@ -131,6 +134,7 @@ export function ServiceCheckerSummary({
             if (snapshotRound === undefined) {
               setScrollAnchor(scrollTop > 0 ? maxRound : null);
             }
+
             if (
               scrollTop > 0 && scrollHeight - scrollTop - clientHeight < clientHeight / 2 &&
               historyQuery.hasNextPage && !historyQuery.isFetchingNextPage && !historyQuery.isFetchNextPageError

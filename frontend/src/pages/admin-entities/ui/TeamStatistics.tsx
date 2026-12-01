@@ -25,6 +25,7 @@ function totalsByRound(history: TeamTaskStateRaw[], teamId: string, publishedRou
     if (entry.team_id !== teamId || entry.round <= 0 || entry.round > publishedRound) {
       continue;
     }
+
     let totals = rounds.get(entry.round);
     if (!totals) {
       totals = {
@@ -35,6 +36,7 @@ function totalsByRound(history: TeamTaskStateRaw[], teamId: string, publishedRou
       };
       rounds.set(entry.round, totals);
     }
+
     for (const [field] of roundMetrics) {
       const total = totals[field];
       const value = entry[field];
@@ -68,6 +70,7 @@ function TeamRoundHistory({ teamId, publishedRound, generation }: {
     if (!button || !hasNextPage || isFetchingNextPage || isFetchNextPageError) {
       return;
     }
+
     const observer = new IntersectionObserver((entries) => {
       if (entries[0]?.isIntersecting) {
         loadOlder();
@@ -85,12 +88,15 @@ function TeamRoundHistory({ teamId, publishedRound, generation }: {
   if (!data && history.isError) {
     return <p role="alert">{t("statistics.historyError")}</p>;
   }
+
   if (history.isLoading) {
     return <p role="status">{t("statistics.historyLoading")}</p>;
   }
+
   if (!rounds.length) {
     return <p role="status">{t("statistics.noHistory")}</p>;
   }
+
   return (
     <>
       <p className="admin-statistics__hint">{t("statistics.pickService")}</p>

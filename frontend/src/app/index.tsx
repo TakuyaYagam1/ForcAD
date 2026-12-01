@@ -28,6 +28,7 @@ async function mountApp() {
     installDemoData();
     DemoPanel = (await import("./demo/DemoControls")).DemoControls;
   }
+
   const content = (
     <App demoControls={DemoPanel && <DemoPanel onDataChange={() => {
       return void queryClient.invalidateQueries()

@@ -105,6 +105,7 @@ function normalizeIso(value: string): string | null {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
+
   return date.toISOString();
 }
 
@@ -113,6 +114,7 @@ function localInputToIso(value: string): string | null {
   if (!match) {
     return null;
   }
+
   const [, yearText, monthText, dayText, hourText, minuteText, secondText = "0"] = match;
   const year = Number(yearText);
   const month = Number(monthText);
@@ -129,6 +131,7 @@ function localInputToIso(value: string): string | null {
     || date.getSeconds() !== second) {
     return null;
   }
+
   return date.toISOString();
 }
 
@@ -137,6 +140,7 @@ function isoToLocalInput(value: string): string {
   if (Number.isNaN(date.getTime())) {
     return "";
   }
+
   const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return localTime.toISOString().slice(0, 16);
 }
@@ -164,6 +168,7 @@ function parseInteger(
   if (!/^-?\d+$/.test(value.trim())) {
     return null;
   }
+
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= minimum && parsed <= maximum ? parsed : null;
 }
@@ -188,6 +193,7 @@ function buildUpdate(
       formError: "lockedFields",
     };
   }
+
   if (!canEditRoundSettings && (form.rounds !== initial.rounds || form.roundTime !== initial.roundTime)) {
     return {
       errors,
@@ -210,6 +216,7 @@ function buildUpdate(
         rounds = value;
       }
     }
+
     const parsedRoundTime = parseInteger(form.roundTime, 1);
     if (parsedRoundTime === null) {
       errors.roundTime = "positiveInteger";
@@ -238,6 +245,7 @@ function buildUpdate(
     } else {
       flagLifetime = parsedFlagLifetime;
     }
+
     if (form.gameHardness.trim() === ""
       || !Number.isFinite(parsedHardness)
       || parsedHardness <= 1) {
@@ -245,16 +253,19 @@ function buildUpdate(
     } else {
       gameHardness = parsedHardness;
     }
+
     if (parsedExtraChecks === null) {
       errors.extraChecks = "extraChecks";
     } else {
       extraChecks = parsedExtraChecks;
     }
+
     if (!isGameMode(form.mode)) {
       errors.mode = "invalidMode";
     } else {
       mode = form.mode;
     }
+
     if (trimmedTimezone === "") {
       errors.timezone = "required";
     } else if (trimmedTimezone.length > 128) {
@@ -262,14 +273,17 @@ function buildUpdate(
     } else {
       timezone = trimmedTimezone;
     }
+
     if (form.startTime === initial.startTime) {
       startTime = normalizeIso(settings.config.start_time);
     } else {
       startTime = localInputToIso(form.startTime);
     }
+
     if (startTime === null) {
       errors.startTime = "invalidDate";
     }
+
     inflation = form.inflation;
     volgaAttacksMode = form.volgaAttacksMode;
   }
@@ -277,26 +291,33 @@ function buildUpdate(
   if (!Number.isInteger(flagLifetime) || flagLifetime < 1 || flagLifetime > INT32_MAX) {
     errors.flagLifetime = "positiveInteger";
   }
+
   if (!Number.isFinite(gameHardness) || gameHardness <= 1) {
     errors.gameHardness = "hardness";
   }
+
   if (!Number.isInteger(roundTime) || roundTime < 1 || roundTime > INT32_MAX) {
     errors.roundTime = "positiveInteger";
   }
+
   if (!Number.isInteger(extraChecks) || extraChecks < 0 || extraChecks > EXTRA_CHECKS_MAX) {
     errors.extraChecks = "extraChecks";
   }
+
   if (timezone.trim() === "") {
     errors.timezone = "required";
   } else if (timezone.length > 128) {
     errors.timezone = "timezoneTooLong";
   }
+
   if (!isGameMode(mode)) {
     errors.mode = "invalidMode";
   }
+
   if (startTime === null) {
     errors.startTime = "invalidDate";
   }
+
   if (Object.keys(errors).length > 0 || !isGameMode(mode) || startTime === null) {
     return {
       errors,
@@ -335,6 +356,7 @@ function buildUpdate(
       formError: "unchanged",
     };
   }
+
   return {
     body,
     errors,
@@ -425,6 +447,7 @@ export function GameSettings() {
         void settingsQuery.refetch();
         return;
       }
+
       setFormError(apiErrorMessage(cause, t("gameSettings.errors.updateFailed")));
     },
     retry: false,
@@ -454,6 +477,7 @@ export function GameSettings() {
     if (mutation.isPending) {
       return;
     }
+
     setOpen(false);
     setFormOverride(null);
     setFieldErrors({});
@@ -468,6 +492,7 @@ export function GameSettings() {
     if (!settings || !form || mutation.isPending) {
       return;
     }
+
     const canEditAll = settings.runtime.can_start && (livePhase === "unknown" || liveCanStart);
     const canEditRoundSettings = settings.runtime.phase !== "finished" && livePhase !== "finished";
     const result = buildUpdate(settings, form, {
@@ -482,6 +507,7 @@ export function GameSettings() {
         : t(`gameSettings.errors.${result.formError}`));
       return;
     }
+
     mutation.mutate(result.body);
   };
 
@@ -501,6 +527,7 @@ export function GameSettings() {
     if (!issue) {
       return undefined;
     }
+
     return issue === "roundLimit"
       ? t("gameSettings.validation.roundLimit", {
         round: settings?.config.real_round ?? 0,

@@ -5,7 +5,9 @@ import type { RawTeamTask } from "@/entities/scoreboard/model/store";
 import { STATUS_OK } from "../../shared/config/statuses.ts";
 
 export const DEMO_ROUND_TIME = 120;
+
 export const DEMO_INITIAL_ROUND = 128;
+
 export const DEMO_DEFAULT_SCORE = 2500;
 const DEMO_UUID_PREFIX = "0199f7c0-0000-7000-8000-";
 
@@ -124,6 +126,7 @@ function addCaptureTotals(
       });
     }
   }
+
   totals.set(key, cell);
 }
 
@@ -147,11 +150,13 @@ function createDemoCaptureTotalsByRound(
     if (event.roundOffset < 0 || event.roundOffset >= roundCount) {
       continue;
     }
+
     let totals = totalsByRound.get(event.roundOffset);
     if (!totals) {
       totals = new Map();
       totalsByRound.set(event.roundOffset, totals);
     }
+
     addCaptureTotals(totals, event, "attacker");
     addCaptureTotals(totals, event, "victim");
   }
@@ -172,6 +177,7 @@ function mergeCaptureTotals(
     current.scoreDelta += additions.scoreDelta;
     return;
   }
+
   totals.set(key, {
     ...additions,
   });
@@ -323,6 +329,7 @@ export function createDemoHistory(
         mergeCaptureTotals(newerCaptureTotals, key, captures);
       }
     }
+
     return snapshots;
   }).flat();
 }

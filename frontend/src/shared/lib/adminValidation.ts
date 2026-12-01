@@ -4,8 +4,11 @@ import type { Task } from "@/entities/task/model/types";
 import { getLocale, i18n } from "../i18n/index.ts";
 
 export const MAX_TASK_INTEGER_VALUE = 2_147_483_647;
+
 export const MAX_TEAM_NAME_LENGTH = 255;
+
 export const MAX_TASK_NAME_LENGTH = 255;
+
 export const MAX_CHECKER_PATH_LENGTH = 1024;
 
 const TASK_TEXT_FIELDS = [
@@ -89,21 +92,25 @@ export function getTeamValidationIssue(
       kind: "nameLength"
     };
   }
+
   if (!z.union([z.ipv4(), z.ipv6()]).safeParse(team.ip.trim()).success) {
     return {
       kind: "ip"
     };
   }
+
   if (!creating && !/^[0-9a-f]{16}$/.test(team.token)) {
     return {
       kind: "token"
     };
   }
+
   if ((team.logo_path ?? "").length > 255) {
     return {
       kind: "logoLength"
     };
   }
+
   return null;
 }
 
@@ -126,11 +133,13 @@ export function getTaskValidationIssue(
       kind: "checkerType"
     };
   }
+
   if ((task.env_path ?? "").length > 1024) {
     return {
       kind: "environmentPath"
     };
   }
+
   for (const { field, min } of TASK_INTEGER_FIELDS) {
     const value = task[field];
     if (

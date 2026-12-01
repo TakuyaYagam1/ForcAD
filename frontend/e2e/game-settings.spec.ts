@@ -1,6 +1,7 @@
 import { env } from "node:process";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { createE2EContext, loginAsAdmin, readAdminCredentials } from "./support";
+
 interface SettingsFixture {
   config: {
     id: number;
@@ -240,6 +241,7 @@ test("invalid settings and finished round limits never issue an update", async (
       settings.runtime.phase = "finished";
       settings.runtime.can_start = false;
     }
+
     await openSettings(page);
     await expect(page.getByTestId("game-settings-rounds")).toBeDisabled();
     await expect(page.getByTestId("game-settings-round-time")).toBeDisabled();

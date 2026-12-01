@@ -39,11 +39,13 @@ function logoOrDefault(value: string | undefined): string {
   if (!trimmed || !LOCAL_LOGO_PATH.test(trimmed)) {
     return DEFAULT_BRAND.logo;
   }
+
   if (trimmed.split("/").some((part) => {
     return part === "." || part === ".."
   })) {
     return DEFAULT_BRAND.logo;
   }
+
   return trimmed;
 }
 
@@ -96,6 +98,7 @@ function toHsl(color: string): [number, number, number] {
     } else {
       hue = (red - green) / delta + 4;
     }
+
     hue *= 60;
     if (hue < 0) {
       hue += 360;

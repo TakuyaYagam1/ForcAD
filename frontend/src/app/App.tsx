@@ -139,6 +139,7 @@ class RouteErrorBoundary extends Component<
     if (this.state.hasError) {
       return <RouteErrorFallback />;
     }
+
     return this.props.children;
   }
 }
