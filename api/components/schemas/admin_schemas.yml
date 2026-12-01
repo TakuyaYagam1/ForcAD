@@ -64,6 +64,7 @@ schemas:
     additionalProperties: false
     required:
     - id
+    - version
     - name
     - ip
     - token
@@ -74,6 +75,11 @@ schemas:
     properties:
       id:
         "$ref": "#/schemas/Uuid"
+      version: &record_version
+        type: string
+        minLength: 1
+        maxLength: 128
+        description: Opaque version of this record. Send it unchanged when replacing its editable fields.
       name:
         type: string
         maxLength: 255
@@ -130,7 +136,9 @@ schemas:
     - name
     - ip
     - token
+    - version
     properties:
+      version: *record_version
       name:
         type: string
         minLength: 1
@@ -159,6 +167,7 @@ schemas:
     additionalProperties: false
     required:
     - id
+    - version
     - name
     - checker
     - gets
@@ -173,6 +182,7 @@ schemas:
     properties:
       id:
         "$ref": "#/schemas/Uuid"
+      version: *record_version
       name:
         type: string
         maxLength: 255
@@ -265,6 +275,13 @@ schemas:
       active:
         type: boolean
         default: true
+  AdminTaskUpdate:
+    allOf:
+    - "$ref": "#/schemas/AdminTaskWrite"
+    - type: object
+      required: [version]
+      properties:
+        version: *record_version
   AdminTeamTaskLogEntry:
     type: object
     additionalProperties: true

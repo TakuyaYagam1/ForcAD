@@ -12,6 +12,7 @@ test("admin can reactivate inactive teams and services in confirmed batches", as
   const page = await context.newPage();
   const teams = teamIds.map((id, index) => {
     return {
+      version: `team-${index + 1}`,
       id,
       name: `Inactive team ${index + 1}`,
       ip: `10.0.0.${index + 31}`,
@@ -23,6 +24,7 @@ test("admin can reactivate inactive teams and services in confirmed batches", as
     };
   });
   const services = [{
+    version: "task-1",
     id: taskId,
     name: "Inactive service",
     checker: "check.py",

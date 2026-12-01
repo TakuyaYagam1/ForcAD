@@ -1,5 +1,5 @@
-import type { Team } from "@/entities/team/model/types";
-import type { Task } from "@/entities/task/model/types";
+import type { TeamDraft } from "@/entities/team/model/types";
+import type { TaskDraft } from "@/entities/task/model/types";
 import type { TeamTaskStateRaw } from "@/entities/team-scoreboard/api";
 import type { RawTeamTask } from "@/entities/scoreboard/model/store";
 import { STATUS_OK } from "../../shared/config/statuses.ts";
@@ -222,13 +222,13 @@ const demoTeamNames = [
   "Relay Point",
 ];
 
-export function createDemoTeams(): Team[] {
-  const teams = demoTeamNames.map<Team>((name, index) => {
+export function createDemoTeams(): TeamDraft[] {
+  const teams = demoTeamNames.map<TeamDraft>((name, index) => {
     return {
       id: demoUuid(index + 1),
       name,
       ip: `10.10.${14 + index}.8`,
-      token: `demo-team-${index + 1}`,
+      token: `de${(index + 1).toString(16).padStart(14, "0")}`,
       kind: "player",
       logo_path: "",
       highlighted: index === 3,
@@ -248,7 +248,7 @@ export function createDemoTeams(): Team[] {
   return teams;
 }
 
-export function createDemoTasks(): Task[] {
+export function createDemoTasks(): TaskDraft[] {
   return ["Vault", "Market", "Notes", "Cloud", "Mail"].map((name, index) => {
     return {
       id: demoUuid(1001 + index),
@@ -268,8 +268,8 @@ export function createDemoTasks(): Task[] {
 }
 
 export function createDemoTeamTasks(
-  teams: Team[],
-  tasks: Task[],
+  teams: TeamDraft[],
+  tasks: TaskDraft[],
 ): RawTeamTask[] {
   const examples = [STATUS_OK, STATUS_OK, STATUS_OK, STATUS_OK, 102, 104, 103, 110];
   const captureTotals = createDemoCaptureTotals(DEMO_INITIAL_CAPTURE_EVENTS);

@@ -20,6 +20,7 @@ func PublicTeam(t domain.PublicTeam) api.ParticipantTeam {
 func AdminTeam(t domain.Team) *api.AdminTeam {
 	return &api.AdminTeam{
 		ID:          api.UUID(t.ID),
+		Version:     t.EditVersion(),
 		Name:        t.Name,
 		IP:          t.IP,
 		Token:       t.Token,

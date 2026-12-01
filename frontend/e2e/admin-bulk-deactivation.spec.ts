@@ -9,6 +9,7 @@ const inactiveId = "0199f7c0-0000-7000-8000-000000000033";
 const teams = [
   {
     id: alphaId,
+    version: "team-alpha-1",
     name: "Batch Alpha",
     ip: "10.0.0.31",
     token: "0123456789abcdef",
@@ -19,6 +20,7 @@ const teams = [
   },
   {
     id: bravoId,
+    version: "team-bravo-1",
     name: "Batch Bravo",
     ip: "10.0.0.32",
     token: "0123456789abcdef",
@@ -29,6 +31,7 @@ const teams = [
   },
   {
     id: inactiveId,
+    version: "team-inactive-1",
     name: "Batch Inactive",
     ip: "10.0.0.33",
     token: "0123456789abcdef",
@@ -41,6 +44,7 @@ const teams = [
 
 const tasks = [
   {
+    version: "task-service-1",
     id: "0199f7c0-0000-7000-8000-000000000041",
     name: "Batch Service",
     checker: "check.py",

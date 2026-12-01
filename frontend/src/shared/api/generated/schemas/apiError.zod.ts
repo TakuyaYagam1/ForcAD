@@ -8,7 +8,8 @@
 import * as zod from 'zod';
 
 export const ApiError = zod.object({
-  "error": zod.string()
+  "error": zod.string(),
+  "code": zod.enum(['stale_version']).optional().describe('Present when a team or service editor must reload after a concurrent change.')
 })
 
 export type ApiError = zod.input<typeof ApiError>;

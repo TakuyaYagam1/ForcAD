@@ -367,19 +367,48 @@ func TestExtraChecksRejectTaskTimeoutThatWouldBlockScheduling(t *testing.T) {
 	}
 
 	task := tasks[0]
+	expectedVersion := task.EditVersion()
 	task.CheckerTimeout = 57
 
-	for _, save := range []func(context.Context, domain.Task) (domain.Task, error){game.CreateTask, game.UpdateTask} {
-		_, err := save(ctx, task)
-
+	if _, err := game.CreateTask(ctx, task); err != nil {
 		if _, ok := errors.AsType[*domain.ValidationError](err); !ok {
-			t.Fatalf("unsafe timeout accepted: %v", err)
+			t.Fatalf("unsafe task creation error = %v, want validation error", err)
 		}
+	} else {
+		t.Fatal("unsafe task creation succeeded")
+	}
+
+	if _, err := game.UpdateTask(ctx, task, expectedVersion); err != nil {
+		if _, ok := errors.AsType[*domain.ValidationError](err); !ok {
+			t.Fatalf("unsafe task update error = %v, want validation error", err)
+		}
+	} else {
+		t.Fatal("unsafe task update succeeded")
 	}
 
 	task.CheckerTimeout = 10
+	task.Name = "task saved before stale check"
+	updatedTask, err := game.UpdateTask(ctx, task, expectedVersion)
 
-	if _, err := game.UpdateTask(ctx, task); err != nil {
+	if err != nil {
 		t.Fatalf("valid timeout rejected: %v", err)
+	}
+
+	staleTask := updatedTask
+	staleTask.CheckerTimeout = 57
+
+	if _, err := game.UpdateTask(ctx, staleTask, expectedVersion); !errors.Is(err, domain.ErrStaleVersion) {
+		t.Fatalf("stale update error = %v, want ErrStaleVersion before validation", err)
+	}
+
+	invalidTask := updatedTask
+	invalidTask.CheckerTimeout = 57
+
+	if _, err := game.UpdateTask(ctx, invalidTask, updatedTask.EditVersion()); err != nil {
+		if _, ok := errors.AsType[*domain.ValidationError](err); !ok {
+			t.Fatalf("current unsafe task update error = %v, want validation error", err)
+		}
+	} else {
+		t.Fatal("unsafe task update with current version succeeded")
 	}
 }

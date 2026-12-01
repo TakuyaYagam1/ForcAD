@@ -75,9 +75,10 @@ func TestInitializationPreservesExistingGame(t *testing.T) {
 	}
 
 	team := board.Teams[0]
+	teamVersion := team.EditVersion()
 	team.Name = "edited"
 
-	if _, err := store.UpdateTeam(ctx, team); err != nil {
+	if _, err := store.UpdateTeam(ctx, team, teamVersion); err != nil {
 		t.Fatal(err)
 	}
 

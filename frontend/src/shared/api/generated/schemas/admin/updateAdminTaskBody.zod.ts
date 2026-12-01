@@ -7,44 +7,49 @@
  */
 import * as zod from 'zod';
 
-export const updateAdminTaskBodyNameMax = 255;
+export const updateAdminTaskBodyOneNameMax = 255;
 
-export const updateAdminTaskBodyCheckerMax = 1024;
+export const updateAdminTaskBodyOneCheckerMax = 1024;
 
-export const updateAdminTaskBodyGetsMin = 0;
-export const updateAdminTaskBodyGetsMax = 2147483647;
+export const updateAdminTaskBodyOneGetsMin = 0;
+export const updateAdminTaskBodyOneGetsMax = 2147483647;
 
-export const updateAdminTaskBodyPutsMin = 0;
-export const updateAdminTaskBodyPutsMax = 2147483647;
+export const updateAdminTaskBodyOnePutsMin = 0;
+export const updateAdminTaskBodyOnePutsMax = 2147483647;
 
-export const updateAdminTaskBodyPlacesMax = 2147483647;
+export const updateAdminTaskBodyOnePlacesMax = 2147483647;
 
-export const updateAdminTaskBodyCheckerTimeoutMax = 2147483647;
+export const updateAdminTaskBodyOneCheckerTimeoutMax = 2147483647;
 
-export const updateAdminTaskBodyCheckerTypeMax = 32;
+export const updateAdminTaskBodyOneCheckerTypeMax = 32;
 
-export const updateAdminTaskBodyEnvPathDefault = ``;
-export const updateAdminTaskBodyEnvPathMax = 1024;
+export const updateAdminTaskBodyOneEnvPathDefault = ``;
+export const updateAdminTaskBodyOneEnvPathMax = 1024;
 
-export const updateAdminTaskBodyDefaultScoreMin = 0;
-export const updateAdminTaskBodyDefaultScoreMax = 2147483647;
+export const updateAdminTaskBodyOneDefaultScoreMin = 0;
+export const updateAdminTaskBodyOneDefaultScoreMax = 2147483647;
 
-export const updateAdminTaskBodyGetPeriodMax = 2147483647;
+export const updateAdminTaskBodyOneGetPeriodMax = 2147483647;
 
-export const updateAdminTaskBodyActiveDefault = true;
+export const updateAdminTaskBodyOneActiveDefault = true;
+export const updateAdminTaskBodyTwoVersionMax = 128;
+
+
 export const UpdateAdminTaskBody = zod.looseObject({
-  "name": zod.string().min(1).max(updateAdminTaskBodyNameMax),
-  "checker": zod.string().min(1).max(updateAdminTaskBodyCheckerMax),
-  "gets": zod.int().min(updateAdminTaskBodyGetsMin).max(updateAdminTaskBodyGetsMax),
-  "puts": zod.int().min(updateAdminTaskBodyPutsMin).max(updateAdminTaskBodyPutsMax),
-  "places": zod.int().min(1).max(updateAdminTaskBodyPlacesMax),
-  "checker_timeout": zod.int().min(1).max(updateAdminTaskBodyCheckerTimeoutMax),
-  "checker_type": zod.string().max(updateAdminTaskBodyCheckerTypeMax),
-  "env_path": zod.string().max(updateAdminTaskBodyEnvPathMax).default(updateAdminTaskBodyEnvPathDefault),
-  "default_score": zod.int().min(updateAdminTaskBodyDefaultScoreMin).max(updateAdminTaskBodyDefaultScoreMax),
-  "get_period": zod.int().min(1).max(updateAdminTaskBodyGetPeriodMax),
-  "active": zod.boolean().default(updateAdminTaskBodyActiveDefault)
-})
+  "name": zod.string().min(1).max(updateAdminTaskBodyOneNameMax),
+  "checker": zod.string().min(1).max(updateAdminTaskBodyOneCheckerMax),
+  "gets": zod.int().min(updateAdminTaskBodyOneGetsMin).max(updateAdminTaskBodyOneGetsMax),
+  "puts": zod.int().min(updateAdminTaskBodyOnePutsMin).max(updateAdminTaskBodyOnePutsMax),
+  "places": zod.int().min(1).max(updateAdminTaskBodyOnePlacesMax),
+  "checker_timeout": zod.int().min(1).max(updateAdminTaskBodyOneCheckerTimeoutMax),
+  "checker_type": zod.string().max(updateAdminTaskBodyOneCheckerTypeMax),
+  "env_path": zod.string().max(updateAdminTaskBodyOneEnvPathMax).default(updateAdminTaskBodyOneEnvPathDefault),
+  "default_score": zod.int().min(updateAdminTaskBodyOneDefaultScoreMin).max(updateAdminTaskBodyOneDefaultScoreMax),
+  "get_period": zod.int().min(1).max(updateAdminTaskBodyOneGetPeriodMax),
+  "active": zod.boolean().default(updateAdminTaskBodyOneActiveDefault)
+}).and(zod.object({
+  "version": zod.string().min(1).max(updateAdminTaskBodyTwoVersionMax).describe('Opaque version of this record. Send it unchanged when replacing its editable fields.')
+}))
 
 export type UpdateAdminTaskBody = zod.input<typeof UpdateAdminTaskBody>;
 export type UpdateAdminTaskBodyOutput = zod.output<typeof UpdateAdminTaskBody>;

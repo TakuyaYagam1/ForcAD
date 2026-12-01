@@ -8,7 +8,7 @@ import uuid
 def expect(request, path, status=200, data=None, method="GET", **options):
     actual, body = request(path, data, method, **options)
     assert actual == status, f"{method} {path}: expected {status}, received {actual}"
-    return json.loads(body) if body and status in (200, 201) else None
+    return json.loads(body) if body and status in (200, 201, 409) else None
 
 
 def check_public(request, team_id):
@@ -148,8 +148,16 @@ def check_team(request, existing):
     path = f"{collection}{team_id}/"
     assert expect(request, path) == created
     updated = {**created, "name": "acceptance updated", "highlighted": True}
-    assert expect(request, path, data=updated, method="PUT")["name"] == updated["name"]
-    expect(request, path, 409, {**updated, "token": existing["token"]}, "PUT")
+    without_version = {key: value for key, value in updated.items() if key != "version"}
+    expect(request, path, 400, without_version, "PUT")
+    saved = expect(request, path, data=updated, method="PUT")
+    assert saved["name"] == updated["name"]
+    assert saved["version"] != created["version"]
+    stale = expect(request, path, 409, {**created, "highlighted": False}, "PUT")
+    assert stale["code"] == "stale_version"
+    assert expect(request, path) == saved
+    conflict = expect(request, path, 409, {**saved, "token": existing["token"]}, "PUT")
+    assert "code" not in conflict
     assert expect(request, path)["token"] == created["token"], (
         "failed update changed token"
     )
@@ -171,6 +179,7 @@ def check_task(request, existing):
         "default_score": int(existing["default_score"]),
     }
     data.pop("id")
+    data.pop("version")
     for invalid in (
         {"places": 0},
         {"puts": -1},
@@ -183,7 +192,13 @@ def check_task(request, existing):
     path = f"{collection}{task_id}/"
     assert expect(request, path) == created
     updated = {**data, "name": "acceptance updated", "places": 2, "default_score": 321}
-    assert expect(request, path, data=updated, method="PUT")["places"] == 2
+    expect(request, path, 400, updated, "PUT")
+    updated["version"] = created["version"]
+    saved = expect(request, path, data=updated, method="PUT")
+    assert saved["places"] == 2 and saved["version"] != created["version"]
+    stale = expect(request, path, 409, {**updated, "places": 3}, "PUT")
+    assert stale["code"] == "stale_version"
+    assert expect(request, path) == saved
     services = expect(request, "/api/v1/rules")["services"]
     assert {"name": updated["name"], "initial_fp": 321} in services
     expect(request, path, method="DELETE")

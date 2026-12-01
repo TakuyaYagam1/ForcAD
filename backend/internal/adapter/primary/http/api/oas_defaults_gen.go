@@ -3,6 +3,18 @@
 package api
 
 // setDefaults set default value of fields.
+func (s *AdminTaskUpdate) setDefaults() {
+	{
+		val := string("")
+		s.EnvPath.SetTo(val)
+	}
+	{
+		val := bool(true)
+		s.Active.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *AdminTaskWrite) setDefaults() {
 	{
 		val := string("")

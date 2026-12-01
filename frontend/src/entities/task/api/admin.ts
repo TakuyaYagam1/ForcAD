@@ -7,7 +7,7 @@ import {
   getAdminTasks as getAdminTasksRequest,
   updateAdminTask as updateAdminTaskRequest,
 } from "@/shared/api/generated/endpoints";
-import type { Task } from "@/entities/task/model/types";
+import type { TaskDraft } from "@/entities/task/model/types";
 
 export async function fetchTasksAdmin(signal?: AbortSignal) {
   return getAdminTasksRequest(signal);
@@ -29,11 +29,16 @@ export async function fetchTaskAdmin(id: string, signal?: AbortSignal) {
   return getAdminTaskRequest(id, signal);
 }
 
-export async function createTaskAdmin(payload: Omit<Task, "id">) {
+export async function createTaskAdmin(payload: Omit<TaskDraft, "id">) {
   return createAdminTaskRequest(payload);
 }
 
-export async function updateTaskAdmin(id: string, payload: Omit<Task, "id">) {
+export async function updateTaskAdmin(
+  id: string,
+  payload: Omit<TaskDraft, "id"> & {
+    version: string
+  },
+) {
   return updateAdminTaskRequest(id, payload);
 }
 

@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const adminTeamVersionMax = 128;
+
 export const adminTeamNameMax = 255;
 
 export const adminTeamIpMax = 45;
@@ -17,6 +19,7 @@ export const adminTeamLogoPathMax = 255;
 
 export const AdminTeam = zod.object({
   "id": zod.uuid(),
+  "version": zod.string().min(1).max(adminTeamVersionMax).describe('Opaque version of this record. Send it unchanged when replacing its editable fields.'),
   "name": zod.string().max(adminTeamNameMax),
   "ip": zod.string().max(adminTeamIpMax),
   "token": zod.string().regex(adminTeamTokenRegExp),

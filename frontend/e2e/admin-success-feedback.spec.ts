@@ -17,20 +17,39 @@ test("team creation and edits show distinct confirmation after navigation", asyn
         return;
       }
 
+      expect(route.request().postDataJSON()).not.toHaveProperty("version");
       team = {
         ...route.request().postDataJSON(),
         id: teamId,
-        token: "0123456789abcdef"
+        token: "0123456789abcdef",
+        version: "team-v1",
       };
       await route.fulfill({
         json: team
       });
     });
+    let teamRevision = 1;
+    let teamConflict = true;
     await page.route(`**/api/v1/admin/teams/${teamId}/`, async (route) => {
       if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        expect(body.version).toBe(team?.version);
+        if (teamConflict) {
+          teamConflict = false;
+          await route.fulfill({
+            status: 409,
+            json: {
+              error: "Team constraint conflict"
+            },
+          });
+          return;
+        }
+
         team = {
-          ...route.request().postDataJSON(),
-          id: teamId
+          ...team,
+          ...body,
+          id: teamId,
+          version: `team-v${++teamRevision}`,
         };
       }
 
@@ -68,12 +87,20 @@ test("team creation and edits show distinct confirmation after navigation", asyn
       height: 720
     });
 
-    await page.getByLabel("Название команды", {
+    const teamName = page.getByLabel("Название команды", {
       exact: true
-    }).fill("Team test edited");
-    await page.getByRole("button", {
-      name: "Сохранить"
-    }).click();
+    });
+    const saveButton = page.getByRole("button", {
+      name: "Сохранить",
+      exact: true
+    });
+    await teamName.fill("Team test edited");
+    await saveButton.click();
+    await expect(page.getByRole("alert")).toContainText("Team constraint conflict");
+    await expect(saveButton).toBeEnabled();
+    await expect(teamName).toHaveValue("Team test edited");
+    await teamName.fill("Team test corrected");
+    await saveButton.click();
     await expect(page.getByTestId("admin-notification")).toContainText("Команда сохранена");
     await page.getByLabel("Активна").uncheck();
     await page.getByRole("button", {
@@ -98,19 +125,38 @@ test("service creation and edits show distinct confirmation after navigation", a
         return;
       }
 
+      expect(route.request().postDataJSON()).not.toHaveProperty("version");
       task = {
         ...route.request().postDataJSON(),
-        id: taskId
+        id: taskId,
+        version: "task-v1",
       };
       await route.fulfill({
         json: task
       });
     });
+    let taskRevision = 1;
+    let taskConflict = true;
     await page.route(`**/api/v1/admin/tasks/${taskId}/`, async (route) => {
       if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        expect(body.version).toBe(task.version);
+        if (taskConflict) {
+          taskConflict = false;
+          await route.fulfill({
+            status: 409,
+            json: {
+              error: "Task constraint conflict"
+            },
+          });
+          return;
+        }
+
         task = {
-          ...route.request().postDataJSON(),
-          id: taskId
+          ...task,
+          ...body,
+          id: taskId,
+          version: `task-v${++taskRevision}`,
         };
       }
 
@@ -142,12 +188,20 @@ test("service creation and edits show distinct confirmation after navigation", a
     await page.reload();
     await expect(checkerType).toHaveValue("hackerdom_nfr");
 
-    await page.getByLabel("Название сервиса", {
+    const taskName = page.getByLabel("Название сервиса", {
       exact: true
-    }).fill("Service test edited");
-    await page.getByRole("button", {
-      name: "Сохранить"
-    }).click();
+    });
+    const saveButton = page.getByRole("button", {
+      name: "Сохранить",
+      exact: true
+    });
+    await taskName.fill("Service test edited");
+    await saveButton.click();
+    await expect(page.getByRole("alert")).toContainText("Task constraint conflict");
+    await expect(saveButton).toBeEnabled();
+    await expect(taskName).toHaveValue("Service test edited");
+    await taskName.fill("Service test corrected");
+    await saveButton.click();
     await expect(page.getByTestId("admin-notification")).toContainText("Сервис сохранён");
     await page.reload();
     await expect(checkerType).toHaveValue("hackerdom_nfr");

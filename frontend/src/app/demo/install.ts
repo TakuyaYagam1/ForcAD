@@ -4,8 +4,8 @@ import { randomHex, randomUuid } from "@/shared/lib/random";
 import { getSlaPercent } from "@/shared/lib/sla";
 import { AxiosError, AxiosHeaders } from "axios";
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
-import type { Team } from "@/entities/team/model/types";
-import type { Task } from "@/entities/task/model/types";
+import type { Team, TeamDraft } from "@/entities/team/model/types";
+import type { Task, TaskDraft } from "@/entities/task/model/types";
 import type { TeamTaskLogEntry } from "@/entities/team-task/model/types";
 import {
   TEAM_HISTORY_PAGE_SIZE,
@@ -69,6 +69,13 @@ const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" |
     timezone: "UTC",
   }
 };
+
+function versionRecord<T extends TeamDraft | TaskDraft>(record: T) {
+  return {
+    ...record,
+    version: randomUuid(),
+  };
+}
 
 let teams: Team[] = [];
 let tasks: Task[] = [];
@@ -300,8 +307,8 @@ export function resetDemoData() {
   phase = "running";
   pausedAt = null;
   pausedSeconds = 0;
-  teams = createDemoTeams();
-  tasks = createDemoTasks();
+  teams = createDemoTeams().map(versionRecord);
+  tasks = createDemoTasks().map(versionRecord);
   rawTeamTasks = createDemoTeamTasks(teams, tasks);
   round = DEMO_INITIAL_ROUND;
   const now = Math.floor(Date.now() / 1000);
@@ -610,6 +617,7 @@ function fail(
   config: InternalAxiosRequestConfig,
   status: number,
   message: string,
+  code?: "stale_version",
 ): never {
   throw new AxiosError(
     message,
@@ -617,7 +625,10 @@ function fail(
     config,
     undefined,
     makeResponse(config, {
-      error: message
+      error: message,
+      ...(code && {
+        code,
+      }),
     }, status),
   );
 }
@@ -1051,6 +1062,7 @@ function handleBulkStateRequest(
       && requestedIds.has(record.id)
     ) {
       record.active = activate;
+      record.version = randomUuid();
       changed += 1;
     }
   }
@@ -1178,7 +1190,11 @@ function handleAdminEntityRequest(
       fail(config, 404, "Record not found");
     }
 
-    existingRecord.active = false;
+    if (existingRecord.active) {
+      existingRecord.active = false;
+      existingRecord.version = randomUuid();
+    }
+
     addMissingCells();
     publishState();
     return makeResponse(config, {
@@ -1190,20 +1206,29 @@ function handleAdminEntityRequest(
     fail(config, 405, "Action is not supported in demo mode");
   }
 
-  if (method === "PUT" && !existingRecord) {
-    fail(config, 404, "Record not found");
+  if (method === "PUT") {
+    if (typeof body.version !== "string" || !body.version || body.version.length > 128) {
+      fail(config, 400, "A record version is required");
+    }
+
+    if (!existingRecord) {
+      fail(config, 404, "Record not found");
+    }
+
+    if (existingRecord.version !== body.version) {
+      fail(config, 409, "The record has changed", "stale_version");
+    }
   }
 
   const nextId = existingRecord?.id ?? randomUuid();
   let savedRecord: Team | Task;
 
   if (isTeamCollection) {
-    const savedTeam = {
-      ...createDemoTeams()[0],
-      ...(existingRecord ?? {}),
+    const savedTeam = versionRecord({
+      ...(existingRecord ?? createDemoTeams()[0]),
       ...body,
       id: nextId,
-    } as Team;
+    } as TeamDraft);
     if (method === "POST") {
       savedTeam.token = randomHex(8);
     }
@@ -1229,12 +1254,11 @@ function handleAdminEntityRequest(
     }), savedTeam];
     savedRecord = savedTeam;
   } else {
-    const savedTask = {
-      ...createDemoTasks()[0],
-      ...(existingRecord ?? {}),
+    const savedTask = versionRecord({
+      ...(existingRecord ?? createDemoTasks()[0]),
       ...body,
       id: nextId,
-    } as Task;
+    } as TaskDraft);
     const validationError = validateTask(savedTask);
     if (validationError) {
       fail(config, 400, validationError);

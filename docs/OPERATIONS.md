@@ -47,6 +47,8 @@ Only active teams/tasks get jobs; queued jobs may finish after deactivation.
 Activation/deactivation batches accept 1-100 IDs atomically. During practice or a final, including while paused, only the round limit and duration can change; no settings can change after finish.
 Authenticated writes need a session cookie and CSRF header. [Editing game settings](../api/routes/admin-game-config.yml) sends the form's GET `generation` and opaque `settings_version`: the generation guards the game session, while the version fingerprints editable configuration. On `409`, reload settings, review the latest values, and reapply intended changes; do not resubmit a stale form. [Lifecycle actions](../api/routes/admin-game-by-action.yml) accept generation as an optional guard. After a timeout, check state before repeating a write.
 
+The [team](../api/routes/admin-teams-by-team-id.yml) and [service](../api/routes/admin-tasks-by-task-id.yml) editors send the record's `version` from the last read or successful save. If someone changes that record, including via bulk activation or deactivation, a stale save returns `409` with `code: stale_version` without changing the record. The editor keeps your draft until you choose to reload; copy any edits you want to reapply first. Creating a record does not require a version.
+
 ## Competition backups
 
 Export from Game settings or [CLI examples](CONTROL.md#examples). Export works

@@ -601,7 +601,7 @@ func TestPublicResponsesExcludePrivateData(t *testing.T) {
 			t.Fatalf("public route: %d %s", w.Code, w.Body.String())
 		}
 
-		for _, secret := range []string{"secret-team-token", "private-marker", "secret-command", "private_message", "token"} {
+		for _, secret := range []string{"secret-team-token", "private-marker", "secret-command", "token", "command", "private_message", "private_flag_data", `"version"`} {
 			if strings.Contains(w.Body.String(), secret) {
 				t.Fatalf("public route leaked %s", secret)
 			}

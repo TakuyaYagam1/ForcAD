@@ -343,6 +343,91 @@ func (q *Queries) ListGameTeams(ctx context.Context, activeOnly bool) ([]ListGam
 	return items, nil
 }
 
+const lockGameTaskForEdit = `-- name: LockGameTaskForEdit :one
+SELECT id, COALESCE(name,'')::TEXT AS name, COALESCE(checker,'')::TEXT AS checker,
+       COALESCE(env_path,'')::TEXT AS env_path, COALESCE(gets,0)::INTEGER AS gets,
+       COALESCE(puts,0)::INTEGER AS puts, COALESCE(places,1)::INTEGER AS places,
+       COALESCE(checker_timeout,10)::INTEGER AS checker_timeout,
+       COALESCE(checker_type,'hackerdom')::TEXT AS checker_type,
+       COALESCE(get_period,60)::INTEGER AS get_period,
+       COALESCE(default_score,0)::INTEGER AS default_score,
+       COALESCE(active,FALSE)::BOOLEAN AS active
+FROM Tasks
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockGameTaskForEditRow struct {
+	ID             uuid.UUID `json:"id"`
+	Name           string    `json:"name"`
+	Checker        string    `json:"checker"`
+	EnvPath        string    `json:"env_path"`
+	Gets           int32     `json:"gets"`
+	Puts           int32     `json:"puts"`
+	Places         int32     `json:"places"`
+	CheckerTimeout int32     `json:"checker_timeout"`
+	CheckerType    string    `json:"checker_type"`
+	GetPeriod      int32     `json:"get_period"`
+	DefaultScore   int32     `json:"default_score"`
+	Active         bool      `json:"active"`
+}
+
+func (q *Queries) LockGameTaskForEdit(ctx context.Context, id uuid.UUID) (LockGameTaskForEditRow, error) {
+	row := q.db.QueryRow(ctx, lockGameTaskForEdit, id)
+	var i LockGameTaskForEditRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Checker,
+		&i.EnvPath,
+		&i.Gets,
+		&i.Puts,
+		&i.Places,
+		&i.CheckerTimeout,
+		&i.CheckerType,
+		&i.GetPeriod,
+		&i.DefaultScore,
+		&i.Active,
+	)
+	return i, err
+}
+
+const lockGameTeamForEdit = `-- name: LockGameTeamForEdit :one
+SELECT id, name, ip, token, COALESCE(kind,'player')::TEXT AS kind,
+       COALESCE(highlighted,FALSE)::BOOLEAN AS highlighted,
+       COALESCE(active,FALSE)::BOOLEAN AS active, COALESCE(logo_path,'')::TEXT AS logo_path
+FROM Teams
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockGameTeamForEditRow struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Ip          string    `json:"ip"`
+	Token       string    `json:"token"`
+	Kind        string    `json:"kind"`
+	Highlighted bool      `json:"highlighted"`
+	Active      bool      `json:"active"`
+	LogoPath    string    `json:"logo_path"`
+}
+
+func (q *Queries) LockGameTeamForEdit(ctx context.Context, id uuid.UUID) (LockGameTeamForEditRow, error) {
+	row := q.db.QueryRow(ctx, lockGameTeamForEdit, id)
+	var i LockGameTeamForEditRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Ip,
+		&i.Token,
+		&i.Kind,
+		&i.Highlighted,
+		&i.Active,
+		&i.LogoPath,
+	)
+	return i, err
+}
+
 const readGameHistory = `-- name: ReadGameHistory :many
 WITH recent AS (
     SELECT l.id, l.round, l.task_id, l.team_id, l.status, l.stolen, l.lost, l.score, l.checks, l.checks_passed, l.public_message, l.private_message, l.command, l.ts FROM TeamTasksLog AS l

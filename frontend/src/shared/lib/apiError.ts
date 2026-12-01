@@ -1,6 +1,20 @@
 import { isAxiosError } from "axios";
 import { i18n } from "../i18n/index.ts";
 
+
+export function isStaleVersionError(error: unknown): boolean {
+  const response = isAxiosError(error) ? error.response : undefined;
+  if (!response || response.status !== 409) {
+    return false;
+  }
+
+  const data: unknown = response.data;
+  return data !== null
+    && typeof data === "object"
+    && "code" in data
+    && data.code === "stale_version";
+}
+
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
     if (!error.response) {

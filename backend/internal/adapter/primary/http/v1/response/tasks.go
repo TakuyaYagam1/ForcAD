@@ -8,6 +8,7 @@ import (
 func AdminTask(t domain.Task) *api.AdminTask {
 	return &api.AdminTask{
 		ID:             api.UUID(t.ID),
+		Version:        t.EditVersion(),
 		Name:           t.Name,
 		Checker:        t.Checker,
 		Gets:           t.Gets,

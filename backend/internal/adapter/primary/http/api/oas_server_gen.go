@@ -300,13 +300,15 @@ type Handler interface {
 	UpdateAdminGameSettings(ctx context.Context, req *AdminGameSettingsUpdate) (UpdateAdminGameSettingsRes, error)
 	// UpdateAdminTask implements updateAdminTask operation.
 	//
-	// Replace a task's editable fields.
+	// Send the version of the task you edited. A stale version returns 409 with code stale_version and
+	// leaves the task unchanged.
 	//
 	// PUT /api/v1/admin/tasks/{task_id}/
-	UpdateAdminTask(ctx context.Context, req *AdminTaskWrite, params UpdateAdminTaskParams) (UpdateAdminTaskRes, error)
+	UpdateAdminTask(ctx context.Context, req *AdminTaskUpdate, params UpdateAdminTaskParams) (UpdateAdminTaskRes, error)
 	// UpdateAdminTeam implements updateAdminTeam operation.
 	//
-	// Replace a team's editable fields.
+	// Send the version of the team you edited. A stale version returns 409 with code stale_version and
+	// leaves the team unchanged.
 	//
 	// PUT /api/v1/admin/teams/{team_id}/
 	UpdateAdminTeam(ctx context.Context, req *AdminTeamUpdate, params UpdateAdminTeamParams) (UpdateAdminTeamRes, error)

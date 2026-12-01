@@ -48,7 +48,7 @@ func (h *teamsHandler) GetAdminTeam(ctx context.Context, params api.GetAdminTeam
 func (h *teamsHandler) CreateAdminTeam(ctx context.Context, req *api.AdminTeamCreate) (api.CreateAdminTeamRes, error) {
 	const location = "httpv1.teamsHandler.CreateAdminTeam"
 
-	team, err := h.game.SaveTeam(ctx, request.CreateTeam(req), true)
+	team, err := h.game.SaveTeam(ctx, request.CreateTeam(req), nil)
 
 	if err != nil {
 		return nil, fmt.Errorf("%s - create team: %w", location, err)
@@ -60,7 +60,7 @@ func (h *teamsHandler) CreateAdminTeam(ctx context.Context, req *api.AdminTeamCr
 func (h *teamsHandler) UpdateAdminTeam(ctx context.Context, req *api.AdminTeamUpdate, params api.UpdateAdminTeamParams) (api.UpdateAdminTeamRes, error) {
 	const location = "httpv1.teamsHandler.UpdateAdminTeam"
 
-	team, err := h.game.SaveTeam(ctx, request.UpdateTeam(req, params.TeamID), false)
+	team, err := h.game.SaveTeam(ctx, request.UpdateTeam(req, params.TeamID), &req.Version)
 
 	if err != nil {
 		return nil, fmt.Errorf("%s - update team: %w", location, err)

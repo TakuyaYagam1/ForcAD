@@ -21,6 +21,14 @@ func errorHandler(logger *slog.Logger) api.ErrorHandler {
 		r *http.Request,
 		err error,
 	) {
+		if errors.Is(err, domain.ErrStaleVersion) {
+			middleware.WriteError(w, http.StatusConflict, api.ApiError{
+				Error: domain.ErrStaleVersion.Error(),
+				Code:  api.NewOptApiErrorCode(api.ApiErrorCodeStaleVersion),
+			})
+			return
+		}
+
 		status, message, mapped := commonRequestError(err)
 
 		if !mapped {

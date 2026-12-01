@@ -456,8 +456,10 @@ func (g *Game) RollbackRound(ctx context.Context, input domain.RoundRollbackRequ
 	return runtime, nil
 }
 
-func (g *Game) SaveTeam(ctx context.Context, team domain.Team, create bool) (domain.Team, error) {
+func (g *Game) SaveTeam(ctx context.Context, team domain.Team, expectedVersion *string) (domain.Team, error) {
 	const location = "usecase.Game.SaveTeam"
+
+	create := expectedVersion == nil
 
 	team.Name = strings.TrimSpace(team.Name)
 	team.IP = strings.TrimSpace(team.IP)
@@ -506,7 +508,7 @@ func (g *Game) SaveTeam(ctx context.Context, team domain.Team, create bool) (dom
 	if create {
 		team, err = g.repo.CreateTeam(ctx, team)
 	} else {
-		team, err = g.repo.UpdateTeam(ctx, team)
+		team, err = g.repo.UpdateTeam(ctx, team, *expectedVersion)
 	}
 
 	if err != nil {
@@ -531,8 +533,10 @@ func normalizeTeamKind(team *domain.Team, create bool) error {
 	return nil
 }
 
-func (g *Game) SaveTask(ctx context.Context, task domain.Task, create bool) (domain.Task, error) {
+func (g *Game) SaveTask(ctx context.Context, task domain.Task, expectedVersion *string) (domain.Task, error) {
 	const location = "usecase.Game.SaveTask"
+
+	create := expectedVersion == nil
 
 	task.Name = strings.TrimSpace(task.Name)
 	task.Checker = strings.TrimSpace(task.Checker)
@@ -547,7 +551,7 @@ func (g *Game) SaveTask(ctx context.Context, task domain.Task, create bool) (dom
 	if create {
 		task, err = g.repo.CreateTask(ctx, task)
 	} else {
-		task, err = g.repo.UpdateTask(ctx, task)
+		task, err = g.repo.UpdateTask(ctx, task, *expectedVersion)
 	}
 
 	if err != nil {

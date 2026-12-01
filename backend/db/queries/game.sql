@@ -395,6 +395,14 @@ VALUES(sqlc.arg(name),sqlc.arg(ip),sqlc.arg(token),sqlc.arg(highlighted),
        sqlc.arg(active),sqlc.arg(logo_path),sqlc.arg(kind))
 RETURNING id;
 
+-- name: LockGameTeamForEdit :one
+SELECT id, name, ip, token, COALESCE(kind,'player')::TEXT AS kind,
+       COALESCE(highlighted,FALSE)::BOOLEAN AS highlighted,
+       COALESCE(active,FALSE)::BOOLEAN AS active, COALESCE(logo_path,'')::TEXT AS logo_path
+FROM Teams
+WHERE id = sqlc.arg(id)
+FOR UPDATE;
+
 -- name: ReplaceGameTeam :one
 UPDATE Teams
 SET name=sqlc.arg(name),ip=sqlc.arg(ip),token=sqlc.arg(token),
@@ -415,6 +423,19 @@ ON CONFLICT(team_id,task_id) DO NOTHING;
 -- name: InsertGameTask :one
 INSERT INTO Tasks(name,checker,env_path,gets,puts,places,checker_timeout,checker_type,get_period,default_score,active)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id;
+
+-- name: LockGameTaskForEdit :one
+SELECT id, COALESCE(name,'')::TEXT AS name, COALESCE(checker,'')::TEXT AS checker,
+       COALESCE(env_path,'')::TEXT AS env_path, COALESCE(gets,0)::INTEGER AS gets,
+       COALESCE(puts,0)::INTEGER AS puts, COALESCE(places,1)::INTEGER AS places,
+       COALESCE(checker_timeout,10)::INTEGER AS checker_timeout,
+       COALESCE(checker_type,'hackerdom')::TEXT AS checker_type,
+       COALESCE(get_period,60)::INTEGER AS get_period,
+       COALESCE(default_score,0)::INTEGER AS default_score,
+       COALESCE(active,FALSE)::BOOLEAN AS active
+FROM Tasks
+WHERE id = sqlc.arg(id)
+FOR UPDATE;
 
 -- name: ReplaceGameTask :execrows
 UPDATE Tasks SET name=$2,checker=$3,env_path=$4,gets=$5,puts=$6,places=$7,checker_timeout=$8,

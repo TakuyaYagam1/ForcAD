@@ -37,6 +37,7 @@ import type {
   AdminRoundRollbackRequest,
   AdminSession,
   AdminTask,
+  AdminTaskUpdate,
   AdminTaskWrite,
   AdminTeam,
   AdminTeamCreate,
@@ -625,6 +626,7 @@ export function useGetAdminTeam<TData = Awaited<ReturnType<typeof getAdminTeam>>
 
 
 /**
+ * Send the version of the team you edited. A stale version returns 409 with code stale_version and leaves the team unchanged.
  * @summary Replace a team's editable fields.
  */
 export const updateAdminTeam = (
@@ -705,7 +707,10 @@ export type UpdateAdminTeamMutationVariables = {
   data: AdminTeamUpdate
 }
 
-/** @summary Replace a team's editable fields. */
+/**
+ * Send the version of the team you edited. A stale version returns 409 with code stale_version and leaves the team unchanged.
+ * @summary Replace a team's editable fields.
+ */
 export const useUpdateAdminTeam = <TError = ApiError,
     TContext = unknown>(options?: {
       mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminTeam>>, TError,UpdateAdminTeamMutationVariables, TContext>,
@@ -1338,11 +1343,12 @@ export function useGetAdminTask<TData = Awaited<ReturnType<typeof getAdminTask>>
 
 
 /**
+ * Send the version of the task you edited. A stale version returns 409 with code stale_version and leaves the task unchanged.
  * @summary Replace a task's editable fields.
  */
 export const updateAdminTask = (
   taskId: string,
-  adminTaskWrite: AdminTaskWrite,
+  adminTaskUpdate: AdminTaskUpdate,
   signal?: AbortSignal
 ) => {
 
@@ -1354,7 +1360,7 @@ export const updateAdminTask = (
       headers: {
         'Content-Type': 'application/json',
       },
-      data: adminTaskWrite,
+      data: adminTaskUpdate,
       signal
     },
   );
@@ -1411,14 +1417,17 @@ export const getUpdateAdminTaskMutationOptions = <TError = ApiError,
 }
 
 export type UpdateAdminTaskMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminTask>>>
-export type UpdateAdminTaskMutationBody = AdminTaskWrite
+export type UpdateAdminTaskMutationBody = AdminTaskUpdate
 export type UpdateAdminTaskMutationError = ApiError
 export type UpdateAdminTaskMutationVariables = {
   taskId: string;
-  data: AdminTaskWrite
+  data: AdminTaskUpdate
 }
 
-/** @summary Replace a task's editable fields. */
+/**
+ * Send the version of the task you edited. A stale version returns 409 with code stale_version and leaves the task unchanged.
+ * @summary Replace a task's editable fields.
+ */
 export const useUpdateAdminTask = <TError = ApiError,
     TContext = unknown>(options?: {
       mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminTask>>, TError,UpdateAdminTaskMutationVariables, TContext>,

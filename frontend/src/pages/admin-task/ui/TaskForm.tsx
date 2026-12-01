@@ -10,7 +10,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Task } from "@/entities/task/model/types";
+import type { TaskDraft } from "@/entities/task/model/types";
 import {
   MAX_CHECKER_PATH_LENGTH,
   MAX_TASK_INTEGER_VALUE,
@@ -21,9 +21,9 @@ import { useTranslation } from "react-i18next";
 
 const checkerTypes = ["hackerdom", "pfr", "nfr"];
 
-type TaskFieldChange = <Field extends keyof Task>(
+type TaskFieldChange = <Field extends keyof TaskDraft>(
   field: Field,
-  value: Task[Field],
+  value: TaskDraft[Field],
 ) => void;
 
 type TaskNumericField =
@@ -38,7 +38,7 @@ interface TaskNumberFieldProps {
   field: TaskNumericField;
   label: string;
   min: number;
-  task: Task;
+  task: TaskDraft;
   disabled: boolean;
   onChange: TaskFieldChange;
 }
@@ -73,9 +73,11 @@ function TaskNumberField({
 }
 
 interface TaskFormProps {
-  task: Task;
+  task: TaskDraft;
   isCreate: boolean;
   saving: boolean;
+  reloading: boolean;
+  staleVersion: boolean;
   canSave: boolean;
   onChange: TaskFieldChange;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -86,6 +88,8 @@ export function TaskForm({
   task,
   isCreate,
   saving,
+  reloading,
+  staleVersion,
   canSave,
   onChange,
   onSubmit,
@@ -93,6 +97,7 @@ export function TaskForm({
 }: TaskFormProps) {
   const { t } = useTranslation("admin");
   const [originalCheckerType] = useState(task.checker_type);
+  const busy = saving || reloading;
 
   return (
     <form onSubmit={onSubmit} noValidate>
@@ -115,7 +120,7 @@ export function TaskForm({
           <div className="space-y-2">
             <Label htmlFor="name">{t("task.name")}</Label>
             <Input
-              disabled={saving}
+              disabled={busy}
               id="name"
               required
               maxLength={MAX_TASK_NAME_LENGTH}
@@ -129,7 +134,7 @@ export function TaskForm({
           <div className="space-y-2">
             <Label htmlFor="checker">{t("task.checkerPath")}</Label>
             <Input
-              disabled={saving}
+              disabled={busy}
               id="checker"
               required
               maxLength={MAX_CHECKER_PATH_LENGTH}
@@ -146,7 +151,7 @@ export function TaskForm({
               label={t("task.getChecks")}
               min={0}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
             <TaskNumberField
@@ -154,7 +159,7 @@ export function TaskForm({
               label={t("task.putChecks")}
               min={0}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
             <TaskNumberField
@@ -162,7 +167,7 @@ export function TaskForm({
               label={t("task.places")}
               min={1}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
           </div>
@@ -171,7 +176,7 @@ export function TaskForm({
             <Label htmlFor="checker_type">{t("task.checkerType")}</Label>
             <select
               className="w-full rounded-md border border-input bg-[#101f2e] px-3 py-1 [color-scheme:dark] focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
-              disabled={saving}
+              disabled={busy}
               id="checker_type"
               value={task.checker_type || "hackerdom"}
               onChange={(event) => {
@@ -190,7 +195,7 @@ export function TaskForm({
           <div className="space-y-2">
             <Label htmlFor="env_path">{t("task.environmentFile")}</Label>
             <Input
-              disabled={saving}
+              disabled={busy}
               id="env_path"
               value={task.env_path}
               aria-describedby="env_path-help"
@@ -209,7 +214,7 @@ export function TaskForm({
               label={t("task.timeout")}
               min={1}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
             <TaskNumberField
@@ -217,7 +222,7 @@ export function TaskForm({
               label={t("task.getPeriod")}
               min={1}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
             <TaskNumberField
@@ -225,14 +230,14 @@ export function TaskForm({
               label={t("task.initialScore")}
               min={0}
               task={task}
-              disabled={saving}
+              disabled={busy}
               onChange={onChange}
             />
           </div>
 
           <label className="flex items-center gap-2 text-xs text-slate-200">
             <Checkbox
-              disabled={saving}
+              disabled={busy}
               checked={task.active}
               onCheckedChange={(value) => {
                 return onChange("active", Boolean(value))
@@ -246,12 +251,12 @@ export function TaskForm({
           <Button
             type="button"
             variant="outline"
-            disabled={saving}
+            disabled={busy}
             onClick={onCancel}
           >
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={saving || !canSave}>
+          <Button type="submit" disabled={busy || staleVersion || !canSave}>
             {saving ? t("common.saving") : t("common.save")}
           </Button>
         </CardFooter>

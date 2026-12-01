@@ -42,12 +42,12 @@ func (c GameConfig) SettingsVersion() string {
 
 	data = binary.AppendVarint(data, int64(c.FlagLifetime))
 	data = binary.LittleEndian.AppendUint64(data, math.Float64bits(c.GameHardness))
-	data = appendSettingsBool(data, c.Inflation)
-	data = appendSettingsBool(data, c.VolgaAttacksMode)
+	data = appendFingerprintBool(data, c.Inflation)
+	data = appendFingerprintBool(data, c.VolgaAttacksMode)
 	data = binary.AppendVarint(data, int64(c.RoundTime))
 	data = binary.AppendVarint(data, int64(c.ExtraChecks))
-	data = appendSettingsString(data, c.Mode)
-	data = appendSettingsString(data, c.Timezone)
+	data = appendFingerprintString(data, c.Mode)
+	data = appendFingerprintString(data, c.Timezone)
 	data = binary.AppendVarint(data, c.StartTime.Unix())
 	data = binary.AppendVarint(data, int64(c.StartTime.Nanosecond()))
 
@@ -60,7 +60,7 @@ func (c GameConfig) SettingsVersion() string {
 	return string(version[:])
 }
 
-func appendSettingsBool(data []byte, value bool) []byte {
+func appendFingerprintBool(data []byte, value bool) []byte {
 	if value {
 		return append(data, 1)
 	}
@@ -68,7 +68,7 @@ func appendSettingsBool(data []byte, value bool) []byte {
 	return append(data, 0)
 }
 
-func appendSettingsString(data []byte, value string) []byte {
+func appendFingerprintString(data []byte, value string) []byte {
 	data = binary.LittleEndian.AppendUint64(data, uint64(len(value)))
 	return append(data, value...)
 }

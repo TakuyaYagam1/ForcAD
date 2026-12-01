@@ -433,6 +433,10 @@ export const adminRu = {
     recordNotFound: "Запись не найдена.",
     loadData: "Ошибка загрузки данных",
     saveData: "Ошибка сохранения данных",
+    staleVersion: "Другой администратор уже сохранил эту запись. Ваш черновик не изменён. Загрузка актуальной версии заменит и удалит его.",
+    staleReload: "Загрузить актуальную версию и заменить мой черновик",
+    staleReloading: "Загружаем актуальную версию...",
+    staleReloadFailed: "Не удалось загрузить актуальную версию. Черновик сохранён в форме - попробуйте снова.",
   },
   widgets: {
     scoreboard: "Табло администратора",
@@ -875,6 +879,10 @@ export const adminEn: typeof adminRu = {
     recordNotFound: "Record not found.",
     loadData: "Could not load data",
     saveData: "Could not save data",
+    staleVersion: "Another administrator saved this record first. Your draft is unchanged. Loading the latest version will replace and discard it.",
+    staleReload: "Load latest version and discard my draft",
+    staleReloading: "Loading latest version...",
+    staleReloadFailed: "Could not load the latest version. Your draft is still in the form; try again.",
   },
   widgets: {
     scoreboard: "Admin scoreboard",

@@ -10,6 +10,10 @@ schemas:
     properties:
       error:
         type: string
+      code:
+        description: Present when a team or service editor must reload after a concurrent change.
+        type: string
+        enum: [stale_version]
   StatusResponse:
     type: object
     additionalProperties: false

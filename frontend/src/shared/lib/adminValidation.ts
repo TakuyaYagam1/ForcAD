@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Team } from "@/entities/team/model/types";
-import type { Task } from "@/entities/task/model/types";
+import type { TeamDraft } from "@/entities/team/model/types";
+import type { TaskDraft } from "@/entities/task/model/types";
 import { getLocale, i18n } from "../i18n/index.ts";
 
 export const MAX_TASK_INTEGER_VALUE = 2_147_483_647;
@@ -83,7 +83,7 @@ export type TaskValidationIssue =
   };
 
 export function getTeamValidationIssue(
-  team: Omit<Team, "id">,
+  team: Omit<TeamDraft, "id">,
   creating = false,
 ): TeamValidationIssue | null {
   const name = team.name.trim();
@@ -115,7 +115,7 @@ export function getTeamValidationIssue(
 }
 
 export function getTaskValidationIssue(
-  task: Omit<Task, "id">,
+  task: Omit<TaskDraft, "id">,
 ): TaskValidationIssue | null {
   for (const { field, maxLength } of TASK_TEXT_FIELDS) {
     const value = task[field].trim();
@@ -226,14 +226,14 @@ export function formatTaskValidationIssue(issue: TaskValidationIssue): string {
 }
 
 export function validateTeam(
-  team: Omit<Team, "id">,
+  team: Omit<TeamDraft, "id">,
   creating = false,
 ): string | null {
   const issue = getTeamValidationIssue(team, creating);
   return issue ? formatTeamValidationIssue(issue) : null;
 }
 
-export function validateTask(task: Omit<Task, "id">): string | null {
+export function validateTask(task: Omit<TaskDraft, "id">): string | null {
   const issue = getTaskValidationIssue(task);
   return issue ? formatTaskValidationIssue(issue) : null;
 }

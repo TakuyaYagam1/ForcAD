@@ -5573,7 +5573,8 @@ func (s *Server) handleUpdateAdminGameSettingsRequest(
 
 // handleUpdateAdminTaskRequest handles updateAdminTask operation.
 //
-// Replace a task's editable fields.
+// Send the version of the task you edited. A stale version returns 409 with code stale_version and
+// leaves the task unchanged.
 //
 // PUT /api/v1/admin/tasks/{task_id}/
 func (s *Server) handleUpdateAdminTaskRequest(
@@ -5686,7 +5687,7 @@ func (s *Server) handleUpdateAdminTaskRequest(
 		}
 
 		type (
-			Request  = *AdminTaskWrite
+			Request  = *AdminTaskUpdate
 			Params   = UpdateAdminTaskParams
 			Response = UpdateAdminTaskRes
 		)
@@ -5723,7 +5724,8 @@ func (s *Server) handleUpdateAdminTaskRequest(
 
 // handleUpdateAdminTeamRequest handles updateAdminTeam operation.
 //
-// Replace a team's editable fields.
+// Send the version of the team you edited. A stale version returns 409 with code stale_version and
+// leaves the team unchanged.
 //
 // PUT /api/v1/admin/teams/{team_id}/
 func (s *Server) handleUpdateAdminTeamRequest(

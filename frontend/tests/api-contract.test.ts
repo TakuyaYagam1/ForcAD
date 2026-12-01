@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AdminTeam } from "../src/shared/api/generated/schemas/admin/adminTeam.zod.ts";
+import { AdminTask } from "../src/shared/api/generated/schemas/admin/adminTask.zod.ts";
+import { AdminTeamCreate } from "../src/shared/api/generated/schemas/admin/adminTeamCreate.zod.ts";
+import { AdminTeamUpdate } from "../src/shared/api/generated/schemas/admin/adminTeamUpdate.zod.ts";
+import { AdminTaskWrite } from "../src/shared/api/generated/schemas/admin/adminTaskWrite.zod.ts";
+import { UpdateAdminTaskBody } from "../src/shared/api/generated/schemas/admin/updateAdminTaskBody.zod.ts";
 import { AdminTeamTaskLogEntry } from "../src/shared/api/generated/schemas/admin/adminTeamTaskLogEntry.zod.ts";
 import { GameConfig } from "../src/shared/api/generated/schemas/gameConfig.zod.ts";
 import { ParticipantTask } from "../src/shared/api/generated/schemas/client/participantTask.zod.ts";
@@ -106,6 +111,7 @@ test("public scoreboard identifies the NPC test target by kind and IP", () => {
 
 test("generated entity schemas reject legacy numeric IDs and retain UUID log IDs", () => {
   const adminTeam = {
+    version: "team-version-1",
     id: teamId,
     name: "Northstar",
     ip: "10.10.14.8",
@@ -114,6 +120,21 @@ test("generated entity schemas reject legacy numeric IDs and retain UUID log IDs
     highlighted: false,
     active: true,
     logo_path: "",
+  };
+  const adminTask = {
+    id: taskId,
+    version: "task-version-1",
+    name: "Vault",
+    checker: "check.py",
+    gets: 1,
+    puts: 1,
+    places: 1,
+    checker_timeout: 20,
+    checker_type: "hackerdom",
+    env_path: "",
+    default_score: 2500,
+    get_period: 10,
+    active: true,
   };
   const historyEntry = {
     team_id: teamId,
@@ -149,7 +170,8 @@ test("generated entity schemas reject legacy numeric IDs and retain UUID log IDs
     command: null,
   };
 
-  assert.equal(AdminTeam.parse(adminTeam).id, teamId);
+  assert.equal(AdminTeam.parse(adminTeam).version, "team-version-1");
+  assert.equal(AdminTask.parse(adminTask).version, "task-version-1");
   assert.equal(ParticipantTask.parse({
     id: taskId,
     name: "Vault"
@@ -158,6 +180,18 @@ test("generated entity schemas reject legacy numeric IDs and retain UUID log IDs
   assert.equal(AdminTeamTaskLogEntry.parse(adminLogEntry).id, historyId);
   assert.equal(AdminTeamTaskLogEntry.parse(adminLogEntry).ts, 1_700_000_000_000);
 
+  assert.throws(() => {
+    return AdminTeam.parse({
+      ...adminTeam,
+      version: undefined
+    });
+  });
+  assert.throws(() => {
+    return AdminTask.parse({
+      ...adminTask,
+      version: undefined
+    });
+  });
   assert.throws(() => {
     return AdminTeam.parse({
       ...adminTeam,
@@ -218,6 +252,45 @@ test("generated entity schemas reject legacy numeric IDs and retain UUID log IDs
     })
   });
 });
+
+test("admin replacement bodies require versions while create bodies do not", () => {
+  const teamBody = {
+    name: "Northstar",
+    ip: "10.10.14.8",
+    token: "0123456789abcdef",
+    kind: "player",
+    highlighted: false,
+    active: true,
+    logo_path: "",
+  };
+  const taskBody = {
+    name: "Vault",
+    checker: "check.py",
+    gets: 1,
+    puts: 1,
+    places: 1,
+    checker_timeout: 20,
+    checker_type: "hackerdom",
+    env_path: "",
+    default_score: 2500,
+    get_period: 10,
+    active: true,
+  };
+
+  assert.doesNotThrow(() => AdminTeamCreate.parse(teamBody));
+  assert.doesNotThrow(() => AdminTaskWrite.parse(taskBody));
+  assert.throws(() => AdminTeamUpdate.parse(teamBody));
+  assert.throws(() => UpdateAdminTaskBody.parse(taskBody));
+  assert.doesNotThrow(() => AdminTeamUpdate.parse({
+    ...teamBody,
+    version: "team-version-1",
+  }));
+  assert.doesNotThrow(() => UpdateAdminTaskBody.parse({
+    ...taskBody,
+    version: "task-version-1",
+  }));
+});
+
 
 test("generated event schema accepts all public stream event envelopes", () => {
   const timestamp = "2026-10-11T12:00:00Z";

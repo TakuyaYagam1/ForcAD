@@ -55,7 +55,7 @@ func (h *tasksHandler) CreateAdminTask(ctx context.Context, req *api.AdminTaskWr
 		return nil, fmt.Errorf("%s - validate task input: %w", location, err)
 	}
 
-	task, err := h.game.SaveTask(ctx, input, true)
+	task, err := h.game.SaveTask(ctx, input, nil)
 
 	if err != nil {
 		return nil, fmt.Errorf("%s - create task: %w", location, err)
@@ -64,7 +64,7 @@ func (h *tasksHandler) CreateAdminTask(ctx context.Context, req *api.AdminTaskWr
 	return response.AdminTask(task), nil
 }
 
-func (h *tasksHandler) UpdateAdminTask(ctx context.Context, req *api.AdminTaskWrite, params api.UpdateAdminTaskParams) (api.UpdateAdminTaskRes, error) {
+func (h *tasksHandler) UpdateAdminTask(ctx context.Context, req *api.AdminTaskUpdate, params api.UpdateAdminTaskParams) (api.UpdateAdminTaskRes, error) {
 	const location = "httpv1.tasksHandler.UpdateAdminTask"
 
 	input, err := request.Task(req, params.TaskID)
@@ -73,7 +73,7 @@ func (h *tasksHandler) UpdateAdminTask(ctx context.Context, req *api.AdminTaskWr
 		return nil, fmt.Errorf("%s - validate task input: %w", location, err)
 	}
 
-	task, err := h.game.SaveTask(ctx, input, false)
+	task, err := h.game.SaveTask(ctx, input, &req.Version)
 
 	if err != nil {
 		return nil, fmt.Errorf("%s - update task: %w", location, err)

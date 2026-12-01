@@ -5,3 +5,5 @@ export type Team = Omit<AdminTeam, "id"> & {
   score?: number;
   taskStats?: unknown;
 };
+
+export type TeamDraft = Omit<Team, "version">;

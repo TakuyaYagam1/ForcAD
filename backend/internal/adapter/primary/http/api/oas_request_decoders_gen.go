@@ -1075,7 +1075,7 @@ func (s *Server) decodeUpdateAdminGameSettingsRequest(r *http.Request) (
 }
 
 func (s *Server) decodeUpdateAdminTaskRequest(r *http.Request) (
-	req *AdminTaskWrite,
+	req *AdminTaskUpdate,
 	rawBody []byte,
 	close func() error,
 	rerr error,
@@ -1122,7 +1122,7 @@ func (s *Server) decodeUpdateAdminTaskRequest(r *http.Request) (
 		rawBody = append(rawBody, buf...)
 		d := jx.DecodeBytes(buf)
 
-		var request AdminTaskWrite
+		var request AdminTaskUpdate
 		if err := func() error {
 			if err := request.Decode(d); err != nil {
 				return err

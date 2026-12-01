@@ -10,5 +10,5 @@ import (
 func WriteError(w http.ResponseWriter, status int, body api.ApiError) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	_ = json.NewEncoder(w).Encode(&body)
 }

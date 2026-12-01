@@ -1,13 +1,14 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import type { Task } from "@/entities/task/model/types";
+import type { TaskDraft } from "@/entities/task/model/types";
 import {
   createTaskAdmin,
   fetchTaskAdmin,
   updateTaskAdmin,
 } from "@/entities/task/api/admin";
-import { apiErrorMessage } from "@/shared/lib/apiError";
+import { apiErrorMessage, isStaleVersionError } from "@/shared/lib/apiError";
 import {
   formatTaskValidationIssue,
   getTaskValidationIssue,
@@ -30,6 +31,9 @@ type TaskPageError =
     issue: TaskValidationIssue
   }
   | {
+    kind: "staleVersion"
+  }
+  | {
     kind: "request";
     operation: "load" | "save";
     cause: unknown
@@ -47,11 +51,15 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
   }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const [task, setTask] = useState<Task | null>(null);
+  const [task, setTask] = useState<TaskDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<TaskPageError | null>(null);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const persistedActive = useRef<boolean | null>(null);
+  const [savedVersion, setSavedVersion] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
+  const [reloadFailed, setReloadFailed] = useState(false);
 
   const isCreate = mode === "create" || !taskIdParam;
   const taskId = !isCreate ? (normalizeUuid(taskIdParam) ?? null) : null;
@@ -59,6 +67,7 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const canSave =
     loadedKey === location.key && !!task && (isCreate || task.id === taskId);
+  const isStaleVersion = error?.kind === "staleVersion";
 
   useLayoutEffect(() => {
     routeKey.current = location.key;
@@ -73,11 +82,15 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
       setLoadedKey(null);
       setSaving(false);
       setError(null);
+      setLoadErrorKey(null);
+      setSavedVersion(null);
+      setReloading(false);
+      setReloadFailed(false);
       persistedActive.current = null;
 
       try {
         if (isCreate) {
-          const emptyTask: Task = {
+          const emptyTask: TaskDraft = {
             id: null,
             name: "",
             checker: "",
@@ -98,14 +111,17 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
         } else if (taskId !== null) {
           const loadedTask = await fetchTaskAdmin(taskId);
           if (!cancelled) {
+            const { version, ...taskDraft } = loadedTask;
+            setSavedVersion(version);
             persistedActive.current = loadedTask.active;
             setTask({
-              ...loadedTask,
+              ...taskDraft,
               env_path: loadedTask.env_path ?? ""
             });
             setLoadedKey(location.key);
           }
         } else if (!cancelled) {
+          setLoadErrorKey(location.key);
           setError({
             kind: "invalidId"
           });
@@ -113,6 +129,7 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
       } catch (loadError: unknown) {
         console.error(loadError);
         if (!cancelled) {
+          setLoadErrorKey(location.key);
           setError({
             kind: "request",
             operation: "load",
@@ -133,9 +150,9 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
     };
   }, [isCreate, taskId, location.key]);
 
-  const handleChange = <Field extends keyof Task,>(
+  const handleChange = <Field extends keyof TaskDraft,>(
     field: Field,
-    value: Task[Field],
+    value: TaskDraft[Field],
   ) => {
     setTask((currentTask) => {
       return currentTask ? {
@@ -148,7 +165,7 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!task || !canSave || saving) {
+    if (!task || !canSave || saving || isStaleVersion) {
       return;
     }
 
@@ -166,13 +183,12 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
     setError(null);
 
     try {
-      const payload: Omit<Task, "id"> & {
-        id?: Task["id"]
+      const payload: Omit<TaskDraft, "id"> & {
+        id?: TaskDraft["id"]
       } = {
         ...task
       };
       delete payload.id;
-
       if (isCreate) {
         const createdTask = await createTaskAdmin(payload);
         if (routeKey.current === submittedRouteKey) {
@@ -182,12 +198,25 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
           });
         }
       } else if (taskId != null) {
-        const updatedTask = await updateTaskAdmin(taskId, payload);
+        const version = savedVersion;
+        if (version === null) {
+          return;
+        }
+
+        const updatedTask = await updateTaskAdmin(taskId, {
+          ...payload,
+          version
+        });
         if (routeKey.current === submittedRouteKey) {
           const activeChanged = persistedActive.current !== null
             && persistedActive.current !== updatedTask.active;
           persistedActive.current = updatedTask.active;
-          setTask(updatedTask);
+          const { version: updatedVersion, ...updatedDraft } = updatedTask;
+          setSavedVersion(updatedVersion);
+          setTask({
+            ...updatedDraft,
+            env_path: updatedTask.env_path ?? ""
+          });
           notify(activeChanged
             ? t(updatedTask.active ? "task.activated" : "task.deactivated")
             : t("task.saved"));
@@ -199,11 +228,17 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
       });
     } catch (saveError: unknown) {
       if (routeKey.current === submittedRouteKey) {
-        setError({
-          kind: "request",
-          operation: "save",
-          cause: saveError
-        });
+        if (isStaleVersionError(saveError)) {
+          setError({
+            kind: "staleVersion"
+          });
+        } else {
+          setError({
+            kind: "request",
+            operation: "save",
+            cause: saveError
+          });
+        }
       }
     } finally {
       if (routeKey.current === submittedRouteKey) {
@@ -212,15 +247,61 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
     }
   };
 
+  const handleReloadLatest = async () => {
+    if (!isStaleVersion || taskId === null || reloading) {
+      return;
+    }
+
+    const submittedRouteKey = location.key;
+    const submittedTaskId = taskId;
+    setReloading(true);
+    setReloadFailed(false);
+
+    try {
+      const latestTask = await fetchTaskAdmin(submittedTaskId);
+      if (routeKey.current !== submittedRouteKey) {
+        return;
+      }
+
+      if (latestTask.id !== submittedTaskId) {
+        setReloadFailed(true);
+        return;
+      }
+
+      const { version, ...latestDraft } = latestTask;
+      setSavedVersion(version);
+      persistedActive.current = latestTask.active;
+      setTask({
+        ...latestDraft,
+        env_path: latestTask.env_path ?? ""
+      });
+      setError(null);
+    } catch (reloadError: unknown) {
+      console.error(reloadError);
+      if (routeKey.current === submittedRouteKey) {
+        setReloadFailed(true);
+      }
+    } finally {
+      if (routeKey.current === submittedRouteKey) {
+        setReloading(false);
+      }
+    }
+  };
+
+  const isCurrentRouteLoading =
+    loading || (loadedKey !== location.key && loadErrorKey !== location.key);
+
   const errorMessage = error === null
     ? null
     : error.kind === "invalidId"
       ? t("task.invalidId")
       : error.kind === "validation"
         ? formatTaskValidationIssue(error.issue)
-        : error.operation === "load"
-          ? apiErrorMessage(error.cause, t("errors.loadData"))
-          : apiErrorMessage(error.cause, t("errors.saveData"));
+        : error.kind === "staleVersion"
+          ? t("errors.staleVersion")
+          : error.operation === "load"
+            ? apiErrorMessage(error.cause, t("errors.loadData"))
+            : apiErrorMessage(error.cause, t("errors.saveData"));
 
   return (
     <AdminShell>
@@ -237,7 +318,7 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
           </div>
         </div>
 
-        {loading ? (
+        {isCurrentRouteLoading ? (
           <div className="text-sm text-slate-400">{t("common.loadingData")}</div>
         ) : !task || !canSave ? (
           <div className="text-sm text-red-300">
@@ -247,13 +328,34 @@ export function TaskAdminPage({ mode }: TaskAdminPageProps) {
           <>
             {errorMessage && (
               <div className="notice mb-4" role="alert">
-                {errorMessage}
+                <p>{errorMessage}</p>
+                {isStaleVersion && reloadFailed && (
+                  <p>{t("errors.staleReloadFailed")}</p>
+                )}
+                {isStaleVersion && (
+                  <Button
+                    className="mt-3"
+                    type="button"
+                    variant="outline"
+                    disabled={reloading}
+                    onClick={() => {
+                      void handleReloadLatest();
+                    }}
+                  >
+                    {reloading
+                      ? t("errors.staleReloading")
+                      : t("errors.staleReload")}
+                  </Button>
+                )}
               </div>
             )}
             <TaskForm
               task={task}
               isCreate={isCreate}
               saving={saving}
+              key={`${location.key}:${savedVersion ?? "new"}`}
+              reloading={reloading}
+              staleVersion={isStaleVersion}
               canSave={canSave}
               onChange={handleChange}
               onSubmit={handleSubmit}

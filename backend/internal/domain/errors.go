@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrNotFound              = errors.New("not found")
+	ErrStaleVersion          = errors.New("stale edit version")
 	ErrConflict              = errors.New("data conflicts with existing state")
 	ErrEventCursorInvalid    = errors.New("event cursor is invalid")
 	ErrRoundRollbackConflict = errors.New("round rollback is not available for the current game state")

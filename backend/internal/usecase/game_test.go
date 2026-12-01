@@ -33,6 +33,37 @@ type attackDataRepository struct {
 	tasks     []domain.Task
 }
 
+type saveVersionRepository struct {
+	outbound.GameRepository
+
+	teamVersion     string
+	taskVersion     string
+	teamCreateCalls int
+	taskCreateCalls int
+	teamErr         error
+	taskErr         error
+}
+
+func (r *saveVersionRepository) CreateTeam(_ context.Context, team domain.Team) (domain.Team, error) {
+	r.teamCreateCalls++
+	return team, nil
+}
+
+func (r *saveVersionRepository) UpdateTeam(_ context.Context, team domain.Team, expectedVersion string) (domain.Team, error) {
+	r.teamVersion = expectedVersion
+	return team, r.teamErr
+}
+
+func (r *saveVersionRepository) CreateTask(_ context.Context, task domain.Task) (domain.Task, error) {
+	r.taskCreateCalls++
+	return task, nil
+}
+
+func (r *saveVersionRepository) UpdateTask(_ context.Context, task domain.Task, expectedVersion string) (domain.Task, error) {
+	r.taskVersion = expectedVersion
+	return task, r.taskErr
+}
+
 func (r *attackDataRepository) Lifecycle(context.Context) (domain.Lifecycle, error) {
 	return r.lifecycle, nil
 }
@@ -489,14 +520,89 @@ func TestStandingsExcludeNPCButScoreboardExposesIt(t *testing.T) {
 	}
 }
 
+func TestSaveMethodsForwardOpaqueExpectedVersions(t *testing.T) {
+	repo := &saveVersionRepository{}
+	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+	t.Cleanup(service.Close)
+	teamVersion := ""
+	taskVersion := ""
+
+	if _, err := service.SaveTeam(t.Context(), domain.Team{
+		Name:  "team",
+		IP:    "192.0.2.1",
+		Token: "0000000000000001",
+		Kind:  domain.TeamKindPlayer,
+	}, &teamVersion); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := service.SaveTask(t.Context(), domain.Task{
+		Name:           "task",
+		Checker:        "checker.py",
+		Places:         1,
+		CheckerTimeout: 10,
+		GetPeriod:      60,
+	}, &taskVersion); err != nil {
+		t.Fatal(err)
+	}
+
+	if repo.teamVersion != teamVersion || repo.taskVersion != taskVersion ||
+		repo.teamCreateCalls != 0 || repo.taskCreateCalls != 0 {
+		t.Fatalf("save routing = team version %q (%d creates), task version %q (%d creates)",
+			repo.teamVersion, repo.teamCreateCalls, repo.taskVersion, repo.taskCreateCalls)
+	}
+}
+
+func TestSaveMethodsDoNotSignalRejectedUpdates(t *testing.T) {
+	repo := &saveVersionRepository{
+		teamErr: domain.ErrStaleVersion,
+		taskErr: domain.ErrStaleVersion,
+	}
+	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+	t.Cleanup(service.Close)
+	expectedVersion := ""
+
+	if _, err := service.SaveTeam(t.Context(), domain.Team{
+		Name:  "team",
+		IP:    "192.0.2.1",
+		Token: "0000000000000001",
+		Kind:  domain.TeamKindPlayer,
+	}, &expectedVersion); !errors.Is(err, domain.ErrStaleVersion) {
+		t.Fatalf("SaveTeam() error = %v, want ErrStaleVersion", err)
+	}
+
+	select {
+	case <-service.changed:
+		t.Fatal("rejected team update signaled a change")
+	default:
+	}
+
+	if _, err := service.SaveTask(t.Context(), domain.Task{
+		Name:           "task",
+		Checker:        "checker.py",
+		Places:         1,
+		CheckerTimeout: 10,
+		GetPeriod:      60,
+	}, &expectedVersion); !errors.Is(err, domain.ErrStaleVersion) {
+		t.Fatalf("SaveTask() error = %v, want ErrStaleVersion", err)
+	}
+
+	select {
+	case <-service.changed:
+		t.Fatal("rejected task update signaled a change")
+	default:
+	}
+}
+
 func TestSaveTeamRejectsInvalidKind(t *testing.T) {
 	service := NewGame(nil, nil, nil, slog.New(slog.DiscardHandler))
+	expectedVersion := ""
 	_, err := service.SaveTeam(t.Context(), domain.Team{
 		Name:  "team",
 		IP:    "192.0.2.1",
 		Token: "0000000000000001",
 		Kind:  "observer",
-	}, false)
+	}, &expectedVersion)
 
 	var validation *domain.ValidationError
 
@@ -676,7 +782,7 @@ func TestMutationErrorsKeepContextAndTypedMessage(t *testing.T) {
 	service = NewGame(nil, nil, nil, slog.New(slog.DiscardHandler))
 	_, err := service.SaveTask(context.Background(), domain.Task{
 		Puts: 1025,
-	}, true)
+	}, nil)
 
 	var validation *domain.ValidationError
 

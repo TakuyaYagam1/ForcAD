@@ -23,6 +23,7 @@ put:
   tags:
   - admin
   summary: Replace a team's editable fields.
+  description: Send the version of the team you edited. A stale version returns 409 with code stale_version and leaves the team unchanged.
   security:
   - sessionCookie: []
   requestBody:

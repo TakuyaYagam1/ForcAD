@@ -741,7 +741,9 @@ func (s *AdminSessionStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/AdminTask
 type AdminTask struct {
-	ID             UUID    `json:"id"`
+	ID UUID `json:"id"`
+	// Opaque version of this record. Send it unchanged when replacing its editable fields.
+	Version        string  `json:"version"`
 	Name           string  `json:"name"`
 	Checker        string  `json:"checker"`
 	Gets           int32   `json:"gets"`
@@ -758,6 +760,11 @@ type AdminTask struct {
 // GetID returns the value of ID.
 func (s *AdminTask) GetID() UUID {
 	return s.ID
+}
+
+// GetVersion returns the value of Version.
+func (s *AdminTask) GetVersion() string {
+	return s.Version
 }
 
 // GetName returns the value of Name.
@@ -818,6 +825,11 @@ func (s *AdminTask) GetActive() bool {
 // SetID sets the value of ID.
 func (s *AdminTask) SetID(val UUID) {
 	s.ID = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AdminTask) SetVersion(val string) {
+	s.Version = val
 }
 
 // SetName sets the value of Name.
@@ -953,6 +965,166 @@ func (s *AdminTaskCheckerStats) SetGet(val AdminCheckerActionCount) {
 // SetDiagnostic sets the value of Diagnostic.
 func (s *AdminTaskCheckerStats) SetDiagnostic(val OptString) {
 	s.Diagnostic = val
+}
+
+// Merged schema.
+// Ref: #/components/schemas/AdminTaskUpdate
+type AdminTaskUpdate struct {
+	Name           string    `json:"name"`
+	Checker        string    `json:"checker"`
+	Gets           int32     `json:"gets"`
+	Puts           int32     `json:"puts"`
+	Places         int32     `json:"places"`
+	CheckerTimeout int32     `json:"checker_timeout"`
+	CheckerType    string    `json:"checker_type"`
+	EnvPath        OptString `json:"env_path"`
+	DefaultScore   int       `json:"default_score"`
+	GetPeriod      int32     `json:"get_period"`
+	Active         OptBool   `json:"active"`
+	// Opaque version of this record. Send it unchanged when replacing its editable fields.
+	Version         string `json:"version"`
+	AdditionalProps AdminTaskUpdateAdditional
+}
+
+// GetName returns the value of Name.
+func (s *AdminTaskUpdate) GetName() string {
+	return s.Name
+}
+
+// GetChecker returns the value of Checker.
+func (s *AdminTaskUpdate) GetChecker() string {
+	return s.Checker
+}
+
+// GetGets returns the value of Gets.
+func (s *AdminTaskUpdate) GetGets() int32 {
+	return s.Gets
+}
+
+// GetPuts returns the value of Puts.
+func (s *AdminTaskUpdate) GetPuts() int32 {
+	return s.Puts
+}
+
+// GetPlaces returns the value of Places.
+func (s *AdminTaskUpdate) GetPlaces() int32 {
+	return s.Places
+}
+
+// GetCheckerTimeout returns the value of CheckerTimeout.
+func (s *AdminTaskUpdate) GetCheckerTimeout() int32 {
+	return s.CheckerTimeout
+}
+
+// GetCheckerType returns the value of CheckerType.
+func (s *AdminTaskUpdate) GetCheckerType() string {
+	return s.CheckerType
+}
+
+// GetEnvPath returns the value of EnvPath.
+func (s *AdminTaskUpdate) GetEnvPath() OptString {
+	return s.EnvPath
+}
+
+// GetDefaultScore returns the value of DefaultScore.
+func (s *AdminTaskUpdate) GetDefaultScore() int {
+	return s.DefaultScore
+}
+
+// GetGetPeriod returns the value of GetPeriod.
+func (s *AdminTaskUpdate) GetGetPeriod() int32 {
+	return s.GetPeriod
+}
+
+// GetActive returns the value of Active.
+func (s *AdminTaskUpdate) GetActive() OptBool {
+	return s.Active
+}
+
+// GetVersion returns the value of Version.
+func (s *AdminTaskUpdate) GetVersion() string {
+	return s.Version
+}
+
+// GetAdditionalProps returns the value of AdditionalProps.
+func (s *AdminTaskUpdate) GetAdditionalProps() AdminTaskUpdateAdditional {
+	return s.AdditionalProps
+}
+
+// SetName sets the value of Name.
+func (s *AdminTaskUpdate) SetName(val string) {
+	s.Name = val
+}
+
+// SetChecker sets the value of Checker.
+func (s *AdminTaskUpdate) SetChecker(val string) {
+	s.Checker = val
+}
+
+// SetGets sets the value of Gets.
+func (s *AdminTaskUpdate) SetGets(val int32) {
+	s.Gets = val
+}
+
+// SetPuts sets the value of Puts.
+func (s *AdminTaskUpdate) SetPuts(val int32) {
+	s.Puts = val
+}
+
+// SetPlaces sets the value of Places.
+func (s *AdminTaskUpdate) SetPlaces(val int32) {
+	s.Places = val
+}
+
+// SetCheckerTimeout sets the value of CheckerTimeout.
+func (s *AdminTaskUpdate) SetCheckerTimeout(val int32) {
+	s.CheckerTimeout = val
+}
+
+// SetCheckerType sets the value of CheckerType.
+func (s *AdminTaskUpdate) SetCheckerType(val string) {
+	s.CheckerType = val
+}
+
+// SetEnvPath sets the value of EnvPath.
+func (s *AdminTaskUpdate) SetEnvPath(val OptString) {
+	s.EnvPath = val
+}
+
+// SetDefaultScore sets the value of DefaultScore.
+func (s *AdminTaskUpdate) SetDefaultScore(val int) {
+	s.DefaultScore = val
+}
+
+// SetGetPeriod sets the value of GetPeriod.
+func (s *AdminTaskUpdate) SetGetPeriod(val int32) {
+	s.GetPeriod = val
+}
+
+// SetActive sets the value of Active.
+func (s *AdminTaskUpdate) SetActive(val OptBool) {
+	s.Active = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AdminTaskUpdate) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetAdditionalProps sets the value of AdditionalProps.
+func (s *AdminTaskUpdate) SetAdditionalProps(val AdminTaskUpdateAdditional) {
+	s.AdditionalProps = val
+}
+
+type AdminTaskUpdateAdditional map[string]jx.Raw
+
+func (s *AdminTaskUpdateAdditional) init() AdminTaskUpdateAdditional {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/AdminTaskWrite
@@ -1104,7 +1276,9 @@ func (s *AdminTaskWriteAdditional) init() AdminTaskWriteAdditional {
 
 // Ref: #/components/schemas/AdminTeam
 type AdminTeam struct {
-	ID          UUID     `json:"id"`
+	ID UUID `json:"id"`
+	// Opaque version of this record. Send it unchanged when replacing its editable fields.
+	Version     string   `json:"version"`
 	Name        string   `json:"name"`
 	IP          string   `json:"ip"`
 	Token       string   `json:"token"`
@@ -1117,6 +1291,11 @@ type AdminTeam struct {
 // GetID returns the value of ID.
 func (s *AdminTeam) GetID() UUID {
 	return s.ID
+}
+
+// GetVersion returns the value of Version.
+func (s *AdminTeam) GetVersion() string {
+	return s.Version
 }
 
 // GetName returns the value of Name.
@@ -1157,6 +1336,11 @@ func (s *AdminTeam) GetLogoPath() string {
 // SetID sets the value of ID.
 func (s *AdminTeam) SetID(val UUID) {
 	s.ID = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AdminTeam) SetVersion(val string) {
+	s.Version = val
 }
 
 // SetName sets the value of Name.
@@ -1545,6 +1729,8 @@ func (s *AdminTeamTaskLogEntryAdditional) init() AdminTeamTaskLogEntryAdditional
 
 // Ref: #/components/schemas/AdminTeamUpdate
 type AdminTeamUpdate struct {
+	// Opaque version of this record. Send it unchanged when replacing its editable fields.
+	Version         string      `json:"version"`
 	Name            string      `json:"name"`
 	IP              string      `json:"ip"`
 	Token           string      `json:"token"`
@@ -1553,6 +1739,11 @@ type AdminTeamUpdate struct {
 	Active          OptBool     `json:"active"`
 	LogoPath        OptString   `json:"logo_path"`
 	AdditionalProps AdminTeamUpdateAdditional
+}
+
+// GetVersion returns the value of Version.
+func (s *AdminTeamUpdate) GetVersion() string {
+	return s.Version
 }
 
 // GetName returns the value of Name.
@@ -1593,6 +1784,11 @@ func (s *AdminTeamUpdate) GetLogoPath() OptString {
 // GetAdditionalProps returns the value of AdditionalProps.
 func (s *AdminTeamUpdate) GetAdditionalProps() AdminTeamUpdateAdditional {
 	return s.AdditionalProps
+}
+
+// SetVersion sets the value of Version.
+func (s *AdminTeamUpdate) SetVersion(val string) {
+	s.Version = val
 }
 
 // SetName sets the value of Name.
@@ -1675,6 +1871,8 @@ func (s *AnnouncementCreate) SetMarkdown(val string) {
 // Ref: #/components/schemas/ApiError
 type ApiError struct {
 	Error string `json:"error"`
+	// Present when a team or service editor must reload after a concurrent change.
+	Code OptApiErrorCode `json:"code"`
 }
 
 // GetError returns the value of Error.
@@ -1682,9 +1880,19 @@ func (s *ApiError) GetError() string {
 	return s.Error
 }
 
+// GetCode returns the value of Code.
+func (s *ApiError) GetCode() OptApiErrorCode {
+	return s.Code
+}
+
 // SetError sets the value of Error.
 func (s *ApiError) SetError(val string) {
 	s.Error = val
+}
+
+// SetCode sets the value of Code.
+func (s *ApiError) SetCode(val OptApiErrorCode) {
+	s.Code = val
 }
 
 func (*ApiError) adminLogoutRes() {
@@ -1706,6 +1914,41 @@ func (*ApiError) getClientCtftimeScoreboardRes() {
 }
 
 func (*ApiError) getClientEventsRes() {
+}
+
+// Present when a team or service editor must reload after a concurrent change.
+type ApiErrorCode string
+
+const (
+	ApiErrorCodeStaleVersion ApiErrorCode = "stale_version"
+)
+
+// AllValues returns all ApiErrorCode values.
+func (ApiErrorCode) AllValues() []ApiErrorCode {
+	return []ApiErrorCode{
+		ApiErrorCodeStaleVersion,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApiErrorCode) MarshalText() ([]byte, error) {
+	switch s {
+	case ApiErrorCodeStaleVersion:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApiErrorCode) UnmarshalText(data []byte) error {
+	switch ApiErrorCode(data) {
+	case ApiErrorCodeStaleVersion:
+		*s = ApiErrorCodeStaleVersion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Task name to team IP to public flag values.
@@ -3998,6 +4241,54 @@ func (s *OpenEventStreamSwitchingProtocolsUpgrade) UnmarshalText(data []byte) er
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// NewOptApiErrorCode returns new OptApiErrorCode with value set to v.
+func NewOptApiErrorCode(v ApiErrorCode) OptApiErrorCode {
+	return OptApiErrorCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApiErrorCode is optional ApiErrorCode.
+type OptApiErrorCode struct {
+	Value ApiErrorCode
+	Set   bool
+}
+
+// IsSet returns true if OptApiErrorCode was set.
+func (o OptApiErrorCode) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptApiErrorCode) Reset() {
+	var v ApiErrorCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApiErrorCode) SetTo(v ApiErrorCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApiErrorCode) Get() (v ApiErrorCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApiErrorCode) Or(d ApiErrorCode) ApiErrorCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
 }
 
 // NewOptBool returns new OptBool with value set to v.

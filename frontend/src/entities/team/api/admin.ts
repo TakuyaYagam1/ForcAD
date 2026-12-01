@@ -7,7 +7,7 @@ import {
   getAdminTeams as getAdminTeamsRequest,
   updateAdminTeam as updateAdminTeamRequest,
 } from "@/shared/api/generated/endpoints";
-import type { Team } from "@/entities/team/model/types";
+import type { TeamDraft } from "@/entities/team/model/types";
 
 export async function fetchTeamsAdmin(signal?: AbortSignal) {
   return getAdminTeamsRequest(signal);
@@ -29,11 +29,16 @@ export async function fetchTeamAdmin(id: string, signal?: AbortSignal) {
   return getAdminTeamRequest(id, signal);
 }
 
-export async function createTeamAdmin(payload: Omit<Team, "id">) {
+export async function createTeamAdmin(payload: Omit<TeamDraft, "id">) {
   return createAdminTeamRequest(payload);
 }
 
-export async function updateTeamAdmin(id: string, payload: Omit<Team, "id">) {
+export async function updateTeamAdmin(
+  id: string,
+  payload: Omit<TeamDraft, "id"> & {
+    version: string
+  },
+) {
   return updateAdminTeamRequest(id, payload);
 }
 

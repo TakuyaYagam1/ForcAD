@@ -112,6 +112,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
       json: teams.map((team) => {
         return {
           ...team,
+          version: "checker-team-v1",
           token: "0".repeat(16),
         };
       }),
@@ -121,6 +122,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
     return route.fulfill({
       json: board.tasks.map((task) => {
         return {
+          version: "checker-task-v1",
           ...task,
           checker: "check.py",
           gets: 2,

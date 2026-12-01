@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const adminTaskVersionMax = 128;
+
 export const adminTaskNameMax = 255;
 
 export const adminTaskCheckerMax = 1024;
@@ -18,6 +20,7 @@ export const adminTaskEnvPathMax = 1024;
 
 export const AdminTask = zod.object({
   "id": zod.uuid(),
+  "version": zod.string().min(1).max(adminTaskVersionMax).describe('Opaque version of this record. Send it unchanged when replacing its editable fields.'),
   "name": zod.string().max(adminTaskNameMax),
   "checker": zod.string().max(adminTaskCheckerMax),
   "gets": zod.int(),

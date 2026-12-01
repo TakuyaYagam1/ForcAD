@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const adminTeamUpdateVersionMax = 128;
+
 export const adminTeamUpdateNameMax = 255;
 
 export const adminTeamUpdateIpMax = 45;
@@ -19,6 +21,7 @@ export const adminTeamUpdateLogoPathMax = 255;
 
 
 export const AdminTeamUpdate = zod.looseObject({
+  "version": zod.string().min(1).max(adminTeamUpdateVersionMax).describe('Opaque version of this record. Send it unchanged when replacing its editable fields.'),
   "name": zod.string().min(1).max(adminTeamUpdateNameMax),
   "ip": zod.string().min(1).max(adminTeamUpdateIpMax),
   "token": zod.string().regex(adminTeamUpdateTokenRegExp),

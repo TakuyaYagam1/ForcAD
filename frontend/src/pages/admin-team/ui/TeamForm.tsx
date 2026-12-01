@@ -10,21 +10,23 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Team } from "@/entities/team/model/types";
+import type { TeamDraft } from "@/entities/team/model/types";
 import { MAX_TEAM_NAME_LENGTH } from "@/shared/lib/adminValidation";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-type TeamFieldChange = <Field extends keyof Team>(
+type TeamFieldChange = <Field extends keyof TeamDraft>(
   field: Field,
-  value: Team[Field],
+  value: TeamDraft[Field],
 ) => void;
 
 interface TeamFormProps {
-  team: Team;
+  team: TeamDraft;
   isCreate: boolean;
   saving: boolean;
+  reloading: boolean;
+  staleVersion: boolean;
   canSave: boolean;
   onChange: TeamFieldChange;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -35,6 +37,8 @@ export function TeamForm({
   team,
   isCreate,
   saving,
+  reloading,
+  staleVersion,
   canSave,
   onChange,
   onSubmit,
@@ -66,10 +70,10 @@ export function TeamForm({
               id="kind"
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               value={team.kind}
-              disabled={saving || !isCreate}
+              disabled={saving || reloading || !isCreate}
               aria-describedby="kind-help"
               onChange={(event) => {
-                return onChange("kind", event.target.value as Team["kind"])
+                return onChange("kind", event.target.value as TeamDraft["kind"])
               }}
             >
               <option value="player">{t("team.kindPlayer")}</option>
@@ -96,7 +100,7 @@ export function TeamForm({
           <div className="space-y-2">
             <Label htmlFor="name">{t("team.name")}</Label>
             <Input
-              disabled={saving || isNpc}
+              disabled={saving || reloading || isNpc}
               id="name"
               required
               maxLength={MAX_TEAM_NAME_LENGTH}
@@ -110,7 +114,7 @@ export function TeamForm({
           <div className="space-y-2">
             <Label htmlFor="ip">{t("team.ip")}</Label>
             <Input
-              disabled={saving}
+              disabled={saving || reloading}
               id="ip"
               required
               value={team.ip}
@@ -125,7 +129,7 @@ export function TeamForm({
               {t("team.token")}{isCreate ? ` ${t("team.serverCreatesToken")}` : ""}
             </Label>
             <Input
-              disabled={saving || (isNpc && !isCreate)}
+              disabled={saving || reloading || (isNpc && !isCreate)}
               id="token"
               readOnly={isCreate}
               placeholder={isCreate ? t("team.tokenPlaceholder") : ""}
@@ -140,7 +144,7 @@ export function TeamForm({
           <div className="space-y-2">
             <Label htmlFor="logo_path">{t("team.logoUrl")}</Label>
             <Input
-              disabled={saving || isNpc}
+              disabled={saving || reloading || isNpc}
               id="logo_path"
               placeholder={t("team.logoPlaceholder")}
               value={team.logo_path}
@@ -153,7 +157,7 @@ export function TeamForm({
           <div className="flex flex-wrap gap-4 md:col-span-2">
             <label className="flex items-center gap-2 text-xs text-slate-200">
               <Checkbox
-                disabled={saving || isNpc}
+                disabled={saving || reloading || isNpc}
                 checked={team.highlighted}
                 onCheckedChange={(value) => {
                   return onChange("highlighted", Boolean(value))
@@ -165,7 +169,7 @@ export function TeamForm({
 
             <label className="flex items-center gap-2 text-xs text-slate-200">
               <Checkbox
-                disabled={saving || (isNpc && isCreate)}
+                disabled={saving || reloading || (isNpc && isCreate)}
                 checked={team.active}
                 onCheckedChange={(value) => {
                   return onChange("active", Boolean(value))
@@ -180,12 +184,12 @@ export function TeamForm({
           <Button
             type="button"
             variant="outline"
-            disabled={saving}
+            disabled={saving || reloading}
             onClick={onCancel}
           >
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={saving || !canSave}>
+          <Button type="submit" disabled={saving || reloading || staleVersion || !canSave}>
             {saving ? t("common.saving") : t("common.save")}
           </Button>
         </CardFooter>

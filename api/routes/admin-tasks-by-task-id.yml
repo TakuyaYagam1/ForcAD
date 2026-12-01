@@ -23,6 +23,7 @@ put:
   tags:
   - admin
   summary: Replace a task's editable fields.
+  description: Send the version of the task you edited. A stale version returns 409 with code stale_version and leaves the task unchanged.
   security:
   - sessionCookie: []
   requestBody:
@@ -30,7 +31,7 @@ put:
     content:
       application/json:
         schema:
-          "$ref": "../components/schemas.yml#/AdminTaskWrite"
+          "$ref": "../components/schemas.yml#/AdminTaskUpdate"
   responses:
     '200':
       description: The updated task.

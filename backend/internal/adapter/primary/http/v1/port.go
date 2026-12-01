@@ -36,8 +36,8 @@ type GameService interface {
 	UpdateGameSettings(ctx context.Context, input domain.GameSettingsUpdate) (domain.Lifecycle, error)
 	RoundRollbackPreview(ctx context.Context) (domain.RoundRollbackPreview, error)
 	RollbackRound(ctx context.Context, request domain.RoundRollbackRequest) (domain.RuntimeStatus, error)
-	SaveTeam(ctx context.Context, team domain.Team, create bool) (domain.Team, error)
-	SaveTask(ctx context.Context, task domain.Task, create bool) (domain.Task, error)
+	SaveTeam(ctx context.Context, team domain.Team, expectedVersion *string) (domain.Team, error)
+	SaveTask(ctx context.Context, task domain.Task, expectedVersion *string) (domain.Task, error)
 	DeleteTeam(ctx context.Context, teamID uuid.UUID) error
 	DeleteTask(ctx context.Context, taskID uuid.UUID) error
 	DeactivateTeams(ctx context.Context, ids []uuid.UUID) (int32, error)

@@ -24,6 +24,7 @@ export * from './adminRoundRollbackRequest.zod';
 export * from './adminSession.zod';
 export * from './adminTask.zod';
 export * from './adminTaskCheckerStats.zod';
+export * from './adminTaskUpdate.zod';
 export * from './adminTaskWrite.zod';
 export * from './adminTeam.zod';
 export * from './adminTeamCreate.zod';

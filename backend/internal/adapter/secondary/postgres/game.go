@@ -463,10 +463,26 @@ func (g *GameStore) CreateTeam(ctx context.Context, team domain.Team) (domain.Te
 	return team, nil
 }
 
-func (g *GameStore) UpdateTeam(ctx context.Context, team domain.Team) (domain.Team, error) {
+func (g *GameStore) UpdateTeam(ctx context.Context, team domain.Team, expectedVersion string) (domain.Team, error) {
 	const location = "postgres.GameStore.UpdateTeam"
 
 	err := g.transaction(ctx, func(q *sqlc.Queries) error {
+		current, err := q.LockGameTeamForEdit(ctx, team.ID)
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%s - lock game team for edit: %w", location, domain.ErrNotFound)
+		}
+
+		if err != nil {
+			return fmt.Errorf("%s - lock game team for edit: %w", location, err)
+		}
+
+		currentTeam := domainTeam(sqlc.ListGameTeamsRow(current))
+
+		if currentTeam.EditVersion() != expectedVersion {
+			return fmt.Errorf("%s - stale team edit version: %w", location, domain.ErrStaleVersion)
+		}
+
 		kind, err := q.ReplaceGameTeam(ctx, sqlc.ReplaceGameTeamParams{
 			ID:          team.ID,
 			Name:        team.Name,
@@ -571,10 +587,26 @@ func (g *GameStore) CreateTask(ctx context.Context, task domain.Task) (domain.Ta
 	return task, nil
 }
 
-func (g *GameStore) UpdateTask(ctx context.Context, task domain.Task) (domain.Task, error) {
+func (g *GameStore) UpdateTask(ctx context.Context, task domain.Task, expectedVersion string) (domain.Task, error) {
 	const location = "postgres.GameStore.UpdateTask"
 
 	err := g.transaction(ctx, func(q *sqlc.Queries) error {
+		current, err := q.LockGameTaskForEdit(ctx, task.ID)
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%s - lock game task for edit: %w", location, domain.ErrNotFound)
+		}
+
+		if err != nil {
+			return fmt.Errorf("%s - lock game task for edit: %w", location, err)
+		}
+
+		currentTask := domainTask(sqlc.ListGameTasksRow(current))
+
+		if currentTask.EditVersion() != expectedVersion {
+			return fmt.Errorf("%s - stale task edit version: %w", location, domain.ErrStaleVersion)
+		}
+
 		if err := validateExtraCheckTimeout(ctx, q, task); err != nil {
 			return fmt.Errorf("%s - validate extra-check timeout: %w", location, err)
 		}
