@@ -122,6 +122,12 @@ without a result. Imported replays may have none of these execution logs.
 Select a service to see the published round history instead; a published
 status alone does not establish that a checker ran.
 
+Choose **All teams** and a single service to compare recent completed rounds.
+PUT coverage counts distinct active teams (including an active NPC) with at
+least one successful PUT, not the number of flags stored. A missing journal
+is not a DOWN verdict or a measured zero. Select a team’s cell to inspect
+the CHECK, PUT and GET evidence for that round.
+
 In admin **Teams**, **Statistics** shows published SLA, FP and flags by
 team and service. Select one team to see completed-round deltas; filter by
 service and expand a round to see who submitted its flags. `−FP` is what

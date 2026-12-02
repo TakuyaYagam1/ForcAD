@@ -29,6 +29,7 @@ type GameService interface {
 		limit int32,
 	) (domain.CheckerLogPage, error)
 	CheckerStats(ctx context.Context, teamID uuid.UUID, round int32) ([]domain.TaskCheckerStats, error)
+	CheckerOverview(ctx context.Context, serviceID uuid.UUID, roundLimit int32) (domain.CheckerOverview, error)
 	Scoreboard(ctx context.Context) (domain.Scoreboard, error)
 	Standings(ctx context.Context) ([]usecase.Standing, error)
 	AttackData(ctx context.Context, service *string) (map[string]map[string][]string, error)

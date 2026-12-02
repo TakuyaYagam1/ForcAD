@@ -1,0 +1,180 @@
+.checker-overview {
+  min-width: 0;
+  margin-block-start: 18px;
+}
+
+.checker-overview h3 {
+  margin: 0 0 6px;
+  color: var(--ivory);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.checker-overview__hint {
+  margin: 0 0 10px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.checker-overview__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.checker-overview__state p {
+  margin: 0;
+}
+
+.checker-overview__state button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101f2e;
+  color: var(--ivory);
+  cursor: pointer;
+}
+
+.checker-overview__state button:hover {
+  border-color: var(--brand-primary);
+}
+
+.checker-overview__matrix-scroll {
+  max-block-size: min(34rem, 65vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  scrollbar-gutter: stable;
+}
+
+.checker-overview__matrix-scroll table {
+  width: 100%;
+  min-width: max(100%, 38rem);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.checker-overview__matrix-scroll th,
+.checker-overview__matrix-scroll td {
+  padding: 6px;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.checker-overview__matrix-scroll thead th {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  background: #101f2e;
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.checker-overview__matrix-scroll :is(th:first-child) {
+  position: sticky;
+  z-index: 3;
+  inset-inline-start: 0;
+  min-inline-size: 9.5rem;
+  max-inline-size: 15rem;
+  background: #101f2e;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.checker-overview__matrix-scroll thead th:first-child {
+  z-index: 4;
+}
+
+.checker-overview__cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 6rem;
+  min-block-size: 42px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #101f2e;
+  color: var(--ivory);
+  font: inherit;
+  cursor: pointer;
+}
+
+.checker-overview__cell:hover,
+.checker-overview__cell:focus-visible {
+  border-color: var(--brand-primary);
+}
+
+.checker-overview__cell[data-state="down"] {
+  border-color: #b94b4b;
+  background: #4a2228;
+  color: #ffd9d9;
+}
+
+.checker-overview__cell[data-state="up"] {
+  border-color: #3b8c5a;
+  background: #183b2c;
+  color: #bff1ce;
+}
+
+.checker-overview__cell[data-state="problem"] {
+  border-color: #ad7a34;
+  background: #40321e;
+  color: #ffe4b2;
+}
+
+.checker-overview__cell[data-state="timed_out"] {
+  border-color: #7658a5;
+  background: #30243f;
+  color: #e4d6ff;
+}
+
+.checker-overview__cell[data-state="pending"] {
+  border-color: #587d96;
+  background: #1d3443;
+  color: #d3e6f4;
+}
+
+.checker-overview__cell[data-state="no_result"],
+.checker-overview__cell[data-state="no_telemetry"] {
+  color: var(--soft);
+}
+
+.checker-overview__put {
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.checker-overview__coverage th,
+.checker-overview__coverage td {
+  background: #14283a;
+  color: var(--ivory);
+  font-weight: 600;
+}
+
+.checker-overview__coverage th {
+  z-index: 3;
+}
+
+@media (max-width: 600px) {
+  .checker-overview__matrix-scroll {
+    max-block-size: 55vh;
+  }
+
+  .checker-overview__matrix-scroll :is(th:first-child) {
+    min-inline-size: 8rem;
+    max-inline-size: 10rem;
+  }
+}

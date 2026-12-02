@@ -15,4 +15,5 @@ type CheckerLogRepository interface {
 		limit int32,
 	) ([]domain.CheckerLog, error)
 	CheckerStats(ctx context.Context, teamID uuid.UUID, round int32) ([]domain.TaskCheckerStats, error)
+	CheckerOverview(ctx context.Context, serviceID uuid.UUID, roundLimit int32) (domain.CheckerOverview, error)
 }

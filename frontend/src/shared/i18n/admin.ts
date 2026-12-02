@@ -1,4 +1,7 @@
+import { checkerOverviewEn, checkerOverviewRu } from "./checkerOverview.ts";
+
 export const adminRu = {
+  checkerOverview: checkerOverviewRu,
   login: {
     brand: "управление",
     heroTitleFirst: "За кадром",
@@ -446,6 +449,7 @@ export const adminRu = {
 };
 
 export const adminEn: typeof adminRu = {
+  checkerOverview: checkerOverviewEn,
   login: {
     brand: "administration",
     heroTitleFirst: "Behind the scenes",
