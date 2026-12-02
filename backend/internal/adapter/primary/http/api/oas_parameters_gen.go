@@ -479,6 +479,133 @@ func decodeExportAdminBackupParams(args [0]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// GetAdminCheckerOverviewParams is parameters of getAdminCheckerOverview operation.
+type GetAdminCheckerOverviewParams struct {
+	ServiceID UUID
+	// Maximum number of recent completed current-game rounds to include.
+	Rounds int32
+}
+
+func unpackGetAdminCheckerOverviewParams(packed middleware.Parameters) (params GetAdminCheckerOverviewParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "service_id",
+			In:   "query",
+		}
+		params.ServiceID = packed[key].(UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "rounds",
+			In:   "query",
+		}
+		params.Rounds = packed[key].(int32)
+	}
+	return params
+}
+
+func decodeGetAdminCheckerOverviewParams(args [0]string, argsEscaped bool, r *http.Request) (params GetAdminCheckerOverviewParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: service_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "service_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotServiceIDVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := uuid.Parse(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotServiceIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ServiceID = UUID(paramsDotServiceIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "service_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: rounds.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "rounds",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt32(val)
+				if err != nil {
+					return err
+				}
+
+				params.Rounds = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           1,
+					MaxSet:        true,
+					Max:           20,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(params.Rounds)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "rounds",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetAdminCheckerStatsParams is parameters of getAdminCheckerStats operation.
 type GetAdminCheckerStatsParams struct {
 	TeamID UUID

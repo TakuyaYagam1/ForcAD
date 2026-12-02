@@ -12,6 +12,7 @@ import {
 import { STATUS_META_BY_CODE, STATUS_OK } from "@/shared/config/statuses";
 import { compareUuid } from "@/shared/lib/uuid";
 import { ServiceCheckerSummary } from "./ServiceCheckerSummary";
+import { CheckerOverviewMatrix } from "./CheckerOverviewMatrix";
 import "./CheckerStatusPanel.css";
 
 function CheckerResults({ teamId, round, serviceId }: {
@@ -192,6 +193,8 @@ function CheckerResults({ teamId, round, serviceId }: {
   );
 }
 
+const ALL_TEAMS = "all";
+
 export function CheckerStatusPanel() {
   const { t } = useTranslation("admin");
   const teamsQuery = useQuery({
@@ -208,6 +211,8 @@ export function CheckerStatusPanel() {
     return id === serviceSelection;
   }) ? serviceSelection : "";
   const [selection, setSelection] = useState("");
+  const isAllTeams = selection === ALL_TEAMS;
+  const overviewServiceId = serviceId || services?.[0]?.id || "";
   const [roundSelection, setRoundSelection] = useState<{
     generation: number;
     round: number;
@@ -242,6 +247,21 @@ export function CheckerStatusPanel() {
     contents = <p role="alert">{t("checkerStatus.error")}</p>;
   } else if (teamsQuery.isSuccess && !team) {
     contents = <p role="status">{t("checkerStatus.noTeams")}</p>;
+  } else if (isAllTeams) {
+    contents = (
+      <CheckerOverviewMatrix
+        serviceId={overviewServiceId}
+        onSelectCell={(teamId, round) => {
+          setSelection(teamId);
+          setServiceSelection(overviewServiceId);
+          setRoundSelection({
+            generation,
+            round
+          });
+          setRoundDraft(null);
+        }}
+      />
+    );
   } else if (team) {
     contents = <CheckerResults teamId={team.id} round={round} serviceId={serviceId} />;
   } else {
@@ -255,9 +275,10 @@ export function CheckerStatusPanel() {
         {team && (
           <label className="admin-statistics__field checker-status__team">
             {t("checkerStatus.team")}
-            <select value={team.id} onChange={(event) => {
+            <select value={isAllTeams ? ALL_TEAMS : team.id} onChange={(event) => {
               setSelection(event.target.value);
             }}>
+              <option value={ALL_TEAMS}>{t("statistics.allTeams")}</option>
               {teams.map((candidate) => {
                 return <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.ip})</option>;
               })}
@@ -267,17 +288,17 @@ export function CheckerStatusPanel() {
         {!!services?.length && (
           <label className="admin-statistics__field">
             {t("statistics.service")}
-            <select value={serviceId} onChange={(event) => {
+            <select value={isAllTeams ? overviewServiceId : serviceId} onChange={(event) => {
               setServiceSelection(event.target.value);
             }}>
-              <option value="">{t("statistics.allServices")}</option>
+              {!isAllTeams && <option value="">{t("statistics.allServices")}</option>}
               {services.map(({ id, name }) => {
                 return <option key={id} value={id}>{name}</option>;
               })}
             </select>
           </label>
         )}
-        {team && (
+        {!isAllTeams && team && (
           <form className="checker-results__round" onSubmit={(event) => {
             event.preventDefault();
             const value = Number(roundDraft?.generation === generation ? roundDraft.value : "");

@@ -21,6 +21,7 @@ const (
 	DeleteAdminTeamOperation            OperationName = "DeleteAdminTeam"
 	DeleteAdminTeamTaskOperation        OperationName = "DeleteAdminTeamTask"
 	ExportAdminBackupOperation          OperationName = "ExportAdminBackup"
+	GetAdminCheckerOverviewOperation    OperationName = "GetAdminCheckerOverview"
 	GetAdminCheckerStatsOperation       OperationName = "GetAdminCheckerStats"
 	GetAdminGameSettingsOperation       OperationName = "GetAdminGameSettings"
 	GetAdminHealthOperation             OperationName = "GetAdminHealth"

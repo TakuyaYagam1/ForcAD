@@ -1,0 +1,33 @@
+get:
+  operationId: getAdminCheckerOverview
+  tags:
+  - admin
+  summary: Read one service's checker state across active teams and recent completed rounds.
+  security:
+  - sessionCookie: []
+  parameters:
+  - name: service_id
+    in: query
+    required: true
+    schema:
+      "$ref": "../components/schemas.yml#/Uuid"
+  - name: rounds
+    in: query
+    required: true
+    description: Maximum number of recent completed current-game rounds to include.
+    schema:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 20
+  responses:
+    '200':
+      description: One bounded team-by-round matrix and team-level successful PUT coverage for the requested service.
+      content:
+        application/json:
+          schema:
+            "$ref": "../components/schemas.yml#/AdminCheckerOverview"
+    '400':
+      "$ref": "../components/responses.yml#/ApiError"
+    '403':
+      "$ref": "../components/responses.yml#/ApiError"

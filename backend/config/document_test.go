@@ -182,6 +182,58 @@ func TestDocumentRejectsSilentCoercionAndMissingChecker(t *testing.T) {
 	}
 }
 
+func TestDocumentValidatesTaskFlagPrefixOnly(t *testing.T) {
+	tests := []struct {
+		name     string
+		taskName string
+		valid    bool
+	}{
+		{
+			name:     "lowercase service",
+			taskName: "alpha-service",
+			valid:    true,
+		},
+		{
+			name:     "digit prefix",
+			taskName: "7zip",
+			valid:    true,
+		},
+		{
+			name:     "prefix only",
+			taskName: "a service / 東京",
+			valid:    true,
+		},
+		{
+			name:     "unicode uppercase to ASCII",
+			taskName: "ſervice",
+			valid:    true,
+		},
+		{
+			name:     "punctuation prefix",
+			taskName: "_service",
+		},
+		{
+			name:     "non-ASCII prefix",
+			taskName: "éclair",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := strings.Replace(example, "name: example", "name: "+test.taskName, 1)
+			_, err := DecodeDocument(strings.NewReader(source))
+
+			if test.valid && err != nil {
+				t.Fatalf("rejected valid service name %q: %v", test.taskName, err)
+			}
+
+			if !test.valid && (err == nil || !strings.Contains(err.Error(), "ASCII letter or digit")) {
+				t.Fatalf("invalid service name %q error = %v, want flag prefix validation", test.taskName, err)
+			}
+		})
+	}
+}
+
 func TestDocumentTeamTokenTypes(t *testing.T) {
 	for _, value := range []string{"null", "'0000000000000001'"} {
 		input := strings.Replace(example, "name: Example", "name: Example\n    token: "+value, 1)

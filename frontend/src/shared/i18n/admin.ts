@@ -1,4 +1,7 @@
+import { checkerOverviewEn, checkerOverviewRu } from "./checkerOverview.ts";
+
 export const adminRu = {
+  checkerOverview: checkerOverviewRu,
   login: {
     brand: "управление",
     heroTitleFirst: "За кадром",
@@ -410,6 +413,7 @@ export const adminRu = {
     task: {
       nameAndChecker:
         "Название и путь чекера должны быть заполнены (максимум 255 и 1024 символа).",
+      flagPrefix: "Начните название сервиса с латинской буквы или цифры от 0 до 9.",
       checkerType: "Тип чекера: строка до 32 символов; может быть пустой.",
       environmentPath: "Путь к окружению: максимум 1024 символа.",
       integerRange: "{{field}}: целое число от {{min}} до {{max}}.",
@@ -445,6 +449,7 @@ export const adminRu = {
 };
 
 export const adminEn: typeof adminRu = {
+  checkerOverview: checkerOverviewEn,
   login: {
     brand: "administration",
     heroTitleFirst: "Behind the scenes",
@@ -855,6 +860,7 @@ export const adminEn: typeof adminRu = {
     task: {
       nameAndChecker:
         "Enter a name and checker path (up to 255 and 1024 characters).",
+      flagPrefix: "Start the service name with a letter A–Z (lowercase is accepted) or a digit 0–9.",
       checkerType:
         "Checker type must be a string of up to 32 characters; it may be empty.",
       environmentPath: "Environment path must be at most 1024 characters.",

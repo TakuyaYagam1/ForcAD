@@ -204,6 +204,291 @@ func (s *AdminCheckerActionCount) SetFailureMessage(val OptString) {
 	s.FailureMessage = val
 }
 
+// Ref: #/components/schemas/AdminCheckerOverview
+type AdminCheckerOverview struct {
+	ServiceID UUID `json:"service_id"`
+	// Current live round; it may be open and is never added to rounds until completed.
+	CurrentRound int32 `json:"current_round"`
+	// Recent completed rounds in the current game, newest first.
+	Rounds []int32 `json:"rounds"`
+	// Active teams, including active NPC teams, in scheduler order.
+	Teams []AdminCheckerOverviewTeam `json:"teams"`
+	// One cell for each returned team and completed round.
+	Cells []AdminCheckerOverviewCell `json:"cells"`
+	// PUT coverage by completed round, counting teams rather than action results.
+	RoundPutCoverage []AdminCheckerOverviewRoundPutCoverage `json:"round_put_coverage"`
+}
+
+// GetServiceID returns the value of ServiceID.
+func (s *AdminCheckerOverview) GetServiceID() UUID {
+	return s.ServiceID
+}
+
+// GetCurrentRound returns the value of CurrentRound.
+func (s *AdminCheckerOverview) GetCurrentRound() int32 {
+	return s.CurrentRound
+}
+
+// GetRounds returns the value of Rounds.
+func (s *AdminCheckerOverview) GetRounds() []int32 {
+	return s.Rounds
+}
+
+// GetTeams returns the value of Teams.
+func (s *AdminCheckerOverview) GetTeams() []AdminCheckerOverviewTeam {
+	return s.Teams
+}
+
+// GetCells returns the value of Cells.
+func (s *AdminCheckerOverview) GetCells() []AdminCheckerOverviewCell {
+	return s.Cells
+}
+
+// GetRoundPutCoverage returns the value of RoundPutCoverage.
+func (s *AdminCheckerOverview) GetRoundPutCoverage() []AdminCheckerOverviewRoundPutCoverage {
+	return s.RoundPutCoverage
+}
+
+// SetServiceID sets the value of ServiceID.
+func (s *AdminCheckerOverview) SetServiceID(val UUID) {
+	s.ServiceID = val
+}
+
+// SetCurrentRound sets the value of CurrentRound.
+func (s *AdminCheckerOverview) SetCurrentRound(val int32) {
+	s.CurrentRound = val
+}
+
+// SetRounds sets the value of Rounds.
+func (s *AdminCheckerOverview) SetRounds(val []int32) {
+	s.Rounds = val
+}
+
+// SetTeams sets the value of Teams.
+func (s *AdminCheckerOverview) SetTeams(val []AdminCheckerOverviewTeam) {
+	s.Teams = val
+}
+
+// SetCells sets the value of Cells.
+func (s *AdminCheckerOverview) SetCells(val []AdminCheckerOverviewCell) {
+	s.Cells = val
+}
+
+// SetRoundPutCoverage sets the value of RoundPutCoverage.
+func (s *AdminCheckerOverview) SetRoundPutCoverage(val []AdminCheckerOverviewRoundPutCoverage) {
+	s.RoundPutCoverage = val
+}
+
+func (*AdminCheckerOverview) getAdminCheckerOverviewRes() {
+}
+
+// Ref: #/components/schemas/AdminCheckerOverviewCell
+type AdminCheckerOverviewCell struct {
+	TeamID UUID                      `json:"team_id"`
+	Round  int32                     `json:"round"`
+	State  AdminCheckerOverviewState `json:"state"`
+	// Whether this team has at least one successful PUT result in this round.
+	SuccessfulPut bool `json:"successful_put"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AdminCheckerOverviewCell) GetTeamID() UUID {
+	return s.TeamID
+}
+
+// GetRound returns the value of Round.
+func (s *AdminCheckerOverviewCell) GetRound() int32 {
+	return s.Round
+}
+
+// GetState returns the value of State.
+func (s *AdminCheckerOverviewCell) GetState() AdminCheckerOverviewState {
+	return s.State
+}
+
+// GetSuccessfulPut returns the value of SuccessfulPut.
+func (s *AdminCheckerOverviewCell) GetSuccessfulPut() bool {
+	return s.SuccessfulPut
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AdminCheckerOverviewCell) SetTeamID(val UUID) {
+	s.TeamID = val
+}
+
+// SetRound sets the value of Round.
+func (s *AdminCheckerOverviewCell) SetRound(val int32) {
+	s.Round = val
+}
+
+// SetState sets the value of State.
+func (s *AdminCheckerOverviewCell) SetState(val AdminCheckerOverviewState) {
+	s.State = val
+}
+
+// SetSuccessfulPut sets the value of SuccessfulPut.
+func (s *AdminCheckerOverviewCell) SetSuccessfulPut(val bool) {
+	s.SuccessfulPut = val
+}
+
+// Ref: #/components/schemas/AdminCheckerOverviewRoundPutCoverage
+type AdminCheckerOverviewRoundPutCoverage struct {
+	Round int32 `json:"round"`
+	// False means the round has no current-session checker jobs or action logs; do not display a measured
+	// zero.
+	HasTelemetry bool `json:"has_telemetry"`
+	// Number of distinct active teams with at least one successful PUT result.
+	SuccessfulTeams int32 `json:"successful_teams"`
+	// Number of active teams in this overview.
+	TotalTeams int32 `json:"total_teams"`
+}
+
+// GetRound returns the value of Round.
+func (s *AdminCheckerOverviewRoundPutCoverage) GetRound() int32 {
+	return s.Round
+}
+
+// GetHasTelemetry returns the value of HasTelemetry.
+func (s *AdminCheckerOverviewRoundPutCoverage) GetHasTelemetry() bool {
+	return s.HasTelemetry
+}
+
+// GetSuccessfulTeams returns the value of SuccessfulTeams.
+func (s *AdminCheckerOverviewRoundPutCoverage) GetSuccessfulTeams() int32 {
+	return s.SuccessfulTeams
+}
+
+// GetTotalTeams returns the value of TotalTeams.
+func (s *AdminCheckerOverviewRoundPutCoverage) GetTotalTeams() int32 {
+	return s.TotalTeams
+}
+
+// SetRound sets the value of Round.
+func (s *AdminCheckerOverviewRoundPutCoverage) SetRound(val int32) {
+	s.Round = val
+}
+
+// SetHasTelemetry sets the value of HasTelemetry.
+func (s *AdminCheckerOverviewRoundPutCoverage) SetHasTelemetry(val bool) {
+	s.HasTelemetry = val
+}
+
+// SetSuccessfulTeams sets the value of SuccessfulTeams.
+func (s *AdminCheckerOverviewRoundPutCoverage) SetSuccessfulTeams(val int32) {
+	s.SuccessfulTeams = val
+}
+
+// SetTotalTeams sets the value of TotalTeams.
+func (s *AdminCheckerOverviewRoundPutCoverage) SetTotalTeams(val int32) {
+	s.TotalTeams = val
+}
+
+// Down is a persisted, non-timeout DOWN result. timed_out is a measured timeout, pending is unfinished
+// scheduled work, no_result means completed work has no action-log results, and no_telemetry means no
+// current-game job or action result exists for the team and round.
+// Ref: #/components/schemas/AdminCheckerOverviewState
+type AdminCheckerOverviewState string
+
+const (
+	AdminCheckerOverviewStateDown        AdminCheckerOverviewState = "down"
+	AdminCheckerOverviewStateUp          AdminCheckerOverviewState = "up"
+	AdminCheckerOverviewStateProblem     AdminCheckerOverviewState = "problem"
+	AdminCheckerOverviewStateTimedOut    AdminCheckerOverviewState = "timed_out"
+	AdminCheckerOverviewStatePending     AdminCheckerOverviewState = "pending"
+	AdminCheckerOverviewStateNoResult    AdminCheckerOverviewState = "no_result"
+	AdminCheckerOverviewStateNoTelemetry AdminCheckerOverviewState = "no_telemetry"
+)
+
+// AllValues returns all AdminCheckerOverviewState values.
+func (AdminCheckerOverviewState) AllValues() []AdminCheckerOverviewState {
+	return []AdminCheckerOverviewState{
+		AdminCheckerOverviewStateDown,
+		AdminCheckerOverviewStateUp,
+		AdminCheckerOverviewStateProblem,
+		AdminCheckerOverviewStateTimedOut,
+		AdminCheckerOverviewStatePending,
+		AdminCheckerOverviewStateNoResult,
+		AdminCheckerOverviewStateNoTelemetry,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AdminCheckerOverviewState) MarshalText() ([]byte, error) {
+	switch s {
+	case AdminCheckerOverviewStateDown:
+		return []byte(s), nil
+	case AdminCheckerOverviewStateUp:
+		return []byte(s), nil
+	case AdminCheckerOverviewStateProblem:
+		return []byte(s), nil
+	case AdminCheckerOverviewStateTimedOut:
+		return []byte(s), nil
+	case AdminCheckerOverviewStatePending:
+		return []byte(s), nil
+	case AdminCheckerOverviewStateNoResult:
+		return []byte(s), nil
+	case AdminCheckerOverviewStateNoTelemetry:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AdminCheckerOverviewState) UnmarshalText(data []byte) error {
+	switch AdminCheckerOverviewState(data) {
+	case AdminCheckerOverviewStateDown:
+		*s = AdminCheckerOverviewStateDown
+		return nil
+	case AdminCheckerOverviewStateUp:
+		*s = AdminCheckerOverviewStateUp
+		return nil
+	case AdminCheckerOverviewStateProblem:
+		*s = AdminCheckerOverviewStateProblem
+		return nil
+	case AdminCheckerOverviewStateTimedOut:
+		*s = AdminCheckerOverviewStateTimedOut
+		return nil
+	case AdminCheckerOverviewStatePending:
+		*s = AdminCheckerOverviewStatePending
+		return nil
+	case AdminCheckerOverviewStateNoResult:
+		*s = AdminCheckerOverviewStateNoResult
+		return nil
+	case AdminCheckerOverviewStateNoTelemetry:
+		*s = AdminCheckerOverviewStateNoTelemetry
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AdminCheckerOverviewTeam
+type AdminCheckerOverviewTeam struct {
+	TeamID UUID   `json:"team_id"`
+	Name   string `json:"name"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AdminCheckerOverviewTeam) GetTeamID() UUID {
+	return s.TeamID
+}
+
+// GetName returns the value of Name.
+func (s *AdminCheckerOverviewTeam) GetName() string {
+	return s.Name
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AdminCheckerOverviewTeam) SetTeamID(val UUID) {
+	s.TeamID = val
+}
+
+// SetName sets the value of Name.
+func (s *AdminCheckerOverviewTeam) SetName(val string) {
+	s.Name = val
+}
+
 // Ref: #/components/schemas/AdminCheckerStats
 type AdminCheckerStats struct {
 	TeamID UUID `json:"team_id"`
@@ -3442,6 +3727,16 @@ func (s *GameState) SetRound(val int32) {
 // SetTeamTasks sets the value of TeamTasks.
 func (s *GameState) SetTeamTasks(val []ScoreboardTeamTask) {
 	s.TeamTasks = val
+}
+
+type GetAdminCheckerOverviewBadRequest ApiError
+
+func (*GetAdminCheckerOverviewBadRequest) getAdminCheckerOverviewRes() {
+}
+
+type GetAdminCheckerOverviewForbidden ApiError
+
+func (*GetAdminCheckerOverviewForbidden) getAdminCheckerOverviewRes() {
 }
 
 type GetAdminCheckerStatsBadRequest ApiError

@@ -84,6 +84,8 @@ func runCommand(args []string) int {
 		err = bootstrap.RunRuntimeCapacityCommand(ctx, args[1:])
 	case "init", "migrate", "validate-config", "status", "tokens", "set-round-limit", "pause", "resume":
 		err = bootstrap.RunDatabaseCommand(ctx, args[0], args[1:], os.Stdout)
+	case "checker-readiness":
+		err = bootstrap.RunCheckerReadinessCommand(ctx, args[1:], os.Stdout)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown command; use FORCAD_ROLE to select api, receiver, worker, ticker, or all")
 		return 2

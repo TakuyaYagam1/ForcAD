@@ -18,7 +18,9 @@ import { mergeLiveEvents, type FlagLiveEvent } from "@/entities/live-scoreboard/
 import {
   AdminBulkDeactivateRequest,
   AdminGameSettingsUpdate,
+  GetAdminCheckerOverviewParams,
   GetAdminCheckerStatsParams,
+  type AdminCheckerOverview,
   type AdminCheckerStats,
 } from "@/shared/api/generated/schemas";
 import { api, http } from "@/shared/lib/axios";
@@ -1276,6 +1278,42 @@ function handleAdminEntityRequest(
   return makeResponse(config, savedRecord, method === "POST" ? 201 : 200);
 }
 
+function demoCheckerOverview(config: InternalAxiosRequestConfig): DemoResponse {
+  const parsed = GetAdminCheckerOverviewParams.safeParse(config.params);
+  if (!parsed.success) {
+    fail(config, 400, "Invalid service or round count");
+  }
+
+  const { service_id, rounds: limit } = parsed.data;
+  const activeTeams = getParticipantTeams().map(({ id, name }) => ({
+    team_id: id,
+    name,
+  }));
+  const completed = Array.from({
+    length: Math.min(round, limit),
+  }, (_, offset) => round - offset);
+  // Demo snapshots have no action journal. Do not present them as successful checks.
+  const overview: AdminCheckerOverview = {
+    service_id,
+    current_round: getRuntime().round,
+    rounds: completed,
+    teams: activeTeams,
+    cells: activeTeams.flatMap(({ team_id }) => completed.map((r) => ({
+      team_id,
+      round: r,
+      state: "no_telemetry" as const,
+      successful_put: false,
+    }))),
+    round_put_coverage: completed.map((r) => ({
+      round: r,
+      has_telemetry: false,
+      successful_teams: 0,
+      total_teams: activeTeams.length,
+    })),
+  };
+  return makeResponse(config, overview);
+}
+
 function demoCheckerStats(config: InternalAxiosRequestConfig): DemoResponse {
   const parsed = GetAdminCheckerStatsParams.safeParse(config.params);
   if (!parsed.success) {
@@ -1411,6 +1449,14 @@ const demoAdapter: AxiosAdapter = async (config) => {
   );
   if (entityResponse) {
     return entityResponse;
+  }
+
+  if (requestPath === "/admin/checker-overview") {
+    if (method !== "GET") {
+      fail(config, 405, "Checker overview requires GET");
+    }
+
+    return demoCheckerOverview(config);
   }
 
   if (requestPath === "/admin/checker-stats") {

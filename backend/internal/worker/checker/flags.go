@@ -7,8 +7,6 @@ import (
 	"io"
 	"math/big"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
@@ -26,13 +24,10 @@ func generateFlag(
 		return domain.Flag{}, fmt.Errorf("%s - task name and valid place are required for PUT", location)
 	}
 
-	r, _ := utf8.DecodeRuneInString(task.Name)
-	prefix := unicode.ToUpper(r)
-	isLetter := prefix >= 'A' && prefix <= 'Z'
-	isDigit := prefix >= '0' && prefix <= '9'
+	prefix, err := domain.FlagPrefix(task.Name)
 
-	if !isLetter && !isDigit {
-		return domain.Flag{}, fmt.Errorf("%s - task name must start with an ASCII letter or digit", location)
+	if err != nil {
+		return domain.Flag{}, fmt.Errorf("%s - %w", location, err)
 	}
 
 	var randomFlag strings.Builder

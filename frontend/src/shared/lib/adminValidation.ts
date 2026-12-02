@@ -51,6 +51,23 @@ const TASK_INTEGER_FIELDS = [
 
 type TaskIntegerField = (typeof TASK_INTEGER_FIELDS)[number]["field"];
 
+function hasValidTaskFlagPrefix(taskName: string): boolean {
+  const firstCodePoint = taskName.codePointAt(0);
+  if (firstCodePoint === undefined) {
+    return false;
+  }
+
+  const uppercase = String.fromCodePoint(firstCodePoint).toUpperCase();
+  if (Array.from(uppercase).length !== 1) {
+    return false;
+  }
+
+  const prefix = uppercase.codePointAt(0);
+  return prefix !== undefined &&
+    ((prefix >= 0x41 && prefix <= 0x5a) || (prefix >= 0x30 && prefix <= 0x39));
+}
+
+
 export type TeamValidationIssue =
   | {
     kind: "nameLength"
@@ -68,6 +85,9 @@ export type TeamValidationIssue =
 export type TaskValidationIssue =
   | {
     kind: "nameAndChecker"
+  }
+  | {
+    kind: "flagPrefix"
   }
   | {
     kind: "checkerType"
@@ -125,6 +145,13 @@ export function getTaskValidationIssue(
       };
     }
   }
+
+  if (!hasValidTaskFlagPrefix(task.name)) {
+    return {
+      kind: "flagPrefix"
+    };
+  }
+
   if (
     typeof task.checker_type !== "string" ||
     task.checker_type.trim().length > 32
@@ -183,6 +210,10 @@ export function formatTaskValidationIssue(issue: TaskValidationIssue): string {
   switch (issue.kind) {
     case "nameAndChecker":
       return i18n.t("validation.task.nameAndChecker", {
+        ns: "admin"
+      });
+    case "flagPrefix":
+      return i18n.t("validation.task.flagPrefix", {
         ns: "admin"
       });
     case "checkerType":

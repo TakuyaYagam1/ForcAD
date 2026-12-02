@@ -29,6 +29,7 @@ import type {
   AdminBulkActivateResult,
   AdminBulkDeactivateRequest,
   AdminBulkDeactivateResult,
+  AdminCheckerOverview,
   AdminCheckerStats,
   AdminGameSettings,
   AdminGameSettingsUpdate,
@@ -53,6 +54,7 @@ import type {
   ExportAdminBackupParams,
   GameActionRequest,
   GameRuntimeStatus,
+  GetAdminCheckerOverviewParams,
   GetAdminCheckerStatsParams,
   GetAdminTeamTaskHistoryParams,
   PublicEvent,
@@ -1639,6 +1641,130 @@ export function useGetAdminCheckerStats<TData = Awaited<ReturnType<typeof getAdm
 } {
 
   const queryOptions = getGetAdminCheckerStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Read one service's checker state across active teams and recent completed rounds.
+ */
+export const getAdminCheckerOverview = (
+  params: GetAdminCheckerOverviewParams,
+  signal?: AbortSignal
+) => {
+
+
+  return axiosMutator<AdminCheckerOverview>(
+    {
+      url: `/api/v1/admin/checker-overview/`,
+      method: 'GET',
+      params,
+      signal
+    },
+  );
+}
+
+
+
+
+export const getGetAdminCheckerOverviewQueryKey = (params?: GetAdminCheckerOverviewParams,) => {
+  return [
+    `/api/v1/admin/checker-overview/`, ...(params ? [params] : [])
+  ] as const;
+}
+
+
+export const getGetAdminCheckerOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError = ApiError>(params: GetAdminCheckerOverviewParams, options?: {
+  query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData>>,
+}
+) => {
+
+  const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminCheckerOverviewQueryKey(params);
+
+
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminCheckerOverview>>> = ({ signal }) => {
+    return getAdminCheckerOverview(params, signal)
+  };
+
+
+
+
+
+  return  {
+    queryKey,
+    queryFn,
+    ...queryOptions
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetAdminCheckerOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminCheckerOverview>>>
+export type GetAdminCheckerOverviewQueryError = ApiError
+
+
+/** @summary Read one service's checker state across active teams and recent completed rounds. */
+export function useGetAdminCheckerOverview<TData = Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError = ApiError>(
+ params: GetAdminCheckerOverviewParams, options: {
+   query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminCheckerOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminCheckerOverview>>
+        > , 'initialData'
+      >,
+ }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary Read one service's checker state across active teams and recent completed rounds. */
+export function useGetAdminCheckerOverview<TData = Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError = ApiError>(
+ params: GetAdminCheckerOverviewParams, options?: {
+   query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminCheckerOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminCheckerOverview>>
+        > , 'initialData'
+      >,
+ }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary Read one service's checker state across active teams and recent completed rounds. */
+export function useGetAdminCheckerOverview<TData = Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError = ApiError>(
+ params: GetAdminCheckerOverviewParams, options?: {
+   query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData>>,
+ }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+/** @summary Read one service's checker state across active teams and recent completed rounds. */
+export function useGetAdminCheckerOverview<TData = Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError = ApiError>(
+  params: GetAdminCheckerOverviewParams, options?: {
+    query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminCheckerOverview>>, TError, TData>>,
+  }
+  , queryClient?: QueryClient
+):  UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+
+  const queryOptions = getGetAdminCheckerOverviewQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>

@@ -35,6 +35,12 @@ func Task(t taskFields, id uuid.UUID) (domain.Task, error) {
 		})
 	}
 
+	if _, err := domain.FlagPrefix(t.GetName()); err != nil {
+		return domain.Task{}, fmt.Errorf("%s - invalid task name: %w", location, &domain.ValidationError{
+			Message: err.Error(),
+		})
+	}
+
 	defaultScore := int32(score)
 	return domain.Task{
 		ID:             id,

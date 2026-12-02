@@ -53,6 +53,8 @@ paths:
     "$ref": "./routes/admin-tasks-by-task-id.yml"
   "/api/v1/admin/checker-stats/":
     "$ref": "./routes/admin-checker-stats.yml"
+  "/api/v1/admin/checker-overview/":
+    "$ref": "./routes/admin-checker-overview.yml"
   "/api/v1/admin/teamtasks/":
     "$ref": "./routes/admin-teamtasks.yml"
   "/api/v1/admin/teamtasks/{teamtask_id}/":

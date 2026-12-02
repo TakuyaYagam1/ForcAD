@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 	"github.com/TakuyaYagam1/ForcAD/internal/teamlogo"
 )
 
@@ -454,6 +455,10 @@ func (t Task) validate(index int) error {
 
 	if strings.TrimSpace(t.Name) == "" || len([]rune(t.Name)) > maxNameLength || t.Checker == "" || len(t.Checker) > maxCheckerPath {
 		return fmt.Errorf("%s - tasks[%d] requires a name and checker path", location, index)
+	}
+
+	if _, err := domain.FlagPrefix(t.Name); err != nil {
+		return fmt.Errorf("%s - tasks[%d] invalid flag prefix: %w", location, index, err)
 	}
 
 	if err := t.validateActionLimits(index); err != nil {

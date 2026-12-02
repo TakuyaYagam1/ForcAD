@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   MAX_TASK_INTEGER_VALUE,
+  getTaskValidationIssue,
   validateTask,
   validateTeam,
 } from "../src/shared/lib/adminValidation.ts";
@@ -65,5 +66,28 @@ test("task integer fields enforce the API range", () => {
   assert.notEqual(validateTask({
     ...task,
     puts: 1.5
+  }), null);
+});
+
+test("task flag prefix matches generated worker flags", () => {
+  for (const name of ["alpha-service", "7zip", "a service / 東京", "ſervice"]) {
+    assert.equal(getTaskValidationIssue({
+      ...task,
+      name
+    }), null);
+  }
+
+  for (const name of ["_service", "-service", "éclair", "ßervice"]) {
+    assert.deepEqual(getTaskValidationIssue({
+      ...task,
+      name
+    }), {
+      kind: "flagPrefix"
+    });
+  }
+
+  assert.notEqual(validateTask({
+    ...task,
+    name: "_service"
   }), null);
 });

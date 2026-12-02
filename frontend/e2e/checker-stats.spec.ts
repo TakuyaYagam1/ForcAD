@@ -289,7 +289,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
   const roundInput = panel.getByRole("spinbutton", {
     name: "Раунд для просмотра",
   });
-  await expect(select.locator("option")).toHaveCount(20);
+  await expect(select.locator("option")).toHaveCount(21);
   await expect(roundInput).toHaveValue("");
   await expect(roundInput).toHaveAttribute("placeholder", "Все раунды");
   await expect(

@@ -61,6 +61,10 @@ type ExportAdminBackupRes interface {
 	exportAdminBackupRes()
 }
 
+type GetAdminCheckerOverviewRes interface {
+	getAdminCheckerOverviewRes()
+}
+
 type GetAdminCheckerStatsRes interface {
 	getAdminCheckerStatsRes()
 }

@@ -94,6 +94,12 @@ type Handler interface {
 	//
 	// DELETE /api/v1/admin/teamtasks/{teamtask_id}/
 	DeleteAdminTeamTask(ctx context.Context, params DeleteAdminTeamTaskParams) (DeleteAdminTeamTaskRes, error)
+	// GetAdminCheckerOverview implements getAdminCheckerOverview operation.
+	//
+	// Read one service's checker state across active teams and recent completed rounds.
+	//
+	// GET /api/v1/admin/checker-overview/
+	GetAdminCheckerOverview(ctx context.Context, params GetAdminCheckerOverviewParams) (GetAdminCheckerOverviewRes, error)
 	// GetAdminCheckerStats implements getAdminCheckerStats operation.
 	//
 	// Read checker counts and outcomes for one team in the current game, optionally scoped to a round.

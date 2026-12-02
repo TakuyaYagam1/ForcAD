@@ -1,0 +1,90 @@
+schemas:
+  AdminCheckerOverview:
+    type: object
+    additionalProperties: false
+    required: [service_id, current_round, rounds, teams, cells, round_put_coverage]
+    properties:
+      service_id:
+        "$ref": "#/schemas/Uuid"
+      current_round:
+        type: integer
+        format: int32
+        minimum: 0
+        description: Current live round; it may be open and is never added to rounds until completed.
+      rounds:
+        type: array
+        description: Recent completed rounds in the current game, newest first.
+        items:
+          type: integer
+          format: int32
+          minimum: 1
+      teams:
+        type: array
+        description: Active teams, including active NPC teams, in scheduler order.
+        items:
+          "$ref": "#/schemas/AdminCheckerOverviewTeam"
+      cells:
+        type: array
+        description: One cell for each returned team and completed round.
+        items:
+          "$ref": "#/schemas/AdminCheckerOverviewCell"
+      round_put_coverage:
+        type: array
+        description: PUT coverage by completed round, counting teams rather than action results.
+        items:
+          "$ref": "#/schemas/AdminCheckerOverviewRoundPutCoverage"
+  AdminCheckerOverviewTeam:
+    type: object
+    additionalProperties: false
+    required: [team_id, name]
+    properties:
+      team_id:
+        "$ref": "#/schemas/Uuid"
+      name:
+        type: string
+  AdminCheckerOverviewCell:
+    type: object
+    additionalProperties: false
+    required: [team_id, round, state, successful_put]
+    properties:
+      team_id:
+        "$ref": "#/schemas/Uuid"
+      round:
+        type: integer
+        format: int32
+        minimum: 1
+      state:
+        "$ref": "#/schemas/AdminCheckerOverviewState"
+      successful_put:
+        type: boolean
+        description: Whether this team has at least one successful PUT result in this round.
+  AdminCheckerOverviewRoundPutCoverage:
+    type: object
+    additionalProperties: false
+    required: [round, has_telemetry, successful_teams, total_teams]
+    properties:
+      round:
+        type: integer
+        format: int32
+        minimum: 1
+      has_telemetry:
+        type: boolean
+        description: False means the round has no current-session checker jobs or action logs; do not display a measured zero.
+      successful_teams:
+        type: integer
+        format: int32
+        minimum: 0
+        description: Number of distinct active teams with at least one successful PUT result.
+      total_teams:
+        type: integer
+        format: int32
+        minimum: 0
+        description: Number of active teams in this overview.
+  AdminCheckerOverviewState:
+    type: string
+    enum: [down, up, problem, timed_out, pending, no_result, no_telemetry]
+    description: >-
+      down is a persisted, non-timeout DOWN result. timed_out is a measured
+      timeout, pending is unfinished scheduled work, no_result means completed
+      work has no action-log results, and no_telemetry means no current-game
+      job or action result exists for the team and round.

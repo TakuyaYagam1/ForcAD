@@ -246,6 +246,40 @@ func (r *Runner) Run(ctx context.Context, request Request) (Result, error) {
 	return result, nil
 }
 
+// CheckExecutable resolves a checker as the runner would and verifies that it
+// is an executable regular file without starting it.
+func CheckExecutable(executable, envPath string) (string, error) {
+	const location = "checker.CheckExecutable"
+
+	if executable == "" {
+		return "", fmt.Errorf("%s - checker executable is required", location)
+	}
+
+	resolved, err := resolveExecutable(executable, patchedEnvironment(envPath))
+
+	if err != nil {
+		return "", fmt.Errorf("%s - resolve checker executable: %w", location, err)
+	}
+
+	info, err := os.Stat(resolved)
+
+	if err != nil {
+		return "", fmt.Errorf("%s - stat checker executable: %w", location, err)
+	}
+
+	if !info.Mode().IsRegular() || !isExecutable(info.Mode()) {
+		return "", fmt.Errorf("%s - checker executable %q is not an executable regular file", location, executable)
+	}
+
+	absolute, err := filepath.Abs(resolved)
+
+	if err != nil {
+		return "", fmt.Errorf("%s - resolve checker path: %w", location, err)
+	}
+
+	return absolute, nil
+}
+
 func finishCheckerResult(request Request, result Result, wait checkerWaitResult) (Result, error) {
 	const location = "checker.finishCheckerResult"
 
