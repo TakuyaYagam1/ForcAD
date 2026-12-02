@@ -47,7 +47,8 @@ func TestCheckerStatsUsesScheduledWorkAndIsolatedOutcomes(t *testing.T) {
 	var runID uuid.UUID
 
 	if err := pool.QueryRow(ctx, `INSERT INTO DispatchRuns(schedule_id, round, is_round, round_start)
-		VALUES ('classic_rounds', 4, true, 0) RETURNING id`).Scan(&runID); err != nil {
+		SELECT 'classic_rounds', 4, true, FLOOR(EXTRACT(EPOCH FROM final_start))
+		FROM GameSession WHERE id = 1 RETURNING DispatchRuns.id`).Scan(&runID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -230,5 +231,15 @@ func TestCheckerStatsAggregatesCurrentSessionRoundsWithoutRehearsalData(t *testi
 
 	if rows[0].TaskID != tasks[0] || rows[0].Put != want {
 		t.Fatalf("aggregated checker outcomes = %+v, want PUT %+v", rows[0], want)
+	}
+
+	round, err := store.CheckerStats(ctx, teams[0], 1)
+
+	if err != nil || len(round) != 1 {
+		t.Fatalf("round-one checker stats = %+v, err = %v", round, err)
+	}
+
+	if put := round[0].Put; put.Maximum != 2 || put.Reported != 1 || put.NoResult != 1 {
+		t.Errorf("round-one drill-down included the rehearsal's five PUTs: %+v", put)
 	}
 }

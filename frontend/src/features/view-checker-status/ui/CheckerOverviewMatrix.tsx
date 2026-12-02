@@ -38,7 +38,7 @@ export function CheckerOverviewMatrix({
   };
   const query = useGetAdminCheckerOverview(params, {
     query: {
-      queryKey: [...getGetAdminCheckerOverviewQueryKey(params), generation],
+      queryKey: [...getGetAdminCheckerOverviewQueryKey(params), generation, phase, pending],
       enabled: Boolean(serviceId),
       refetchInterval: phase === "running" || pending ? 5000 : false,
       retry: false,

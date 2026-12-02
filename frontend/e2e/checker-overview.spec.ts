@@ -20,7 +20,7 @@ test("services overview shows completed-round states and drills into the exact c
   page,
 }) => {
   const runtime: Scoreboard["runtime"] = {
-    phase: "running",
+    phase: "paused",
     practice: false,
     reset_pending: false,
     generation: 1,
@@ -29,7 +29,7 @@ test("services overview shows completed-round states and drills into the exact c
     can_start_practice: false,
     round: 5,
     round_start: 1000,
-    paused_at: null,
+    paused_at: 1030,
     paused_seconds: 0,
     round_time: 60,
     round_waiting: false,
@@ -79,7 +79,7 @@ test("services overview shows completed-round states and drills into the exact c
       timezone: "UTC",
       start_time: runtime.scheduled_start,
       real_round: 5,
-      game_running: true,
+      game_running: false,
     },
   };
   const overview: AdminCheckerOverview = {
@@ -205,8 +205,15 @@ test("services overview shows completed-round states and drills into the exact c
     round: string | null
   }> = [];
 
-  await page.routeWebSocket("**/api/v1/events/ws", () => {
-    // The HTTP fixtures are authoritative for this test.
+  let sendBoard!: () => void;
+  await page.routeWebSocket("**/api/v1/events/ws", (socket) => {
+    sendBoard = () => socket.send(JSON.stringify({
+      type: "init_scoreboard",
+      payload: {
+        data: board,
+      },
+      timestamp: new Date().toISOString(),
+    }));
   });
   await page.route("**/api/v1/admin/status/", (route) => {
     return route.fulfill({
@@ -329,6 +336,19 @@ test("services overview shows completed-round states and drills into the exact c
   expect(await matrix.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
   await expect(checkerPanel.getByRole("spinbutton")).toHaveCount(0);
+
+  // Neither phase polls. Settled results must arrive without leaving Services.
+  runtime.phase = "finished";
+  runtime.paused_at = null;
+  overview.cells = overview.cells.map((cell) =>
+    cell.state === "pending" ? {
+      ...cell,
+      state: "up",
+    } : cell);
+  sendBoard();
+  await expect(overviewRegion.getByRole("button", {
+    name: "Team Alpha, раунд 1: UP",
+  })).toBeVisible();
 
   const downCell = overviewRegion.getByRole("button", {
     name: "Team Alpha, раунд 4: DOWN",
