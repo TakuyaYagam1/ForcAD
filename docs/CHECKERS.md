@@ -86,10 +86,10 @@ generations, and final-game history do not count. The check uses a read-only
 PostgreSQL transaction and does not run checker code, send HTTP requests, write
 flags, or change game/final state.
 
-Run the command for each worker replica that must be checked. Its hostname and
-evidence rounds are included in the output; success proves only that one worker
-replica, not every worker. GET needs existing flags: let practice complete
-successful PUTs, then run until a later CHECK/GET dispatch has successful GETs.
+Run the command on each worker to check its local executable. The hostname
+identifies where the path was checked; action logs are shared across workers
+and do not prove which replica ran a checker. GET needs existing flags: let
+practice complete successful PUTs, then wait for a successful GET.
 In Blitz, a negative `get_period` disables the CHECK/GET dispatch, zero is
 invalid, and a positive period schedules it; the CLI distinguishes disabled or
 not-yet-recorded dispatches from failed action evidence. The command never

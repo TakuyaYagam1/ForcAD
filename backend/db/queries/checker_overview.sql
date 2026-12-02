@@ -1,22 +1,19 @@
 -- name: ReadCheckerOverview :one
 WITH session_scope AS MATERIALIZED (
-    SELECT GREATEST(
-               COALESCE(session.practice_start, session.final_start, config.start_time),
-               (SELECT to_timestamp(MIN(run.round_start))
-                FROM DispatchRuns AS run
-                WHERE run.is_round)
+    SELECT COALESCE(
+               session.practice_start, session.final_start,
+               GREATEST(config.start_time,
+                        (SELECT to_timestamp(MIN(run.round_start)) FROM DispatchRuns AS run WHERE run.is_round))
            ) AS started_at
     FROM GameSession AS session
     JOIN GameConfig AS config ON config.id = session.id
     WHERE session.id = 1
 ), selected_rounds AS MATERIALIZED (
-    SELECT snapshot.round, snapshot.round_start
+    SELECT snapshot.round
     FROM GameRoundSnapshots AS snapshot
-    CROSS JOIN session_scope AS scope
     CROSS JOIN GameConfig AS game
     WHERE game.id = 1
       AND snapshot.round <= COALESCE(game.real_round, 0)
-      AND snapshot.round_start >= FLOOR(EXTRACT(EPOCH FROM scope.started_at)::DOUBLE PRECISION)
     ORDER BY snapshot.round DESC
     LIMIT sqlc.arg(round_limit)::INTEGER
 ), active_teams AS MATERIALIZED (

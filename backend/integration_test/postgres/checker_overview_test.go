@@ -214,6 +214,23 @@ func TestCheckerOverviewUsesCompletedCurrentSessionRounds(t *testing.T) {
 		t.Errorf("round-three PUT coverage = %+v, want measured zero of two teams", coverage)
 	}
 
+	// Published rounds and surviving action logs are still valid if an archive
+	// has no dispatch record for an earlier round.
+	exec("DELETE FROM DispatchRuns WHERE round = 1")
+	overview, err = store.CheckerOverview(ctx, tasks[0], 10)
+
+	if err != nil || len(overview.Rounds) != 4 {
+		t.Fatalf("published round without dispatch records disappeared: rounds=%v, err=%v", overview.Rounds, err)
+	}
+
+	if got := cell(teams[0], 1); got.State != domain.CheckerOverviewUp || !got.SuccessfulPut {
+		t.Errorf("surviving current-session action evidence was discarded: %+v", got)
+	}
+
+	if got := cell(teams[1], 1); got.State != domain.CheckerOverviewNoTelemetry {
+		t.Errorf("archive-only cell reported execution: %+v", got)
+	}
+
 	exec("DELETE FROM GameRoundSnapshots WHERE round > 1")
 	exec("UPDATE GameConfig SET real_round = 1 WHERE id = 1")
 	afterRollback, err := store.CheckerOverview(ctx, tasks[0], 10)

@@ -2,9 +2,10 @@
 WITH actions AS (
     SELECT 'check'::TEXT AS action UNION ALL SELECT 'put' UNION ALL SELECT 'get'
 ), session_scope AS (
-    SELECT GREATEST(
-               COALESCE(session.practice_start, session.final_start, config.start_time),
-               (SELECT to_timestamp(MIN(run.round_start)) FROM DispatchRuns AS run WHERE run.is_round)
+    SELECT COALESCE(
+               session.practice_start, session.final_start,
+               GREATEST(config.start_time,
+                        (SELECT to_timestamp(MIN(run.round_start)) FROM DispatchRuns AS run WHERE run.is_round))
            ) AS started_at
     FROM GameSession AS session
     JOIN GameConfig AS config ON config.id = session.id
@@ -15,12 +16,10 @@ WITH actions AS (
     JOIN DispatchRuns AS run ON run.id = job.run_id
     CROSS JOIN session_scope AS scope
     WHERE job.team_id = sqlc.arg(team_id)::UUID
-      AND (
-          (sqlc.arg(round)::INTEGER > 0 AND job.round = sqlc.arg(round)::INTEGER)
-          OR (sqlc.arg(round)::INTEGER = -1 AND job.round > 0
-              AND run.round = job.round
-              AND run.round_start >= FLOOR(EXTRACT(EPOCH FROM scope.started_at)::DOUBLE PRECISION))
-      )
+      AND job.round > 0
+      AND run.round = job.round
+      AND run.round_start >= FLOOR(EXTRACT(EPOCH FROM scope.started_at)::DOUBLE PRECISION)
+      AND (sqlc.arg(round)::INTEGER = -1 OR job.round = sqlc.arg(round)::INTEGER)
 ), job_limits AS (
     SELECT job.task_id, job.round, a.action, job.finished_at,
            CASE
