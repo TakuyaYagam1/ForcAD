@@ -1,4 +1,5 @@
 import { checkerOverviewEn, checkerOverviewRu } from "./checkerOverview.ts";
+import { announcementsEn, announcementsRu } from "./announcements.ts";
 
 export const adminRu = {
   checkerOverview: checkerOverviewRu,
@@ -446,6 +447,7 @@ export const adminRu = {
     scoreboard: "Табло администратора",
     teamTaskLog: "Лог команды и сервиса",
   },
+  ...announcementsRu,
 };
 
 export const adminEn: typeof adminRu = {
@@ -894,4 +896,5 @@ export const adminEn: typeof adminRu = {
     scoreboard: "Admin scoreboard",
     teamTaskLog: "Team and service log",
   },
+  ...announcementsEn,
 };
