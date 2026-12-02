@@ -227,10 +227,8 @@ test(
     await expect(trigger).toBeFocused();
     await trigger.click();
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("status")).toHaveText(
-      "Объявление опубликовано.",
-    );
-    await expect(publish).toBeDisabled();
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+    await expect(publish).toBeEnabled();
     await expect(title).toHaveValue("");
     await expect(body).toHaveValue("");
     expect(requests).toHaveLength(2);

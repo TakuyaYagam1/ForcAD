@@ -81,6 +81,10 @@ export function AnnouncementComposer() {
       return;
     }
 
+    if (nextOpen && result === "published") {
+      setResult(null);
+    }
+
     setOpen(nextOpen);
   };
 
