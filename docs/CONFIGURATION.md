@@ -113,9 +113,11 @@ PostgreSQL.
 ## Tasks and checkers
 
 Configure at least one task. Each needs `name` and `checker`. The first
-character of the task name becomes the PUT flag prefix and must be an ASCII
-letter or digit; validation does not check it, so an invalid prefix fails when
-a worker generates a PUT flag. Relative checker paths resolve under
+Unicode character of the task name is uppercased using the worker's flag rule;
+the result must be one ASCII letter (`A`-`Z`) or digit (`0`-`9`). Lowercase
+names, digit prefixes and any suffix are accepted. YAML validation and admin
+task create/update reject names whose prefix cannot produce a valid PUT flag,
+before storing the task. Relative checker paths resolve under
 `game.checkers_path`; absolute paths are used as written. Compose mounts host
 `checkers/` read-only in workers.
 

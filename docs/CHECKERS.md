@@ -58,6 +58,43 @@ For compatibility, NGINX rewrites these paths internally:
 
 Rewrites preserve the method, body, and query string.
 
+
+## Pre-final practice readiness
+
+Before the final, run the read-only preflight from a worker container against
+one active practice/NPC team and one active task:
+
+```sh
+./control.sh compose exec --index 1 worker forcad checker-readiness \
+  --task "SERVICE NAME" --npc "PRACTICE NPC"
+```
+
+`--index` is the Compose worker replica index (1-based). Use the exact configured
+NPC and task names. The command prints `READY` only if that specific worker
+resolves the task's configured checker path to a regular executable file and
+persisted logs show successful CHECK, the configured number of PUTs, and the
+configured number of GETs for that NPC/task.
+
+Evidence requires a current practice session with no finalization/reset in
+progress. It counts only successful (`101`), non-timeout action logs joined to
+completed worker dispatches and a published round snapshot, with payloads that
+match the active NPC, task configuration, and current session generation. This
+includes classic rounds and Blitz's completed, separately scheduled non-round
+`check_gets` dispatches, even if a dispatch finishes after its round snapshot
+was published. Missing logs, unpublished rounds, unfinished dispatches, prior
+generations, and final-game history do not count. The check uses a read-only
+PostgreSQL transaction and does not run checker code, send HTTP requests, write
+flags, or change game/final state.
+
+Run the command for each worker replica that must be checked. Its hostname and
+evidence rounds are included in the output; success proves only that one worker
+replica, not every worker. GET needs existing flags: let practice complete
+successful PUTs, then run until a later CHECK/GET dispatch has successful GETs.
+In Blitz, a negative `get_period` disables the CHECK/GET dispatch, zero is
+invalid, and a positive period schedules it; the CLI distinguishes disabled or
+not-yet-recorded dispatches from failed action evidence. The command never
+targets a player team or accepts a host or command argument.
+
 ## Execution and limits
 
 In classic mode, CHECK runs first. If it succeeds, PUT and GET branches can run concurrently. PUTs can run concurrently; GETs run sequentially and stop at the first failed GET. Blitz mode schedules PUT-only and CHECK/GET workflows separately. Actions cannot rely on shared process or in-memory state. A selected GET round with no flags skips retrieval.
@@ -68,7 +105,7 @@ Each round shows the final status code and public checker message in its origina
 
 For each submission round, `+FP` and `+FLAGS` show what the team earned and captured on that service. `-FP` and `-FLAG` show what opponents earned and captured from it. With inflation, opponents can earn more FP than the team loses. Captures count in the round they were accepted, not the round the flag was planted. `0` is a known zero; `-` means the historical value is unavailable.
 
-The admin scoreboard shows CHECK, PUT, and GET outcomes separately for the selected team's service and current round. For example, `PUT 5/5` means five recorded results out of five scheduled PUTs for that service, regardless of team count. Before round 1, the panel shows configuration limits rather than completed work.
+Use Admin → Services to inspect per-action CHECK/PUT/GET counts for a team and service. These are counts, distinct from round score deltas (`+FP`, `+FLAGS`, `-FP`, `-FLAG`). See [Inspect checker results](OPERATIONS.md#inspect-checker-results) for filters, missing-journal behavior, and round evidence.
 
 The default worker allows eight concurrent checker processes, 1 MiB combined output per action, and a 1024 MiB address-space limit per process on Linux. The per-action timeout and total workflow deadline are separate. On Linux, timed-out processes receive termination followed by a forced process-group kill if needed. These limits do not make a checker a security sandbox.
 

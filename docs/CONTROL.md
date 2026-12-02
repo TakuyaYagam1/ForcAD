@@ -57,6 +57,16 @@ Run these from the repository root:
 ./control.sh rd logs --tail 100 ticker
 ```
 
+To check a single worker replica's checker readiness against practice evidence,
+use its explicit Compose index. This read-only command must run before final
+play and only reports that replica; see [checker readiness](CHECKERS.md#pre-final-practice-readiness)
+for prerequisites and what it verifies:
+
+```sh
+./control.sh compose exec --index 1 worker forcad checker-readiness \
+  --task "SERVICE NAME" --npc "PRACTICE NPC"
+```
+
 Transfer an event between installations. Export works after initialization,
 before the first round, during play or after the final. On the destination,
 initialize the board but restore before a game starts:
