@@ -267,7 +267,7 @@ func CheckExecutable(executable, envPath string) (string, error) {
 		return "", fmt.Errorf("%s - stat checker executable: %w", location, err)
 	}
 
-	if !info.Mode().IsRegular() || !isExecutable(info.Mode()) {
+	if !info.Mode().IsRegular() || !canExecute(resolved) {
 		return "", fmt.Errorf("%s - checker executable %q is not an executable regular file", location, executable)
 	}
 
@@ -472,7 +472,7 @@ func resolveExecutable(executable string, env []string) (string, error) {
 		for _, candidate := range executableCandidates(directory, executable, env) {
 			info, err := os.Stat(candidate)
 
-			if err == nil && info.Mode().IsRegular() && isExecutable(info.Mode()) {
+			if err == nil && info.Mode().IsRegular() && canExecute(candidate) {
 				absolute, err := filepath.Abs(candidate)
 
 				if err == nil {
@@ -527,8 +527,4 @@ func environmentKeyMatches(name, key string) bool {
 	}
 
 	return name == key
-}
-
-func isExecutable(mode os.FileMode) bool {
-	return runtime.GOOS == "windows" || mode.Perm()&0111 != 0
 }
