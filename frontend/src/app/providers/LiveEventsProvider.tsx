@@ -74,7 +74,7 @@ export function LiveEventsProvider({ children }: {
         }
 
         useLiveScoreboardStore.getState().hydrateEvents(latest);
-        if (!cursor) {
+        if (!cursor || latest[0]?.id === cursor) {
           return;
         }
 

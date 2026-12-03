@@ -61,3 +61,52 @@ test("disconnect cancels the outstanding events request and reconnect loads the 
     exact: true,
   })).toBeVisible();
 });
+
+test("reconnect requests cursor history only when the latest event has changed", async ({ page }) => {
+  const announcement = (hour: number, title: string) => ({
+    id: `admin_message:019b0000-0000-7000-8000-0000000000${hour}`,
+    kind: "admin_message",
+    created_at: `2026-01-01T${hour}:00:00Z`,
+    title,
+    markdown: "Competition update.",
+  });
+  const earlier = announcement(11, "Doors open");
+  const head = announcement(12, "Round started");
+  const next = announcement(13, "Next round");
+  const duringCatchUp = announcement(14, "Round closed");
+  let latest = [head];
+  let afterHead: typeof latest = [];
+  let socket!: WebSocketRoute;
+  const requests: (string | null)[] = [];
+  await page.routeWebSocket("**/api/v1/events/ws", (connection) => {
+    socket = connection;
+  });
+  await page.route("**/api/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/v1/client/events/") {
+      return route.abort();
+    }
+
+    const after = url.searchParams.get("after");
+    requests.push(after);
+    return route.fulfill({
+      json: after === null ? latest : afterHead,
+    });
+  });
+
+  await page.goto("/live?demo=0");
+  await expect(page.getByText(head.title)).toBeVisible();
+  requests.length = 0;
+
+  // The older row makes hydration observable without moving the head cursor.
+  latest = [head, earlier];
+  await socket.close();
+  await expect(page.getByText(earlier.title)).toBeVisible();
+
+  latest = [next, head, earlier];
+  afterHead = [next, duringCatchUp];
+  await socket.close();
+  await expect(page.getByText(duringCatchUp.title)).toBeVisible();
+  await expect(page.getByText(next.title)).toBeVisible();
+  expect(requests).toEqual([null, null, head.id]);
+});
