@@ -6,6 +6,7 @@ import {
   type LiveEvent,
 } from "@/entities/live-scoreboard/model/store";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import { AnnouncementContent } from "./AnnouncementContent";
 import { TeamAvatar } from "./TeamAvatar";
 import { formatScore } from "@/shared/lib/formatScore";
 import { getLocale } from "@/shared/i18n";
@@ -30,11 +31,11 @@ export function EventItem({
             second: compact ? undefined : "2-digit",
           })}
         </time>
-        <div className="event-announcement">
-          <strong>{event.title}</strong>
-          <p>{event.markdown}</p>
-          {event.author && <small>{event.author}</small>}
-        </div>
+        <AnnouncementContent
+          title={event.title}
+          markdown={event.markdown}
+          author={event.author}
+        />
       </li>
     );
   }

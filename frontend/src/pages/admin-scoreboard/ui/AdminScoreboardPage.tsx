@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
+import { AnnouncementComposer } from "./AnnouncementComposer";
 import "./AdminScoreboardPage.css";
 
 export function AdminScoreboardPage({ toolbarActions }: {
@@ -42,6 +43,7 @@ export function AdminScoreboardPage({ toolbarActions }: {
               </Button>
             </div>
             <GameControls />
+            <AnnouncementComposer />
             <GameSettings />
           </div>
         </div>

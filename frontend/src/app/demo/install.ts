@@ -1,4 +1,5 @@
 import { validateTeam, validateTask } from "@/shared/lib/adminValidation";
+import { prepareAnnouncement } from "@/shared/lib/prepareAnnouncement";
 import { refreshGameQueries } from "@/shared/lib/queryClient";
 import { randomHex, randomUuid } from "@/shared/lib/random";
 import { getSlaPercent } from "@/shared/lib/sla";
@@ -1410,6 +1411,30 @@ const demoAdapter: AxiosAdapter = async (config) => {
   }
 
   requireAdminSession(config, requestPath);
+
+  if (requestPath === "/admin/events") {
+    if (method !== "POST") {
+      fail(config, 405, "Publishing an announcement requires POST");
+    }
+
+    const draft = prepareAnnouncement(
+      typeof body.title === "string" ? body.title : "",
+      typeof body.markdown === "string" ? body.markdown : "",
+    );
+    if (!draft.ok) {
+      fail(config, 400, "Invalid announcement title or message");
+    }
+
+    const event = {
+      id: randomUuid(),
+      kind: "admin_message" as const,
+      created_at: new Date().toISOString(),
+      author: DEMO_ADMIN_USERNAME,
+      ...draft.data,
+    };
+    useLiveScoreboardStore.getState().hydrateEvents([event]);
+    return makeResponse(config, event, 201);
+  }
 
   const settingsResponse = handleGameSettingsRequest(
     config,

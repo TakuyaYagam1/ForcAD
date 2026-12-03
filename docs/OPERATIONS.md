@@ -49,6 +49,12 @@ Authenticated writes need a session cookie and CSRF header. [Editing game settin
 
 The [team](../api/routes/admin-teams-by-team-id.yml) and [service](../api/routes/admin-tasks-by-task-id.yml) editors send the record's `version` from the last read or successful save. If someone changes that record, including via bulk activation or deactivation, a stale save returns `409` with `code: stale_version` without changing the record. The editor keeps your draft until you choose to reload; copy any edits you want to reapply first. Creating a record does not require a version.
 
+In **Game**, choose **Publish announcement** to preview a title and message
+as players will see them in **Events**. Publishing is a separate action. After
+confirmation, reopening the composer starts a new announcement.
+If the connection drops before confirmation, check Events before submitting
+again to avoid posting twice.
+
 ## Competition backups
 
 Export from Game settings or [CLI examples](CONTROL.md#examples). Export works
