@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import test from "node:test";
+import { countryNames, resolveTeamFlagInfo } from "../src/shared/lib/teamCountry.ts";
+
+test("renaming a public country entry selects the new flag without changing any source mapping", () => {
+  assert.ok(countryNames.includes("Kenya"));
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Japan"
+  }, true), {
+    url: "/brand/flags/jp.svg"
+  });
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Kenya"
+  }, true), {
+    url: "/brand/flags/ke.svg"
+  });
+  assert.ok(existsSync(new URL("../../public/brand/flags/ke.svg", import.meta.url)));
+  assert.equal(resolveTeamFlagInfo({
+    name: "Arbitrary [US] Computer Club"
+  }, true), null);
+  assert.equal(resolveTeamFlagInfo({
+    name: "Japan"
+  }, false), null);
+});
+
+test("a native local flag override takes precedence over the country name", () => {
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Japan",
+    logo_path: "/team-logos/delegation.svg"
+  }, true), {
+    url: "/team-logos/delegation.svg"
+  });
+  assert.equal(resolveTeamFlagInfo({
+    name: "Team",
+    logo_path: "//external.example/flag.svg"
+  }, true), null);
+  assert.equal(resolveTeamFlagInfo({
+    name: "Team",
+    logo_path: "/brand/flags/zz.svg"
+  }, true), null);
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Team",
+    logo_path: "/brand/flags/br.svg"
+  }, false), {
+    url: "/brand/flags/br.svg"
+  });
+});

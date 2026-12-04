@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { brand } from "@/app/config/brand";
 import {
   Card,
   CardContent,
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { TeamDraft } from "@/entities/team/model/types";
 import { MAX_TEAM_NAME_LENGTH } from "@/shared/lib/adminValidation";
+import { countryNames } from "@/shared/lib/teamCountry";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,6 +48,7 @@ export function TeamForm({
 }: TeamFormProps) {
   const { t } = useTranslation("admin");
   const isNpc = team.kind === "npc";
+  const usesCountryName = brand.countryNames && !isNpc;
   return (
     <form onSubmit={onSubmit} noValidate>
       <Card className="admin-form admin-form--editor !p-0">
@@ -89,6 +92,7 @@ export function TeamForm({
               name={team.name || t("common.team")}
               src={team.logo_path}
               size="large"
+              showFallbackIcon
             />
             <p>
               {t("team.logoPreview")}
@@ -98,17 +102,27 @@ export function TeamForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="name">{t("team.name")}</Label>
+            <Label htmlFor="name">{t(usesCountryName ? "team.country" : "team.name")}</Label>
             <Input
               disabled={saving || reloading || isNpc}
               id="name"
               required
               maxLength={MAX_TEAM_NAME_LENGTH}
               value={team.name}
+              list={usesCountryName ? "country-names" : undefined}
+              aria-describedby={usesCountryName ? "country-name-help" : undefined}
               onChange={(event) => {
                 return onChange("name", event.target.value)
               }}
             />
+            {usesCountryName && (
+              <>
+                <datalist id="country-names">
+                  {countryNames.map((name) => <option key={name} value={name} />)}
+                </datalist>
+                <p id="country-name-help" className="text-sm text-slate-400">{t("team.countryHelp")}</p>
+              </>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -142,7 +156,7 @@ export function TeamForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="logo_path">{t("team.logoUrl")}</Label>
+            <Label htmlFor="logo_path">{t(usesCountryName ? "team.flagOverride" : "team.logoUrl")}</Label>
             <Input
               disabled={saving || reloading || isNpc}
               id="logo_path"

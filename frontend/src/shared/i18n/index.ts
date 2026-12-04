@@ -1,9 +1,9 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
-import { adminRu, adminEn } from "./admin.ts";
-import { commonRu, commonEn } from "./common.ts";
-import { publicRu, publicEn } from "./public.ts";
-import { shellRu, shellEn } from "./shell.ts";
+import { adminEn } from "./admin.ts";
+import { commonEn } from "./common.ts";
+import { publicEn } from "./public.ts";
+import { shellEn } from "./shell.ts";
 import {
   LANGUAGES,
   LANGUAGE_STORAGE_KEY,
@@ -14,24 +14,18 @@ import {
 } from "./locale.ts";
 
 export const resources = {
-  ru: {
-    common: commonRu,
-    public: publicRu,
-    admin: adminRu,
-    shell: shellRu
-  },
   en: {
     common: commonEn,
     public: publicEn,
     admin: adminEn,
-    shell: shellEn
+    shell: shellEn,
   },
 };
 
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "common";
-    resources: typeof resources.ru;
+    resources: typeof resources.en;
     enableSelector: false;
     strictKeyChecks: true;
     returnNull: false;
@@ -49,7 +43,7 @@ function saveLanguage(language: string) {
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, supported);
   } catch {
-    // Language switching also works when browser storage is unavailable.
+    // Storage may be unavailable in restricted contexts.
   }
 }
 
@@ -64,19 +58,19 @@ export const i18nReady = i18n.use(initReactI18next).init({
   defaultNS: "common",
   initAsync: false,
   interpolation: {
-    escapeValue: false
+    escapeValue: false,
   },
   react: {
-    useSuspense: false
+    useSuspense: false,
   },
 });
 
 export function getLanguage(): Language {
-  return resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  return DEFAULT_LANGUAGE;
 }
 
 export function getLocale(): string {
-  return getLanguage() === "en" ? "en-US" : "ru-RU";
+  return "en-US";
 }
 
 export function setLanguage(language: Language) {

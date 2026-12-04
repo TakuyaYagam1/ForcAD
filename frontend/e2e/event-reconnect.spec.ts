@@ -110,3 +110,42 @@ test("reconnect requests cursor history only when the latest event has changed",
   await expect(page.getByText(next.title)).toBeVisible();
   expect(requests).toEqual([null, null, head.id]);
 });
+
+test("the public feed refreshes over HTTP without a WebSocket connection", async ({ page }) => {
+  await page.addInitScript(() => {
+    class UnavailableWebSocket extends EventTarget {
+      constructor() {
+        super();
+        queueMicrotask(() => {
+          this.dispatchEvent(new Event("error"));
+          this.dispatchEvent(new CloseEvent("close"));
+        });
+      }
+    }
+
+    Object.defineProperty(window, "WebSocket", {
+      value: UnavailableWebSocket
+    });
+  });
+  let eventRequests = 0;
+  await page.route("**/api/v1/client/events/", async (route) => {
+    eventRequests += 1;
+    await route.fulfill({
+      json: [{
+        id: "admin_message:0199f7c0-0000-7000-8000-000000000022",
+        kind: "admin_message",
+        created_at: "2026-01-01T12:00:00Z",
+        title: eventRequests === 1 ? "Available over HTTP" : "Received the next HTTP update",
+        markdown: "The public feed is updating.",
+      }],
+    });
+  });
+
+  await page.goto("/live?demo=0");
+  await expect(page.getByText("Available over HTTP", {
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByText("Received the next HTTP update", {
+    exact: true,
+  })).toBeVisible();
+});

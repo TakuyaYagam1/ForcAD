@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AdminNotificationProvider } from "@/shared/ui/admin-notification/AdminNotification";
 import { StatusesBar } from "@/features/view-scoreboard/ui/StatusesBar";
 import { AppShell } from "@/shared/ui/layout/AppShell";
+import { LoadingScreen } from "@/shared/ui/loading/LoadingScreen";
 
 const ScoreboardPage = lazy(() => {
   return import("@/pages/scoreboard/ui/ScoreboardPage")
@@ -115,11 +116,11 @@ function RouteFallback({ failed = false, standalone }: {
       </button>
     </section>
   ) : (
-    <div className="empty-state" role="status" aria-live="polite" aria-busy="true">
-      {t("loading")}
-    </div>
+    <LoadingScreen label={t("loading")} fullscreen={standalone} />
   );
-  return standalone ? <main id="main-content" className="site-main">{message}</main> : message;
+  return standalone ? (
+    <main id="main-content" className={failed ? "site-main" : undefined}>{message}</main>
+  ) : message;
 }
 
 class RouteErrorBoundary extends Component<

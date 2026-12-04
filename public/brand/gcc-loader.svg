@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 116" fill="none">
+  <style>
+    .base { opacity: 0.46; }
+
+    .highlight {
+      animation: loading-logo-scan 1.65s linear infinite;
+    }
+
+    @keyframes loading-logo-scan {
+      0% { clip-path: inset(0 100% 0 0); }
+      18% { clip-path: inset(0 76% 0 0); }
+      60% { clip-path: inset(0 0 0 76%); }
+      78%, 100% { clip-path: inset(0 0 0 100%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .base { opacity: 1; }
+      .highlight { display: none; animation: none; }
+    }
+  </style>
+  <defs>
+    <g id="mark">
+      <path d="M90 0H51A51 51 0 0 0 51 102H90V64H52A13 13 0 0 1 52 38H90Z" fill="#EDF2F6"/>
+      <path d="M100 14H139A51 51 0 0 1 139 116H100V80H138A13 13 0 0 0 138 54H100Z" fill="#E4FA48"/>
+    </g>
+  </defs>
+  <use class="base" href="#mark"/>
+  <use class="highlight" href="#mark"/>
+</svg>

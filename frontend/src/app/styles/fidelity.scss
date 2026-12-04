@@ -53,16 +53,6 @@ body {
   min-width: 30px;
 }
 
-.header-progress .round-tick {
-  height: 5px;
-}
-
-.header-progress .round-tick::after {
-  top: 1px;
-  width: 3px;
-  height: 3px;
-}
-
 .header-progress .round-head {
   width: 10px;
   height: 10px;
@@ -94,12 +84,6 @@ body {
     min-width: 0;
     max-width: 180px;
   }
-}
-.round-track {
-  justify-content: space-between;
-}
-.round-tick {
-  flex: 0 0 1px;
 }
 .stat-card:last-child {
   grid-column: auto;
@@ -609,14 +593,6 @@ body {
     height: 2px;
     background: linear-gradient(90deg, var(--brand-primary), var(--brand-accent));
     box-shadow: 0 0 12px rgb(var(--brand-primary-rgb) / 60%);
-  }
-  .round-tick {
-    height: 12px;
-    background: rgb(var(--brand-accent-rgb) / 44%);
-  }
-  .round-tick::after {
-    background: var(--brand-accent);
-    top: 4px;
   }
   .round-head {
     background: var(--brand-primary);

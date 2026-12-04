@@ -1,30 +1,4 @@
-export const announcementsRu = {
-  announcements: {
-    heading: "Опубликовать объявление",
-    description: "Составьте объявление и проверьте, как оно будет выглядеть перед публикацией.",
-    open: "Опубликовать объявление",
-    titleLabel: "Заголовок объявления",
-    titlePlaceholder: "Краткий заголовок",
-    titleHint: "До {{max}} символов.",
-    titleRequired: "Введите заголовок объявления.",
-    titleTooLong: "Заголовок объявления не может быть длиннее {{max}} символов.",
-    bodyLabel: "Текст объявления",
-    bodyPlaceholder: "Напишите сообщение для ленты событий.",
-    bodyHint: "До {{max}} символов.",
-    bodyRequired: "Введите текст объявления.",
-    bodyTooLong: "Текст объявления не может быть длиннее {{max}} символов.",
-    previewLabel: "Предпросмотр публикации",
-    previewHint: "Заголовок и текст будут показаны в публичной ленте как обычный текст. HTML и Markdown не обрабатываются.",
-    previewEmpty: "Введите заголовок или текст, чтобы увидеть предпросмотр.",
-    publish: "Опубликовать объявление",
-    publishing: "Публикуем...",
-    published: "Объявление опубликовано.",
-    publishFailed: "Не удалось опубликовать объявление. Текст сохранён. Проверьте текст и попробуйте ещё раз.",
-    publishUncertain: "Не удалось подтвердить публикацию. Проверьте ленту событий перед повторной отправкой: объявление могло уже появиться.",
-  },
-};
-
-export const announcementsEn: typeof announcementsRu = {
+export const announcementsEn = {
   announcements: {
     heading: "Publish announcement",
     description: "Compose an announcement and review how it will look before publishing.",

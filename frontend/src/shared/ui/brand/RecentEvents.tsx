@@ -1,4 +1,5 @@
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { brand } from "@/app/config/brand";
+import { ArrowRight, ArrowUpRight, Droplet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,18 +10,49 @@ import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { AnnouncementContent } from "./AnnouncementContent";
 import { TeamAvatar } from "./TeamAvatar";
 import { formatScore } from "@/shared/lib/formatScore";
+import {
+  resolveTeamFlagInfo,
+} from "@/shared/lib/teamCountry";
 import { getLocale } from "@/shared/i18n";
+
+function EventTeamBadge({
+  name,
+  logoPath,
+  flagUrl,
+  size = "inline",
+}: {
+  name: string;
+  logoPath?: string;
+  flagUrl?: string;
+  size?: "inline" | "compact";
+}) {
+  if (flagUrl) {
+    return (
+      <span
+        className={`event-flag-badge event-flag-badge--${size}`}
+        aria-hidden="true"
+      >
+        <img src={flagUrl} alt="" loading="lazy" />
+      </span>
+    );
+  }
+
+  return <TeamAvatar name={name} src={logoPath} size="small" />;
+}
 
 export function EventItem({
   event,
   compact = false,
+  isFirstBlood = false,
 }: {
   event: LiveEvent;
   compact?: boolean;
+  isFirstBlood?: boolean;
 }) {
   const { t } = useTranslation("common");
   const teams = useScoreboardStore((state) => state.teams);
   const timestamp = new Date(event.ts);
+
   if (event.kind === "admin_message") {
     return (
       <li className={`event-item event-item--announcement${compact ? " event-item--compact" : ""}`}>
@@ -42,8 +74,21 @@ export function EventItem({
 
   const attacker = teams?.find((team) => team.id === event.attackerId);
   const victim = teams?.find((team) => team.id === event.victimId);
+  const attackerFlag = resolveTeamFlagInfo(
+    attacker ?? {
+      name: event.attackerName,
+    },
+    brand.countryNames,
+  );
+  const victimFlag = resolveTeamFlagInfo(
+    victim ?? {
+      name: event.victimName,
+    },
+    brand.countryNames,
+  );
   const delta = event.delta;
   let roundSummary: string;
+
   if (event.captureRound === event.flagRound) {
     roundSummary = t("events.sameRound", {
       round: event.flagRound,
@@ -72,26 +117,28 @@ export function EventItem({
           <Link
             to={`/team/${event.attackerId}`}
             aria-label={t("team.linkLabel", {
-              name: event.attackerName
+              name: event.attackerName,
             })}
           >
-            <TeamAvatar
+            <EventTeamBadge
               name={event.attackerName}
-              src={attacker?.logo_path}
-              size="small"
+              logoPath={attacker?.logo_path}
+              flagUrl={attackerFlag?.url}
+              size="compact"
             />
           </Link>
-          <ArrowRight size={18} aria-label={t("events.capturedFrom")} />
+          <ArrowRight size={16} aria-label={t("events.capturedFrom")} />
           <Link
             to={`/team/${event.victimId}`}
             aria-label={t("team.linkLabel", {
-              name: event.victimName
+              name: event.victimName,
             })}
           >
-            <TeamAvatar
+            <EventTeamBadge
               name={event.victimName}
-              src={victim?.logo_path}
-              size="small"
+              logoPath={victim?.logo_path}
+              flagUrl={victimFlag?.url}
+              size="compact"
             />
           </Link>
         </div>
@@ -128,21 +175,42 @@ export function EventItem({
       <p className="event-sentence">
         {t("events.captureLead")}{" "}
         <Link className="event-team" to={`/team/${event.attackerId}`}>
-          <span aria-hidden="true"><TeamAvatar name={event.attackerName} src={attacker?.logo_path} size="small" /></span>
+          <EventTeamBadge
+            name={event.attackerName}
+            logoPath={attacker?.logo_path}
+            flagUrl={attackerFlag?.url}
+            size="inline"
+          />
           <span className="event-team-name">{event.attackerName}</span>
         </Link>{" "}
         {t("events.capturedFrom")}{" "}
         <Link className="event-team" to={`/team/${event.victimId}`}>
-          <span aria-hidden="true"><TeamAvatar name={event.victimName} src={victim?.logo_path} size="small" /></span>
+          <EventTeamBadge
+            name={event.victimName}
+            logoPath={victim?.logo_path}
+            flagUrl={victimFlag?.url}
+            size="inline"
+          />
           <span className="event-team-name">{event.victimName}</span>
         </Link>{" "}
         {t("events.onService")}{" "}
         <strong>{event.taskName}</strong>
+        {isFirstBlood && (
+          <span
+            className="event-first-blood-icon"
+            title={t("service.firstBlood")}
+            aria-label={t("service.firstBlood")}
+          >
+            <Droplet size={13} fill="currentColor" aria-hidden="true" />
+          </span>
+        )}
         {delta !== undefined && (
           <>
-            {" "}{t("events.earned")}{" "}
+            {" "}
+            {t("events.earned")}{" "}
             <span className={delta < 0 ? "event-points event-points--negative" : "event-points"}>
-              {delta >= 0 ? "+" : ""}{formatScore(delta)} FP
+              {delta >= 0 ? "+" : ""}
+              {formatScore(delta)} FP
             </span>
           </>
         )}

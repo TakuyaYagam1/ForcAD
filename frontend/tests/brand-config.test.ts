@@ -33,7 +33,9 @@ test("valid build-time brand values are trimmed and normalized", () => {
     }),
     {
       name: "Scoreboard",
+      subtitle: "",
       logo: "/brand/custom-mark.svg",
+      countryNames: false,
       primary: "#3879D8",
       accent: "#28A8A1",
     },
@@ -41,10 +43,10 @@ test("valid build-time brand values are trimmed and normalized", () => {
 });
 
 test("brand colors produce valid HSL tokens for Tailwind CSS variables", () => {
-  assert.equal(hslTriplet(DEFAULT_BRAND.primary), "220 82% 65%");
-  assert.equal(hslTriplet(DEFAULT_BRAND.accent), "177 53% 47%");
-  assert.equal(rgbTriplet(DEFAULT_BRAND.primary), "91 141 239");
-  assert.equal(rgbTriplet(DEFAULT_BRAND.accent), "56 183 176");
+  assert.equal(hslTriplet(DEFAULT_BRAND.primary), "67 95% 63%");
+  assert.equal(hslTriplet(DEFAULT_BRAND.accent), "231 89% 69%");
+  assert.equal(rgbTriplet(DEFAULT_BRAND.primary), "228 250 72");
+  assert.equal(rgbTriplet(DEFAULT_BRAND.accent), "105 126 246");
 });
 
 test("invalid colors and logo paths fall back to safe defaults", () => {
@@ -76,8 +78,8 @@ test("quoted branding colors from the Compose sample survive Vite dotenv parsing
       delete process.env[key];
     }
     const values = loadEnv("test", fixtureDirectory, "VITE_BRAND_");
-    assert.equal(values.VITE_BRAND_PRIMARY, "#5B8DEF");
-    assert.equal(values.VITE_BRAND_ACCENT, "#38B7B0");
+    assert.equal(values.VITE_BRAND_PRIMARY, "#E4FA48");
+    assert.equal(values.VITE_BRAND_ACCENT, "#697EF6");
   } finally {
     keys.forEach((key, index) => {
       if (previousValues[index] === undefined) {

@@ -153,7 +153,7 @@ function RoundHistory({
         </p>
       ) : !pages ? (
         readError || (
-          <p className="checker-round-state" role="status">
+          <p className="checker-round-state checker-round-state--loading" role="status">
             {t("service.loadingCheckerHistory")}
           </p>
         )
@@ -228,11 +228,13 @@ function RoundHistory({
                 return (
                   <Fragment key={snapshot.round}>
                     <tr
+                      data-status={statusMeta?.code}
                       className={`checker-round-entry${statusMeta ? " checker-round-entry--colored" : ""}`}
                       style={
                         statusMeta
                           ? {
                             backgroundColor: statusMeta.color,
+                            color: statusMeta.foreground,
                           }
                           : undefined
                       }

@@ -2,17 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/brand/forcad-mark.svg" />
+    <link rel="icon" href="__FORCAD_BRAND_LOGO__" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#07111b" />
+    <meta name="theme-color" content="#0D0A33" />
     <meta
       name="description"
-      content="ForcAD team standings, service statuses, and Attack-Defense results."
+      content="__FORCAD_BRAND_NAME__: team standings, service statuses, and Attack-Defense results."
     />
-    <title>ForcAD - team standings</title>
+    <title>__FORCAD_BRAND_NAME__ - team standings</title>
+    <link rel="stylesheet" href="/src/shared/ui/loading/loading-screen.css" />
     <link
       rel="preload"
-      href="/brand/fonts/Spectral-Regular.woff2"
+      href="/brand/fonts/BarlowCondensed-700.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/brand/fonts/SpaceGrotesk-700.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/brand/fonts/IBMPlexMono-500.woff2"
       as="font"
       type="font/woff2"
       crossorigin
@@ -26,7 +41,19 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="page-loader page-loader--fullscreen page-loader--boot">
+        <div class="page-loader__signal" role="status" aria-busy="true">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcset="__FORCAD_BRAND_LOGO__" />
+            <img class="page-loader__mark" src="__FORCAD_LOADING_LOGO__" width="190" height="116" alt="" />
+          </picture>
+          <div class="page-loader__body">
+            <p class="page-loader__label">Loading page…</p>
+          </div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

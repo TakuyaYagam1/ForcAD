@@ -12,7 +12,10 @@ class StaleScoreboardSnapshotError extends Error {
   }
 }
 
+const disconnectedRefreshIntervalMs = 6_000;
+
 export function useScoreboardInit() {
+  const connected = useScoreboardStore((state) => state.connected);
   return useQuery({
     queryKey: ["scoreboardInit"],
     queryFn: async ({ signal, client }) => {
@@ -51,6 +54,7 @@ export function useScoreboardInit() {
     retry: (failureCount, error) => {
       return !(error instanceof StaleScoreboardSnapshotError) && failureCount < 3;
     },
+    refetchInterval: connected ? false : disconnectedRefreshIntervalMs,
     staleTime: Infinity,
   });
 }

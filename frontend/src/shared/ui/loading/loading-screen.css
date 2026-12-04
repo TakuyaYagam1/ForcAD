@@ -1,0 +1,72 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.page-loader {
+  --loader-ink: var(--gcc-light, #edf2f6);
+  --loader-rail: var(--brand-accent, #697ef6);
+
+  display: grid;
+  min-block-size: min(56vh, 30rem);
+  place-items: center;
+  padding: clamp(24px, 6vw, 64px);
+  color: var(--loader-ink);
+}
+
+.page-loader--fullscreen {
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+  box-sizing: border-box;
+  background: var(--gcc-night, #0d0a33);
+}
+
+body:has(.page-loader--boot) {
+  margin: 0;
+  background: #0d0a33;
+}
+
+.page-loader__signal {
+  display: grid;
+  inline-size: min(100%, 30rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 4vw, 36px);
+}
+
+.page-loader__mark {
+  display: block;
+  inline-size: clamp(58px, 14vw, 108px);
+  block-size: auto;
+}
+
+.page-loader__body {
+  min-inline-size: 0;
+  padding-block: 0.3em;
+  padding-inline-start: clamp(16px, 4vw, 36px);
+  border-inline-start: 1px solid color-mix(in srgb, var(--loader-rail) 42%, transparent);
+}
+
+.page-loader__label {
+  margin: 0;
+  font: 700 clamp(24px, 6vw, 48px) / 0.96 "Barlow Condensed", "Arial Narrow", sans-serif;
+  letter-spacing: 0.015em;
+}
+
+.loading-logo--pulse {
+  animation: loading-logo-pulse 1.65s ease-in-out infinite;
+}
+
+@keyframes loading-logo-pulse {
+  0%, 100% { transform: scale(0.94); opacity: 0.72; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-logo--pulse {
+    animation: none;
+  }
+}

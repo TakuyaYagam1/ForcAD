@@ -150,6 +150,20 @@ export function usePageEntrance(pathname: string, navigationKey: string) {
           85,
           560,
         );
+
+        reveal(
+          "carousel",
+          ".service-viz-carousel",
+          380,
+          0,
+          420,
+          {
+            opacity: 0,
+          },
+          {
+            opacity: 1,
+          },
+        );
       }
     };
 

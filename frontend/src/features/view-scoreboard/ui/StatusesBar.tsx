@@ -49,7 +49,6 @@ export function StatusesBar() {
     return Date.now()
   });
   const progressRef = useRef<HTMLSpanElement>(null);
-  const headRef = useRef<HTMLSpanElement>(null);
   const tickReducedMotion = useRef<(() => void) | null>(null);
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -102,10 +101,8 @@ export function StatusesBar() {
     (roundWaiting || (elapsed !== null && roundTime !== null && elapsed >= roundTime));
   useLayoutEffect(() => {
     const progressElement = progressRef.current;
-    const headElement = headRef.current;
     if (
       !progressElement ||
-      !headElement ||
       startMs === null ||
       roundTime === null ||
       roundTime <= 0 ||
@@ -121,24 +118,11 @@ export function StatusesBar() {
       iterations: Infinity,
       easing: "linear",
     };
-    const animations = [
-      progressElement.animate([
-        {
-          transform: "translateY(-50%) scaleX(0)",
-        },
-        {
-          transform: "translateY(-50%) scaleX(1)",
-        },
-      ], timing),
-      headElement.animate([
-        {
-          translate: "0px 0px",
-        },
-        {
-          translate: "100cqw 0px",
-        },
-      ], timing),
-    ];
+    const animation = progressElement.animate([{
+      width: "0%"
+    }, {
+      width: "100%"
+    }], timing);
 
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const synchronize = () => {
@@ -151,13 +135,11 @@ export function StatusesBar() {
           currentRoundStart,
           pausedSeconds,
         ) % durationMs;
-      for (const animation of animations) {
-        animation.currentTime = cyclePositionMs;
-        if (phase === "paused" || motionPreference.matches) {
-          animation.pause();
-        } else {
-          animation.play();
-        }
+      animation.currentTime = cyclePositionMs;
+      if (phase === "paused" || motionPreference.matches) {
+        animation.pause();
+      } else {
+        animation.play();
       }
     };
     tickReducedMotion.current = () => {
@@ -177,9 +159,7 @@ export function StatusesBar() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionPreference.removeEventListener("change", synchronize);
-      for (const animation of animations) {
-        animation.cancel();
-      }
+      animation.cancel();
       tickReducedMotion.current = null;
     };
   }, [
@@ -201,26 +181,10 @@ export function StatusesBar() {
         aria-valuemax={100}
         aria-valuenow={timerSeconds === null ? undefined : Math.floor(progress)}
       >
-        {Array.from({
-          length: 18
-        }, (_, index) => {
-          return (
-            <i key={index} className="round-tick" />
-          )
-        })}
         {timerSeconds !== null && (
-          <>
-            <span
-              ref={progressRef}
-              className="round-track-progress"
-              aria-hidden="true"
-            />
-            <span
-              ref={headRef}
-              className="round-head"
-              aria-hidden="true"
-            />
-          </>
+          <span ref={progressRef} className="round-track-progress" aria-hidden="true">
+            <span className="round-head" />
+          </span>
         )}
       </div>
       <div className="round-timer">

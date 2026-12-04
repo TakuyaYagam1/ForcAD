@@ -90,6 +90,42 @@ async function markerX(page: Page) {
   return box!.x + box!.width / 2;
 }
 
+test("the fill and marker share the same position throughout the round and after resizing", async ({ page }) => {
+  await page.goto("/rules");
+  const fill = page.locator(".header-progress .round-track-progress");
+  await expect(fill.locator(".round-head")).toBeVisible();
+  await expect(page.locator(".header-progress .round-tick")).toHaveCount(0);
+
+  for (const width of [1440, 1920, 390]) {
+    await page.setViewportSize({
+      width,
+      height: 900,
+    });
+    const samples = await fill.evaluate((element) => {
+      const marker = element.querySelector(".round-head")!;
+      const track = element.parentElement!;
+      const [animation] = element.getAnimations();
+      const duration = Number(animation.effect!.getTiming().duration);
+      animation.pause();
+      return [0, 0.21, 0.77, 0.99].map((progress) => {
+        animation.currentTime = duration * progress;
+        const trackBox = track.getBoundingClientRect();
+        const markerBox = marker.getBoundingClientRect();
+        const center = markerBox.left + markerBox.width / 2;
+        return {
+          gapPx: Math.abs(center - element.getBoundingClientRect().right),
+          offsetPx: Math.abs(center - trackBox.left - trackBox.width * progress),
+        };
+      });
+    });
+
+    for (const { gapPx, offsetPx } of samples) {
+      expect(gapPx).toBeLessThan(1);
+      expect(offsetPx).toBeLessThan(1);
+    }
+  }
+});
+
 test("the public round timer keeps ticking across sections and team profiles", async ({ page }) => {
   await page.goto("/teams?demo=1");
   const header = page.getByRole("banner");
@@ -188,7 +224,7 @@ test("the marker resets at a round boundary and pauses, resumes, and reduces mot
     reducedMotion: "reduce",
   });
   await expect.poll(() => {
-    return page.locator(".header-progress .round-head").evaluate((element) => {
+    return page.locator(".header-progress .round-track-progress").evaluate((element) => {
       return element.getAnimations().map((animation) => {
         return animation.playState
       });
@@ -203,7 +239,7 @@ test("the marker resets at a round boundary and pauses, resumes, and reduces mot
     reducedMotion: "no-preference",
   });
   await expect.poll(() => {
-    return page.locator(".header-progress .round-head").evaluate((element) => {
+    return page.locator(".header-progress .round-track-progress").evaluate((element) => {
       return element.getAnimations().map((animation) => {
         return animation.playState
       });

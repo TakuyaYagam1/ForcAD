@@ -28,12 +28,14 @@ interface ServiceValue {
 export function ServiceCell({
   value,
   name,
+  teamName,
   children,
   firstBlood = false,
   motionEpoch = null,
 }: {
   value?: ServiceValue;
   name: string;
+  teamName?: string;
   children?: ReactNode;
   firstBlood?: boolean;
   motionEpoch?: number | null;
@@ -146,7 +148,7 @@ export function ServiceCell({
     (value?.stolen ?? 0) >= 1000 ||
     (value?.lost ?? 0) >= 1000;
   const cellLabel = t("service.ariaLabel", {
-    name,
+    name: teamName ? `${teamName}, ${name}` : name,
     description: meta?.description ?? t("service.waitingData"),
   });
   const firstBloodLabel = firstBlood ? t("service.firstBlood") : null;
@@ -154,9 +156,11 @@ export function ServiceCell({
     <button
       type="button"
       ref={cellRef}
+      data-status={meta?.code}
       className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}`}
       style={meta ? {
-        backgroundColor: meta.color
+        backgroundColor: meta.color,
+        color: meta.foreground,
       } : undefined}
       aria-label={firstBloodLabel ? `${cellLabel}. ${firstBloodLabel}` : cellLabel}
     >
@@ -185,7 +189,8 @@ export function ServiceCell({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="brand-dialog service-dialog">
-        <DialogHeader>
+        <DialogHeader className="service-dialog-header">
+          {teamName && <span className="service-dialog-team">{teamName}</span>}
           <DialogTitle>{name}</DialogTitle>
           <DialogDescription className="sr-only">
             {meta?.description ?? t("service.noData")}

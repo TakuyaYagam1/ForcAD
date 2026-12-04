@@ -43,8 +43,8 @@ test("demo roster is synthetic and lets the generic avatar fallback render", () 
   assert.equal(new Set(teams.map(({ ip }) => {
     return ip;
   })).size, teams.length);
-  assert.equal(teams[0].name, "Northstar");
-  assert.equal(teams[3].name, "Blue Circuit");
+  assert.equal(teams[0].name, "United Arab Emirates");
+  assert.equal(teams[3].name, "Bahrain");
   assert.equal(teams.every(({ logo_path }) => {
     return !logo_path
   }), true);

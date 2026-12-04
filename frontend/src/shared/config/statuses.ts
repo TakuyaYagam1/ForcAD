@@ -11,6 +11,7 @@ export interface ScoreboardStatusMeta {
   label: string;
   description?: string;
   color: string; // Hex color for the cell background
+  foreground: string; // High-contrast ink color for text on the cell background
   badgeClassName?: string; // Tailwind classes for the badge
 }
 
@@ -28,32 +29,37 @@ const statusDefinitions: StatusDefinition[] = [
   {
     code: STATUS_OK,
     label: "UP",
-    color: "#6be273",
-    badgeClassName: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+    color: "#E4FA48",
+    foreground: "#0D0A33",
+    badgeClassName: "bg-[#E4FA48]/20 text-[#E4FA48] border-[#E4FA48]/45",
   },
   {
     code: 102,
     label: "CORRUPT",
-    color: "#ffe066",
-    badgeClassName: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+    color: "#F59E0B",
+    foreground: "#0D0A33",
+    badgeClassName: "bg-amber-500/20 text-amber-300 border-amber-500/45",
   },
   {
     code: 103,
     label: "MUMBLE",
-    color: "#ff8c42",
-    badgeClassName: "bg-orange-500/15 text-orange-300 border-orange-500/40",
+    color: "#697EF6",
+    foreground: "#FFFFFF",
+    badgeClassName: "bg-[#697EF6]/25 text-[#C7D2FF] border-[#697EF6]/50",
   },
   {
     code: 104,
     label: "DOWN",
-    color: "#ff4554",
-    badgeClassName: "bg-red-500/15 text-red-300 border-red-500/40",
+    color: "#FF3355",
+    foreground: "#FFFFFF",
+    badgeClassName: "bg-[#FF3355]/20 text-[#FF8CA0] border-[#FF3355]/45",
   },
   {
     code: 110,
     label: "CHECK FAILED",
-    color: "#78b9e6",
-    badgeClassName: "bg-slate-500/15 text-slate-300 border-slate-500/40",
+    color: "#433F78",
+    foreground: "#EDF2F6",
+    badgeClassName: "bg-indigo-400/20 text-indigo-200 border-indigo-400/40",
   },
 ];
 

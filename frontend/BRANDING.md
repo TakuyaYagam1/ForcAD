@@ -1,36 +1,52 @@
-# Branding
+# GCC scoreboard configuration
 
-The first four settings in [the Compose sample](../deployment/docker/.env.example)
-control the frontend brand. From the repository root:
+## Countries and services
 
-```sh
-cp -n deployment/docker/.env.example deployment/docker/.env
-```
+For GCC, put only the public country name in the ForcAD team `name` field.
+Use `teams[].name` in the initial game YAML or pick a country in **Admin → Teams**
+after setup. Standings, profiles, events and the public API all use that field.
+Keep internal team names in the organizer's separate roster. Renaming a country
+keeps the team's ID, results, access and checker target.
 
-Edit the `VITE_BRAND_*` values in `deployment/docker/.env`. Compose passes them
-to the nginx image build; restarting an existing container does not change the
-brand. To rebuild and apply just the frontend:
+Leave `logo_path` blank to use the flag matching the country name. Names are
+exact, case-insensitive matches against the bundled country and territory
+catalog. For an explicit override, set a path such as `/brand/flags/np.svg`,
+or put a custom image in `public/teams/` and set
+`logo_path: /team-logos/delegation.svg`. Clear the override to have the flag
+follow country changes again. IP addresses and name substrings play no role
+in choosing a flag.
+
+Set service names and their inventory through the ForcAD service editor or
+the initial `tasks` config. The standings and profile use the same service
+IDs and current names from the public API. The monitor renders a procedural
+shape for every service, including when there are more than five.
+
+## Branding options
+
+Edit the public settings in [the Compose sample](../deployment/docker/.env.example)
+and copy them to `deployment/docker/.env`. They are passed to the nginx image
+build. Rebuild only the frontend to apply changes:
 
 ```sh
 ./control.sh compose up -d --no-deps --build nginx
 ```
 
-For `pnpm dev` without Docker, export only the `VITE_BRAND_*` values you want
-to override before starting Vite. Do not copy the deployment `.env` into `frontend/`.
+For `pnpm dev` without Docker, export the settings you want to override before
+starting Vite. These options are public and must never contain credentials.
 
 | Variable | Effect |
 | --- | --- |
 | `VITE_BRAND_NAME` | Name in the header, admin login, and browser title. |
-| `VITE_BRAND_LOGO` | Root-relative URL to an asset under repository `public/`, such as `/brand/forcad-mark.svg`. |
-| `VITE_BRAND_PRIMARY` | Main color. |
-| `VITE_BRAND_ACCENT` | Accent color. |
+| `VITE_BRAND_SUBTITLE` | Header subtitle. The GCC default is `Cybersecurity 2026`. |
+| `VITE_BRAND_LOGO` | Root-relative asset URL under `public/`. Used in the header, favicon, and loader. |
+| `VITE_BRAND_PRIMARY` | Main color, in `#RRGGBB` format. |
+| `VITE_BRAND_ACCENT` | Accent color, in `#RRGGBB` format. |
+| `VITE_COUNTRY_NAMES_AS_TEAMS` | Interpret public player names as countries and suggest country names in the team editor. Defaults to `true` for GCC. |
 
-Defaults in [brand.ts](src/app/config/brand.ts) are `ForcAD`,
-`/brand/forcad-mark.svg`, `#5B8DEF`, and `#38B7B0`. Colors must use `#RRGGBB`.
-The logo path must start with one `/` and cannot contain `.` or `..` path
-segments. Missing or invalid colors and logo paths use their defaults; a blank
-name uses `ForcAD`. Quote hex values in `.env` files because `#` starts a
-comment. These values are public and must not contain secrets.
+Defaults on the GCC branch are `GCC`, `/brand/gcc-mark.svg`, `#E4FA48`,
+and `#697EF6`. To use conventional team identities with this layout, set
+`VITE_COUNTRY_NAMES_AS_TEAMS=false`. For ForcAD branding, set the name to
+`ForcAD`, logo to `/brand/forcad-mark.svg`, primary to `#5B8DEF`, and accent to
+`#38B7B0`. Quote hex values in `.env` files because `#` starts a comment.
 
-Team images are served separately from `public/teams/` at `/team-logos/`; see
-the [team logo guide](../public/teams/README.md).
+See the [team logo guide](../public/teams/README.md) for supported formats.

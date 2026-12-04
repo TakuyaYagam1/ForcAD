@@ -53,16 +53,17 @@
   min-height: var(--podium-height);
   padding: 24px 22px 20px;
   gap: 0;
-  border-color: #29404d;
-  border-top: 2px solid var(--brand-primary);
-  border-radius: 10px;
-  background: #0a1926;
+  border: 1px solid rgb(105 126 246 / 26%);
+  border-radius: 16px;
+  background: var(--gcc-surface, #131043);
   text-align: center;
 }
 
 .teams-page .team-card--podium[data-rank="1"] {
   grid-column: 2;
   grid-row: 1;
+  border-color: rgb(var(--brand-primary-rgb) / 56%);
+  box-shadow: none;
 }
 
 .teams-page .team-card--podium[data-rank="2"] {
@@ -70,6 +71,7 @@
 
   grid-column: 1;
   grid-row: 1;
+  border-color: rgb(105 126 246 / 36%);
 }
 
 .teams-page .team-card--podium[data-rank="3"] {
@@ -77,12 +79,12 @@
 
   grid-column: 3;
   grid-row: 1;
+  border-color: rgb(105 126 246 / 26%);
 }
 
 .teams-page .team-card--podium:hover {
-  border-color: color-mix(in srgb, var(--brand-primary) 45%, #29404d);
-  border-top-color: var(--brand-primary);
-  background: #0d2030;
+  border-color: rgb(var(--brand-primary-rgb) / 56%);
+  background: var(--gcc-surface-hover, #1d195e);
 }
 
 .teams-page .team-podium-head {
@@ -95,9 +97,9 @@
 .teams-page .team-podium-head .team-avatar {
   width: 68px;
   height: 68px;
-  border-color: #355064;
+  border-color: rgb(105 126 246 / 36%);
   border-radius: 12px;
-  background: #07131e;
+  background: var(--gcc-night, #0d0a33);
 }
 
 .teams-page .team-podium-copy {
@@ -111,12 +113,12 @@
 .teams-page .team-podium-copy h2 {
   margin: 0 0 5px;
   color: var(--ivory);
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .teams-page .team-card .team-ip {
-  color: #a8b8c9;
-  font-size: 16px;
+  color: var(--soft);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
@@ -124,36 +126,45 @@
   order: -1;
   margin-bottom: 8px;
   color: var(--brand-primary);
-  font-family: system-ui, sans-serif;
-  font-size: 23px;
+  font-family: var(--font-display, "Barlow Condensed", "Inter Tight", sans-serif);
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.2;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.teams-page .team-card--podium[data-rank="2"] .team-podium-place {
+  color: #8b9dff;
+}
+
+.teams-page .team-card--podium[data-rank="3"] .team-podium-place {
+  color: #b4c0f8;
 }
 
 .teams-page .team-card--podium .team-card-bottom {
   margin-top: auto;
-  border-color: #28414a;
+  border-color: var(--line);
   text-align: left;
   gap: 12px;
 }
 
 .teams-page .team-card--podium .team-card-bottom small {
-  color: #a8b8c9;
+  color: var(--soft);
+  font-family: var(--font-mono, "IBM Plex Mono", monospace);
   font-size: 11px;
-  text-transform: none;
-  letter-spacing: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .teams-page .team-card--podium .score-value {
   color: var(--brand-primary);
   font-size: 30px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .teams-page .team-card--podium .text-link {
-  color: #a8b8c9;
+  color: var(--soft);
   font-size: 12px;
   gap: 4px;
 }
@@ -193,7 +204,7 @@
 
   .teams-page .team-card--podium {
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     grid-column: auto;
     grid-row: auto;
@@ -206,16 +217,6 @@
   .teams-page .team-card--podium[data-rank] {
     grid-column: auto;
     grid-row: auto;
-  }
-
-  .teams-page .team-podium-head {
-    grid-row: 1 / 3;
-    margin: 0;
-  }
-
-  .teams-page .team-podium-head .team-avatar {
-    width: 42px;
-    height: 42px;
   }
 
   .teams-page .team-podium-copy {

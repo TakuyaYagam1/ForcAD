@@ -15,34 +15,27 @@ function resolveImageSource(src?: string) {
   }
 }
 
-function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => {
-      return Array.from(part)[0] ?? ""
-    })
-    .join("")
-    .toLocaleUpperCase();
-}
-
 export function TeamAvatar({
   name,
   src,
   size = "normal",
+  showFallbackIcon = false,
 }: {
   name: string;
   src?: string;
   size?: "small" | "normal" | "large";
+  showFallbackIcon?: boolean;
 }) {
   const { t } = useTranslation("common");
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   // Relative team logos are hosted by the same ForcAD server as the API.
   const imageSrc = resolveImageSource(src);
   const showImage = Boolean(imageSrc && failedSrc !== imageSrc);
-  const initials = getInitials(name);
+
+  if (!showImage && !showFallbackIcon) {
+    return null;
+  }
+
   return (
     <span className={`team-avatar team-avatar--${size}`}>
       {showImage ? (
@@ -58,7 +51,7 @@ export function TeamAvatar({
         />
       ) : (
         <span aria-hidden="true">
-          {initials || <UsersRound size={17} strokeWidth={1.8} />}
+          <UsersRound size={17} strokeWidth={1.8} />
         </span>
       )}
     </span>

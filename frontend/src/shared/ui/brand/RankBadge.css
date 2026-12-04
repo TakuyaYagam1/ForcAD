@@ -1,13 +1,21 @@
 .rank-number.rank-badge {
   width: auto;
   height: auto;
-  color: #a8b8ca;
-  font-family: "Inter Tight", Arial, sans-serif;
+  color: #98a4cc;
+  font-family: var(--font-mono, "IBM Plex Mono", "Inter Tight", monospace);
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .rank-number.rank-badge.rank-number--1 {
-  color: var(--brand-primary);
+  color: var(--gcc-night, #0d0a33);
+}
+
+.rank-number.rank-badge.rank-number--2 {
+  color: #ffffff;
+}
+
+.rank-number.rank-badge.rank-number--3 {
+  color: #edf2f6;
 }

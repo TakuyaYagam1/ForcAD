@@ -49,6 +49,10 @@ The [Go formatter](../backend/tools/codestyle/README.md) splits parameter lists 
 
 From the repository root, `make -C frontend dev` starts Vite. Its `/api` and `/api/v1/events/ws` proxies use `FORCAD_BACKEND_URL`, defaulting to `http://127.0.0.1:8080`. To use the in-memory API fixture, run `pnpm --dir frontend dev:demo`; its demo login is `demo` / `demo`. See the [frontend source](../frontend/) and [theme settings](../frontend/BRANDING.md).
 
+For a rehearsal on the real engine, start a practice match from the running ForcAD admin panel and use the scoreboard served by its Nginx. Build that frontend image with `FORCAD_FRONTEND_MODE=live` as a Docker build argument to prevent the browser from selecting in-memory demo data. For local frontend editing against the same match, set `FORCAD_BACKEND_URL` to the ForcAD origin and run `pnpm --dir frontend exec vite --mode live`.
+
+The public standings, team directory and team profiles use the same validated active-round data. The admin scoreboard continues to display published rounds. If the event socket disconnects, the public board refreshes published results and recent events over HTTP while the socket reconnects.
+
 The demo has 20 ranked teams and one unranked test target on the Teams page.
 Each of the five services has a First Blood in both the scoreboard and the pinned events.
 

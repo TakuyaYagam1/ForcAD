@@ -1,11 +1,7 @@
 import { fetchScoreboardConfig } from "@/entities/scoreboard/api/config";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { useFirstBlood } from "@/entities/live-scoreboard/api";
-import {
-  applyLiveScoreboardFrame,
-  selectVisibleLiveScoreboardFrame,
-  useCurrentScoreboardStore,
-} from "@/entities/live-scoreboard/model/current";
+import { useScoreboardStandings } from "@/entities/live-scoreboard/model/useScoreboardStandings";
 import {
   ScoreboardTable,
   type ScoreboardTask,
@@ -13,6 +9,7 @@ import {
   type ScoreboardTeamTask,
 } from "@/features/view-scoreboard/ui/ScoreboardTable";
 import { SCOREBOARD_STATUSES } from "@/shared/config/statuses";
+import { LoadingScreen } from "@/shared/ui/loading/LoadingScreen";
 import { useQuery } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -61,15 +58,12 @@ export function ScoreboardWidget({
   toolbarActions,
 }: ScoreboardWidgetProps) {
   const { t } = useTranslation("public");
-  const teams = useScoreboardStore((state) => {
-    return state.teams ?? emptyScoreboardItems
-  });
+  const standings = useScoreboardStandings(!admin);
+  const teams = standings.teams ?? emptyScoreboardItems;
   const tasks = useScoreboardStore((state) => {
     return state.tasks ?? emptyScoreboardItems
   });
-  const teamTasks = useScoreboardStore((state) => {
-    return state.teamTasks ?? emptyScoreboardItems
-  });
+  const teamTasks = standings.teamTasks ?? emptyScoreboardItems;
   const firstBlood = useFirstBlood(admin);
   const firstBloodWinners = useMemo(() => {
     return new Map(firstBlood?.map(({ taskId, attackerId }) => {
@@ -77,17 +71,6 @@ export function ScoreboardWidget({
     }));
   }, [firstBlood]);
 
-  const liveFrame = useCurrentScoreboardStore((state) => {
-    return admin ? null : selectVisibleLiveScoreboardFrame(state)
-  });
-  const tableData = useMemo(() => {
-    return liveFrame
-      ? applyLiveScoreboardFrame(teams, teamTasks, liveFrame)
-      : {
-        teams,
-        teamTasks,
-      }
-  }, [liveFrame, teamTasks, teams]);
   const error = useScoreboardStore((state) => {
     return state.error
   });
@@ -175,9 +158,11 @@ export function ScoreboardWidget({
             return (
               <span
                 key={status.code}
+                data-status={status.code}
                 title={status.description}
                 style={{
-                  backgroundColor: status.color
+                  backgroundColor: status.color,
+                  color: status.foreground,
                 }}
               >
                 {status.label}
@@ -189,15 +174,19 @@ export function ScoreboardWidget({
       </div>
 
       <div ref={tableRef} className="scoreboard-reveal">
-        <ScoreboardTable
-          teams={tableData.teams as ScoreboardTeam[]}
-          tasks={tasks as ScoreboardTask[]}
-          teamTasks={tableData.teamTasks as ScoreboardTeamTask[]}
-          firstBloodWinners={firstBloodWinners}
-          onTeamClick={onTeamClick}
-          onTaskClick={onTaskClick}
-          admin={admin}
-        />
+        {!admin && standings.teams === null && !error ? (
+          <LoadingScreen label={t("scoreboard.loading")} />
+        ) : (
+          <ScoreboardTable
+            teams={teams as ScoreboardTeam[]}
+            tasks={tasks as ScoreboardTask[]}
+            teamTasks={teamTasks as ScoreboardTeamTask[]}
+            firstBloodWinners={firstBloodWinners}
+            onTeamClick={onTeamClick}
+            onTaskClick={onTaskClick}
+            admin={admin}
+          />
+        )}
       </div>
 
     </div>

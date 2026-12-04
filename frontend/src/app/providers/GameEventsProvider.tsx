@@ -131,6 +131,9 @@ export function GameEventsProvider({ children }: {
     }
 
     useCurrentScoreboardStore.getState().noteSnapshotGeneration(snapshotGeneration);
+    if (!useScoreboardStore.getState().connected) {
+      useScoreboardStore.getState().setError("connectionLost");
+    }
   }, [queryClient, scoreboard.data]);
 
   useEffect(() => {

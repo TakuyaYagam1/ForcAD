@@ -1,10 +1,15 @@
+import { brand } from "@/app/config/brand";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { ServiceCheckerSummary } from "@/features/view-checker-status/ui/ServiceCheckerSummary";
+import {
+  resolveTeamFlagInfo,
+} from "@/shared/lib/teamCountry";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
 import { RankBadge } from "@/shared/ui/brand/RankBadge";
 import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { ServiceCell } from "@/shared/ui/brand/ServiceCell";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
+import { WavingFlagAvatar } from "@/shared/ui/brand/WavingFlagAvatar";
 import { useTranslation } from "react-i18next";
 import { useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -152,6 +157,9 @@ export function ScoreboardTable({
           <ScoreboardRows teams={teams} motionEpoch={motionEpoch}>
             {teams.map((team, index) => {
               const rank = index + 1;
+              const flagInfo = !admin
+                ? resolveTeamFlagInfo(team, brand.countryNames)
+                : null;
               return (
                 <tr
                   key={team.id}
@@ -174,7 +182,14 @@ export function ScoreboardTable({
                       }
                       }
                     >
-                      <TeamAvatar name={team.name} src={team.logo_path} />
+                      {!admin && flagInfo ? (
+                        <WavingFlagAvatar
+                          src={flagInfo.url}
+                          phase={index * 0.85 + 0.4}
+                        />
+                      ) : (
+                        <TeamAvatar name={team.name} src={team.logo_path} />
+                      )}
                       <span>
                         <span className="team-name">{team.name}</span>
                         <span className="team-ip">{team.ip}</span>
@@ -204,7 +219,8 @@ export function ScoreboardTable({
                               }
                               : value
                           }
-                          name={`${team.name} · ${task.name}`}
+                          teamName={team.name}
+                          name={task.name}
                         >
                           <ServiceCheckerSummary teamId={team.id} taskId={task.id} />
                         </ServiceCell>

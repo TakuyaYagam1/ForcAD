@@ -1,32 +1,4 @@
-export const checkerOverviewRu = {
-  title: "Состояние чекеров по командам",
-  loading: "Загружаем обзор чекеров...",
-  error: "Не удалось загрузить обзор чекеров.",
-  retry: "Повторить",
-  noServices: "Нет активных сервисов.",
-  noTeams: "Нет активных команд.",
-  noRounds: "Завершённых раундов пока нет.",
-  roundsDescription:
-    "Показаны только завершённые раунды текущей игры. Открытый раунд не отмечается как отсутствующий.",
-  round: "Раунд {{round}}",
-  tableLabel: "Результаты чекеров по командам и раундам",
-  states: {
-    down: "DOWN",
-    up: "UP",
-    problem: "Проблема",
-    timed_out: "Таймаут",
-    pending: "Выполняется",
-    no_result: "Нет результата",
-    no_telemetry: "Нет данных",
-  },
-  putCoverage: "Успешные PUT",
-  coverageCount: "{{successful}} из {{total}} команд",
-  noCoverage: "Нет данных",
-  cell: "{{team}}, раунд {{round}}: {{state}}",
-  successfulPut: "Есть успешный PUT",
-};
-
-export const checkerOverviewEn: typeof checkerOverviewRu = {
+export const checkerOverviewEn = {
   title: "Checker status by team",
   loading: "Loading checker overview...",
   error: "Could not load the checker overview.",

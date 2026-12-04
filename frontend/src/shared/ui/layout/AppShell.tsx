@@ -5,7 +5,6 @@ import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { usePageEntrance } from "@/shared/lib/usePageEntrance";
 import { gameStatusLabel } from "@/shared/lib/gameStatus";
 import { brand } from "@/app/config/brand";
-import { LanguageSwitch } from "./LanguageSwitch";
 
 export function AppShell({ children, headerActions, headerProgress, headerNavigation, showNavigation = true }: {
   children: ReactNode;
@@ -70,7 +69,12 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
               })}
             >
               <BrandLogo />
-              <span>{brand.name}</span>
+              <span className="brand-lockup__text">
+                <span className="brand-lockup__name">{brand.name}</span>
+                {brand.subtitle && (
+                  <small className="brand-lockup__sub">{brand.subtitle}</small>
+                )}
+              </span>
             </Link>
             {showPublicNavigation && (
               <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
@@ -99,7 +103,6 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
               </span>
             </div>
             {headerActions}
-            <LanguageSwitch />
           </div>
         </div>
       </header>
@@ -123,38 +126,7 @@ function BrandLogo() {
   const [imageFailed, setImageFailed] = useState(false);
 
   if (imageFailed) {
-    return (
-      <svg
-        className="brand-mark-fallback"
-        viewBox="0 0 48 48"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <rect
-          x="4"
-          y="4"
-          width="40"
-          height="40"
-          rx="11"
-          stroke="var(--brand-primary)"
-          strokeOpacity=".42"
-        />
-        <path
-          d="M17 34V14h16M17 23h12"
-          stroke="var(--brand-primary)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M31 29v5"
-          stroke="var(--brand-accent)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
+    return null;
   }
 
   return <img src={brand.logo} alt="" onError={() => {

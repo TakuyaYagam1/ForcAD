@@ -1,68 +1,8 @@
 import { i18n } from "../../shared/i18n/index.ts";
 
-export interface BrandConfig {
-  name: string;
-  logo: string;
-  primary: string;
-  accent: string;
-}
+import { createBrandConfig, type BrandEnvironment } from "./brandSettings.ts";
 
-export interface BrandEnvironment {
-  VITE_BRAND_NAME?: string;
-  VITE_BRAND_LOGO?: string;
-  VITE_BRAND_PRIMARY?: string;
-  VITE_BRAND_ACCENT?: string;
-}
-
-export const DEFAULT_BRAND: BrandConfig = {
-  name: "ForcAD",
-  logo: "/brand/forcad-mark.svg",
-  primary: "#5B8DEF",
-  accent: "#38B7B0",
-};
-
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-const LOCAL_LOGO_PATH = /^\/(?!\/)[a-z0-9._/-]+$/i;
-
-function valueOrDefault(value: string | undefined, fallback: string): string {
-  const trimmed = value?.trim();
-  return trimmed || fallback;
-}
-
-function colorOrDefault(value: string | undefined, fallback: string): string {
-  const trimmed = value?.trim();
-  return trimmed && HEX_COLOR.test(trimmed) ? trimmed.toUpperCase() : fallback;
-}
-
-function logoOrDefault(value: string | undefined): string {
-  const trimmed = value?.trim();
-  if (!trimmed || !LOCAL_LOGO_PATH.test(trimmed)) {
-    return DEFAULT_BRAND.logo;
-  }
-
-  if (trimmed.split("/").some((part) => {
-    return part === "." || part === ".."
-  })) {
-    return DEFAULT_BRAND.logo;
-  }
-
-  return trimmed;
-}
-
-export function createBrandConfig(environment: BrandEnvironment): BrandConfig {
-  return {
-    name: valueOrDefault(environment.VITE_BRAND_NAME, DEFAULT_BRAND.name),
-    logo: logoOrDefault(environment.VITE_BRAND_LOGO),
-    primary: colorOrDefault(
-      environment.VITE_BRAND_PRIMARY,
-      DEFAULT_BRAND.primary,
-    ),
-    accent: colorOrDefault(
-      environment.VITE_BRAND_ACCENT,
-      DEFAULT_BRAND.accent,
-    ),
-  };
-}
+export { brandLoadingLogo, createBrandConfig, DEFAULT_BRAND } from "./brandSettings.ts";
 
 function toRgb(color: string): [number, number, number] {
   return [1, 3, 5].map((offset) => {

@@ -56,12 +56,8 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
       },
 
       pushNotification: (payload) => {
-        const {
-          generation: currentGeneration,
-          teams,
-          tasks,
-        } = useScoreboardStore.getState();
-        if (payload.generation !== currentGeneration) {
+        const { generation, resetPending, teams, tasks } = useScoreboardStore.getState();
+        if (resetPending || payload.generation !== generation) {
           return;
         }
 

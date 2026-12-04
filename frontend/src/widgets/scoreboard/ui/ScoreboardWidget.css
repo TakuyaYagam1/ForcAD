@@ -28,6 +28,10 @@
 
 .scoreboard-page .scoreboard-table th.team-column {
   text-align: left !important;
+  padding-left: 14px;
+}
+
+.scoreboard-page--admin .scoreboard-table th.team-column {
   padding-left: 72px;
 }
 
@@ -187,18 +191,18 @@
 
 
   .scoreboard-page--compact .scoreboard-toolbar {
-    min-height: 44px;
-    padding: 8px 0;
+    min-height: 0;
+    padding: 5px 0;
   }
 
   .scoreboard-page--compact .status-legend {
-    gap: 8px;
+    gap: 6px;
   }
 
   .scoreboard-page--compact .status-legend span {
-    min-width: 96px;
-    min-height: 30px;
-    font-size: var(--scoreboard-label-size);
+    min-width: 82px;
+    min-height: 22px;
+    font-size: 12px;
   }
 
   .scoreboard-page--compact .scoreboard-table {
@@ -228,7 +232,7 @@
   }
 
   .scoreboard-page--compact .scoreboard-table th.team-column {
-    padding-left: 64px;
+    padding-left: 14px;
   }
 
   .scoreboard-page--compact .team-identity {
@@ -467,7 +471,7 @@
   }
 }
 
-@container (max-width: 225px) {
+@container (max-width: 165px) {
   .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
     right: var(--first-blood-center);
   }

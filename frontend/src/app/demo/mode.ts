@@ -1,6 +1,10 @@
 const STORAGE_KEY = "forcad-demo-mode";
 
 function readDemoMode() {
+  if (import.meta.env.MODE === "live") {
+    return false;
+  }
+
   const requested = new URLSearchParams(window.location.search).get("demo");
   if (requested === "1" || requested === "0") {
     try {

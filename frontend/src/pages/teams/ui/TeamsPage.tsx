@@ -1,53 +1,79 @@
-import type { ScoreboardTeam } from "@/entities/scoreboard/model/store";
-import { useScoreboardStore } from "@/entities/scoreboard/model/store";
+import { brand } from "@/app/config/brand";
+import { useScoreboardStandings } from "@/entities/live-scoreboard/model/useScoreboardStandings";
+import { useScoreboardStore, type ScoreboardTeam } from "@/entities/scoreboard/model/store";
+import {
+  resolveTeamFlagInfo,
+  type TeamFlagInfo,
+} from "@/shared/lib/teamCountry";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
 import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
+import { WavingSilkFlag } from "@/shared/ui/brand/WavingSilkFlag";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatScore } from "@/shared/lib/formatScore";
 import { useRef } from "react";
 import { Link } from "react-router-dom";
+import { TeamRankMotion } from "./TeamRankMotion";
 import "./TeamsPage.css";
 
-function TeamCard({ team, rank }: {
+function TeamCard({
+  team,
+  rank,
+  flagInfo,
+}: {
   team: ScoreboardTeam;
-  rank: number
+  rank: number;
+  flagInfo: TeamFlagInfo | null;
 }) {
   const { t } = useTranslation("public");
   const podium = rank >= 1 && rank <= 3;
   const formattedRank = formatScore(rank);
+  const cardClasses = [
+    "team-card",
+    podium ? "team-card--podium" : "",
+    flagInfo ? "team-card--has-flag" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <Link
       to={`/team/${team.id}`}
-      className={`team-card ${podium ? "team-card--podium" : ""}`}
+      className={cardClasses}
+      data-team-id={team.id}
       data-rank={rank}
     >
+      {flagInfo && (
+        <WavingSilkFlag
+          src={flagInfo.url}
+          variant="card"
+          phase={Number.parseInt(team.id.slice(-4), 16) / 0x10000 * 2 * Math.PI}
+          tilt={-0.08}
+          className="team-card-flag"
+        />
+      )}
+
       {podium ? (
-        <>
-          <div className="team-podium-head">
-            <TeamAvatar name={team.name} src={team.logo_path} />
-          </div>
-          <div className="team-podium-copy">
-            <h2>{team.name}</h2>
-            <span className="team-ip">{team.ip}</span>
-            <span className="team-podium-place">
-              {t("teams.podiumPlace", {
-                rank: formattedRank
-              })}
-            </span>
-          </div>
-        </>
+        <div className="team-podium-copy">
+          {!flagInfo && <TeamAvatar name={team.name} src={team.logo_path} />}
+          <h2>{team.name}</h2>
+          <span className="team-ip">{team.ip}</span>
+          <span className="team-podium-place">
+            {t("teams.podiumPlace", {
+              rank: formattedRank,
+            })}
+          </span>
+        </div>
       ) : (
         <>
           <span className="team-card-place">
             {t("teams.podiumPlace", {
-              rank: formattedRank
+              rank: formattedRank,
             })}
           </span>
           <div className="team-card-top">
-            <TeamAvatar name={team.name} src={team.logo_path} />
+            {!flagInfo && <TeamAvatar name={team.name} src={team.logo_path} />}
             <div>
               <h2>{team.name}</h2>
               <span className="team-ip">{team.ip}</span>
@@ -72,48 +98,22 @@ function TeamCard({ team, rank }: {
 export function TeamsPage() {
   const { t } = useTranslation("public");
   const leadersRef = useRef<HTMLElement>(null);
-  const teams = useScoreboardStore((state) => {
-    return state.teams
-  }) ?? [];
-  const npcTeams = useScoreboardStore((state) => {
-    return state.npcTeams
-  });
-  const ranked = teams.map((team, index) => {
+  const { teams } = useScoreboardStandings();
+  const generation = useScoreboardStore((state) => state.generation);
+  const ranked = (teams ?? []).map((team, index) => {
     return {
       team,
-      rank: index + 1
-    }
+      rank: index + 1,
+      flagInfo: resolveTeamFlagInfo(team, brand.countryNames),
+    };
   });
   const leaders = ranked.slice(0, 3);
   const others = ranked.slice(3);
   useViewportAnimations(leadersRef, leaders.length > 0);
 
   return (
-    <div className="teams-page">
+    <TeamRankMotion teams={teams} generation={generation}>
       <h1 className="sr-only">{t("teams.leaders")}</h1>
-      {npcTeams.length > 0 && (
-        <section className="teams-test-target" aria-label={t("teams.testTarget")}>
-          <div className="section-heading">
-            <h2>{t("teams.testTarget")}</h2>
-            <p>{t("teams.testTargetDescription")}</p>
-          </div>
-          <div className="teams-grid">
-            {npcTeams.map((team) => {
-              return (
-                <article className="team-card" key={team.id}>
-                  <div className="team-card-top">
-                    <TeamAvatar name={team.name} src={team.logo_path} />
-                    <div>
-                      <h2>{team.name}</h2>
-                      <span className="team-ip">{team.ip}</span>
-                    </div>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-      )}
       {ranked.length ? (
         <>
           {leaders.length > 0 && (
@@ -124,10 +124,15 @@ export function TeamsPage() {
               aria-label={t("teams.leaders")}
             >
               <div className="teams-podium">
-                {leaders.map(({ team, rank }) => {
+                {leaders.map(({ team, rank, flagInfo }) => {
                   return (
-                    <TeamCard key={team.id} team={team} rank={rank} />
-                  )
+                    <TeamCard
+                      key={team.id}
+                      team={team}
+                      rank={rank}
+                      flagInfo={flagInfo}
+                    />
+                  );
                 })}
               </div>
             </section>
@@ -144,10 +149,15 @@ export function TeamsPage() {
                 </div>
               )}
               <div className="teams-grid">
-                {others.map(({ team, rank }) => {
+                {others.map(({ team, rank, flagInfo }) => {
                   return (
-                    <TeamCard key={team.id} team={team} rank={rank} />
-                  )
+                    <TeamCard
+                      key={team.id}
+                      team={team}
+                      rank={rank}
+                      flagInfo={flagInfo}
+                    />
+                  );
                 })}
               </div>
             </section>
@@ -159,6 +169,6 @@ export function TeamsPage() {
           <p>{t("teams.waitingDescription")}</p>
         </div>
       )}
-    </div>
+    </TeamRankMotion>
   );
 }

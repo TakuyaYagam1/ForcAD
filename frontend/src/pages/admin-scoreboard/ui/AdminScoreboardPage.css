@@ -44,12 +44,12 @@
 
 .admin-round-rollback__select {
   color-scheme: dark;
-  background-color: #101f2e;
+  background-color: var(--panel, #131043);
   color: var(--ivory);
 }
 
 .admin-round-rollback__select option {
-  background-color: #101f2e;
+  background-color: var(--panel, #131043);
   color: var(--ivory);
 }
 

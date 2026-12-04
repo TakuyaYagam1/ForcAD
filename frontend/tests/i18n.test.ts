@@ -14,62 +14,46 @@ function entries(value: object, path = ""): Array<[string, string]> {
   });
 }
 
-test("RU and EN cover the same messages and interpolation variables", () => {
+test("All English translation namespaces contain non-empty strings", () => {
   for (const namespace of ["common", "public", "admin", "shell"] as const) {
-    const ru = new Map(entries(resources.ru[namespace]));
-    const en = new Map(entries(resources.en[namespace]));
-    assert.deepEqual([...ru.keys()].sort(), [...en.keys()].sort(), namespace);
-    for (const [key, text] of ru) {
-      const variables = (value: string) => {
-        return [...value.matchAll(/\{\{([^}]+)\}\}/g)]
-          .map((match) => {
-            return match[1]
-          }).sort()
-      };
-      assert.deepEqual(variables(text), variables(en.get(key)!), `${namespace}:${key}`);
-      assert.ok(en.get(key)?.trim(), `${namespace}:${key} is empty`);
+    const en = entries(resources.en[namespace]);
+    assert.ok(en.length > 0, `${namespace} should not be empty`);
+    for (const [key, text] of en) {
+      assert.ok(text.trim(), `${namespace}:${key} is empty`);
     }
   }
 });
 
-test("English is the default and Russian remains a supported preference", async () => {
+test("Interface is English-only regardless of saved preference", async () => {
   assert.equal(resolveLanguage(null), "en");
   assert.equal(resolveLanguage("de"), "en");
-  assert.equal(resolveLanguage("ru"), "ru");
+  assert.equal(resolveLanguage("ru"), "en");
   assert.equal(getLanguage(), "en");
   const status = STATUS_META_BY_CODE[101];
 
-  try {
-    await setLanguage("en");
-    assert.equal(getLanguage(), "en");
-    assert.equal(getLocale(), "en-US");
-    assert.equal(formatScore(1234.5), "1,234.5");
-    assert.equal(gameStatusLabel("paused"), "Game paused");
-    assert.deepEqual(SCOREBOARD_STATUSES.map(({ label }) => {
-      return label
-    }), ["UP", "CORRUPT", "MUMBLE", "DOWN", "CHECK FAILED"]);
-    assert.equal(status.description, "Service is operating normally (UP)");
-    assert.equal(formatTeamValidationIssue({
-      kind: "ip"
-    }), "Enter a valid IPv4 or IPv6 address.");
-    assert.equal(i18n.t("public:scoreboard.teamCount", {
+  await setLanguage("en");
+  assert.equal(getLanguage(), "en");
+  assert.equal(getLocale(), "en-US");
+  assert.equal(formatScore(1234.5), "1,234.5");
+  assert.equal(gameStatusLabel("paused"), "Game paused");
+  assert.deepEqual(
+    SCOREBOARD_STATUSES.map(({ label }) => {
+      return label;
+    }),
+    ["UP", "CORRUPT", "MUMBLE", "DOWN", "CHECK FAILED"],
+  );
+  assert.equal(status.description, "Service is operating normally (UP)");
+  assert.equal(
+    formatTeamValidationIssue({
+      kind: "ip",
+    }),
+    "Enter a valid IPv4 or IPv6 address.",
+  );
+  assert.equal(
+    i18n.t("public:scoreboard.teamCount", {
       count: 2,
-      formattedCount: "2"
-    }), "2 teams");
-    await setLanguage("ru");
-    assert.equal(getLocale(), "ru-RU");
-    assert.match(formatScore(1234.5), /^1\s234,5$/);
-    assert.deepEqual(SCOREBOARD_STATUSES.map(({ label }) => {
-      return label
-    }), ["UP", "CORRUPT", "MUMBLE", "DOWN", "CHECK FAILED"]);
-    assert.equal(status.description, "Сервис работает штатно (UP)");
-    for (const [count, word] of [[1, "команда"], [2, "команды"], [5, "команд"], [21, "команда"]] as const) {
-      assert.equal(i18n.t("public:scoreboard.teamCount", {
-        count,
-        formattedCount: String(count)
-      }), `${count} ${word}`);
-    }
-  } finally {
-    await setLanguage("en");
-  }
+      formattedCount: "2",
+    }),
+    "2 teams",
+  );
 });

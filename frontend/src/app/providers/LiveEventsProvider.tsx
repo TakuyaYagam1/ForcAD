@@ -15,6 +15,7 @@ import {
 
 const eventPageSize = 100;
 const maximumCatchUpPages = 10;
+const feedRetryIntervalMs = 6_000;
 
 async function getEventPage(signal: AbortSignal, after?: string): Promise<PublicEventRecord[] | null> {
   try {
@@ -62,6 +63,10 @@ export function LiveEventsProvider({ children }: {
 
     const syncFeed = async () => {
       feedRequest?.abort();
+      if (useScoreboardStore.getState().resetPending) {
+        return;
+      }
+
       const request = new AbortController();
       feedRequest = request;
       const { signal } = request;
@@ -114,6 +119,9 @@ export function LiveEventsProvider({ children }: {
       } finally {
         if (feedRequest === request) {
           feedRequest = undefined;
+          if (!signal.aborted && !socket.connected) {
+            useLiveScoreboardStore.getState().setError("connectionLost");
+          }
         }
       }
     };
@@ -123,8 +131,11 @@ export function LiveEventsProvider({ children }: {
       void syncFeed();
     };
     const onError = () => {
-      feedRequest?.abort();
       useLiveScoreboardStore.getState().setError("connectionLost");
+    };
+    const onDisconnect = () => {
+      feedRequest?.abort();
+      onError();
     };
     const onEvent = ({ data }: FlagStolenEventPayloadOutput) => {
       useLiveScoreboardStore.getState().pushNotification(data);
@@ -142,7 +153,7 @@ export function LiveEventsProvider({ children }: {
     };
 
     socket.on("connect", onReady);
-    socket.on("disconnect", onError);
+    socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onError);
     socket.on("flag_stolen", onEvent);
     socket.on("live_scoreboard", onLiveScoreboard);
@@ -151,17 +162,28 @@ export function LiveEventsProvider({ children }: {
       onReady();
     }
 
+    const feedRetryTimer = window.setInterval(() => {
+      if (!feedRequest && (!socket.connected || useLiveScoreboardStore.getState().error)) {
+        void syncFeed();
+      }
+    }, feedRetryIntervalMs);
     const unsubscribeScoreboard = useScoreboardStore.subscribe((state, previous) => {
       updateCurrentScoreboard();
-      if (state.generation !== previous.generation && socket.connected) {
-        void syncFeed();
+      if (state.generation !== previous.generation || state.resetPending !== previous.resetPending) {
+        feedRequest?.abort();
+        if (state.resetPending) {
+          useLiveScoreboardStore.getState().clear();
+        } else {
+          void syncFeed();
+        }
       }
     });
     return () => {
+      window.clearInterval(feedRetryTimer);
       feedRequest?.abort();
       unsubscribeScoreboard();
       socket.off("connect", onReady);
-      socket.off("disconnect", onError);
+      socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onError);
       socket.off("flag_stolen", onEvent);
       socket.off("live_scoreboard", onLiveScoreboard);

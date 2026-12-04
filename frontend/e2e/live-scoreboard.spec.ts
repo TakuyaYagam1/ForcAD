@@ -145,7 +145,7 @@ const liveEvent = {
   timestamp: "2026-10-11T12:00:00Z",
 };
 
-test("live frames update only the public current table and survive a cached reconnect replay", async ({ page }) => {
+test("live frames update public standings and profiles and survive a cached reconnect replay", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",
   });
@@ -279,9 +279,98 @@ test("live frames update only the public current table and survive a cached reco
     name: "Second Team",
     exact: true,
   })).toBeVisible();
-  await expect(page.locator(".history-table tbody tr").first().locator(".total-column")).toHaveText("250");
-  expect(historyRequests).toEqual([`/api/v1/client/teams/${secondTeamId}/`]);
+  await expect(page.locator(".stats-grid")).toContainText("2,000");
+  const profileCell = page.locator(".services-grid .service-cell");
+  await expect(profileCell).toHaveAttribute("aria-label", /MUMBLE/);
+  await expect(profileCell.locator(".service-metric").nth(2).locator("strong")).toHaveText("+5/-1");
+  expect(historyRequests).toEqual([]);
 });
+
+for (const viewport of [{
+  width: 1440,
+  height: 900
+}, {
+  width: 390,
+  height: 844
+}]) {
+  test(`Teams animates promotions into the podium at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({
+      reducedMotion: "no-preference"
+    });
+    const extraTeams = [3, 4, 5].map((number) => ({
+      ...scoreboard.teams[0],
+      id: `0199f7c0-0000-7000-8000-00000000000${number}`,
+      name: `Team ${number}`,
+      ip: `192.0.2.${number}`,
+    }));
+    const teams = [...scoreboard.teams, ...extraTeams];
+    const snapshot = {
+      ...scoreboard,
+      teams,
+      state: {
+        ...scoreboard.state!,
+        team_tasks: teams.map((team, index) => ({
+          ...scoreboard.state!.team_tasks[0],
+          team_id: team.id,
+          score: 1_000 - index * 100,
+        })),
+      },
+    };
+    let socket: WebSocketRoute | undefined;
+    await page.routeWebSocket("**/api/v1/events/ws", (connection) => {
+      socket = connection;
+    });
+    await page.route("**/api/v1/client/{scoreboard,status,events}/", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({
+        json: path.endsWith("/scoreboard/") ? snapshot : path.endsWith("/status/") ? runtime : [],
+      });
+    });
+
+    await page.goto("/teams?demo=0");
+    const promotedCard = page.locator(`[data-team-id="${teams[3].id}"]`);
+    const firstCard = page.locator(`[data-team-id="${teams[0].id}"]`);
+    await expect(promotedCard).toHaveAttribute("data-rank", "4");
+    await expect(page.locator(".teams-roster .team-card")).toHaveCount(2);
+    await promotedCard.focus();
+    await expect.poll(() => Boolean(socket)).toBe(true);
+
+    const sendFrame = (revision: number, scores: number[]) => {
+      socket!.send(JSON.stringify({
+        ...liveEvent,
+        payload: {
+          data: {
+            ...liveEvent.payload.data,
+            revision,
+            team_tasks: teams.map((team, index) => ({
+              ...liveEvent.payload.data.team_tasks[0],
+              team_id: team.id,
+              score: scores[index],
+              checks_passed: 2,
+            })),
+          },
+        },
+      }));
+    };
+    const rankAnimation = (element: Element) => {
+      return element.getAnimations().some((animation) => animation.id === "team-rank-move");
+    };
+    sendFrame(2, [500, 700, 400, 900, 100]);
+    await expect(promotedCard).toHaveAttribute("data-rank", "1");
+    await expect(promotedCard).toBeFocused();
+    await expect.poll(() => promotedCard.evaluate(rankAnimation)).toBe(true);
+    await expect.poll(() => firstCard.evaluate(rankAnimation)).toBe(true);
+
+    await page.emulateMedia({
+      reducedMotion: "reduce"
+    });
+    sendFrame(3, [500, 100, 400, 200, 900]);
+    await expect(promotedCard).toHaveAttribute("data-rank", "4");
+    await expect(promotedCard).toBeFocused();
+    await expect.poll(() => promotedCard.evaluate(rankAnimation)).toBe(false);
+  });
+}
 
 test("admin scoreboard uses published snapshots and ignores obsolete ones after rollback", async ({ page }) => {
   await page.addInitScript(() => {

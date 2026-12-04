@@ -6,6 +6,7 @@ import { TLSSocket } from "node:tls";
 import path from "path";
 import { getSameOriginProxyOrigin } from "./viteProxy.ts";
 import { createPublicAssetsPlugin } from "./vitePublicAssets.ts";
+import { brandLoadingLogo, createBrandConfig } from "./src/app/config/brandSettings.ts";
 
 type ProxyOptions = Exclude<
   NonNullable<NonNullable<UserConfig["server"]>["proxy"]>[string],
@@ -14,6 +15,7 @@ type ProxyOptions = Exclude<
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const brand = createBrandConfig(env);
   const target = env.FORCAD_BACKEND_URL || "http://127.0.0.1:8080";
   const publicDirectory = path.resolve(import.meta.dirname, "../public");
   const rewriteOrigin = (
@@ -57,6 +59,20 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      {
+        name: "forcad-brand-html",
+        transformIndexHtml: {
+          order: "pre",
+          handler(html) {
+            const name = brand.name.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+              .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+            return html
+              .replaceAll("__FORCAD_BRAND_NAME__", () => name)
+              .replaceAll("__FORCAD_BRAND_LOGO__", () => brand.logo)
+              .replaceAll("__FORCAD_LOADING_LOGO__", () => brandLoadingLogo(brand.logo));
+          },
+        },
+      },
       createPublicAssetsPlugin(publicDirectory),
       tailwindcss(),
       react(),
