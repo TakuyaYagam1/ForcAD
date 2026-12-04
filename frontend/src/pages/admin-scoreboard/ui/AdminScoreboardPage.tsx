@@ -19,10 +19,15 @@ export function AdminScoreboardPage({ toolbarActions }: {
   return (
     <AdminShell headerProgress={<StatusesBar />}>
       <div className="admin-page admin-page--scoreboard">
-        <h1 className="sr-only">{t("scoreboard.title")}</h1>
-        <div className="admin-dashboard-strip">
-          <div className="admin-dashboard-actions">
-            <div className="admin-actions">
+        <h1 className="admin-dashboard-title">{t("scoreboard.title")}</h1>
+        <div className="admin-dashboard-actions">
+          <div className="admin-dashboard-group">
+            <h2>{t("scoreboard.matchControls")}</h2>
+            <GameControls />
+          </div>
+          <div className="admin-dashboard-group">
+            <h2>{t("scoreboard.rosterControls")}</h2>
+            <div className="admin-dashboard-buttons">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -42,9 +47,13 @@ export function AdminScoreboardPage({ toolbarActions }: {
                 {t("scoreboard.addService")}
               </Button>
             </div>
-            <GameControls />
-            <AnnouncementComposer />
-            <GameSettings />
+          </div>
+          <div className="admin-dashboard-group">
+            <h2>{t("scoreboard.settingsControls")}</h2>
+            <div className="admin-dashboard-buttons">
+              <AnnouncementComposer />
+              <GameSettings />
+            </div>
           </div>
         </div>
         <ScoreboardWidget

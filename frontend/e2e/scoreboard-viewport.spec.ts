@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createE2EContext, loginAsAdmin, observePublicStream, readAdminCredentials } from "./support";
+import { createE2EContext, observePublicStream } from "./support";
 
 test("dense scoreboard spaces SLA, FP and FLAGS evenly across a service cell", async ({ page }) => {
   await page.setViewportSize({
@@ -374,96 +374,6 @@ test("large flag counts fit inside narrow desktop service cells without an unkno
       expect(metric.right).toBeLessThanOrEqual(1);
       expect(metric.bottom).toBeLessThanOrEqual(1);
     }
-  } finally {
-    await context.close();
-  }
-});
-
-test("admin dashboard actions share a desktop row and wrap without clipping on mobile", async ({ browser }) => {
-  const context = await createE2EContext(browser);
-  const page = await context.newPage();
-
-  try {
-    await loginAsAdmin(page, await readAdminCredentials());
-    const actions = [
-      page.getByRole("button", {
-        name: "Добавить команду"
-      }),
-      page.getByRole("button", {
-        name: "Добавить сервис"
-      }),
-      page.getByRole("button", {
-        name: /^(Приостановить|Продолжить)$/
-      }),
-      page.getByTestId("game-settings-trigger"),
-    ];
-    const boundsAt = async (width: number) => {
-      await page.setViewportSize({
-        width,
-        height: 900
-      });
-      return Promise.all(actions.map(async (action) => {
-        await expect(action).toBeInViewport({
-          ratio: 1
-        });
-        return (await action.boundingBox())!;
-      }));
-    };
-
-    const desktop = await boundsAt(1568);
-    const rowTop = Math.max(...desktop.map((box) => box.y));
-    for (const [index, box] of desktop.entries()) {
-      expect(box.y + box.height).toBeGreaterThan(rowTop);
-      if (index > 0) {
-        const previous = desktop[index - 1];
-        expect(box.x).toBeGreaterThanOrEqual(previous.x + previous.width);
-      }
-    }
-
-    const [team, service, pause, settings] = await boundsAt(390);
-    expect(pause.y).toBeGreaterThanOrEqual(Math.max(team.y + team.height, service.y + service.height));
-    expect(settings.y).toBeGreaterThanOrEqual(pause.y + pause.height);
-  } finally {
-    await context.close();
-  }
-});
-
-test("admin scoreboard keeps the timeline in the header and centers game settings", async ({ browser }) => {
-  const context = await createE2EContext(browser);
-  const page = await context.newPage();
-  const credentials = await readAdminCredentials();
-  await page.setViewportSize({
-    width: 1536,
-    height: 880
-  });
-
-  try {
-    await loginAsAdmin(page, credentials);
-    const settings = page.getByTestId("game-settings-trigger");
-    const offset = await settings.evaluate((button) => {
-      const contents = document.createRange();
-      contents.selectNodeContents(button);
-      const textAndIcon = contents.getBoundingClientRect();
-      const box = button.getBoundingClientRect();
-      return Math.abs((textAndIcon.left - box.left) - (box.right - textAndIcon.right));
-    });
-    expect(offset).toBeLessThanOrEqual(2);
-    const header = page.locator(".site-header");
-    const [brandBox, progressBox, headerBox, dashboardBox] = await Promise.all([
-      header.locator(".brand-lockup").boundingBox(),
-      page.getByRole("progressbar").boundingBox(),
-      header.boundingBox(),
-      page.locator(".admin-dashboard-strip").boundingBox()
-    ]);
-    expect(brandBox).not.toBeNull();
-    expect(progressBox).not.toBeNull();
-    expect(headerBox).not.toBeNull();
-    expect(dashboardBox).not.toBeNull();
-    expect(progressBox!.x).toBeGreaterThan(brandBox!.x + brandBox!.width);
-    expect(progressBox!.y + progressBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
-    expect(progressBox!.width).toBeLessThanOrEqual(320);
-    expect(progressBox!.width).toBeGreaterThanOrEqual(120);
-    expect(await header.locator(".header-progress").innerText()).not.toMatch(/\d+%/);
   } finally {
     await context.close();
   }

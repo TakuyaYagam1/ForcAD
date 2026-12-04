@@ -29,9 +29,9 @@ const emptyScoreboardItems: never[] = [];
 const MIN_SCOREBOARD_GRID_WIDTH = {
   table: 720,
   place: 64,
-  team: 288,
+  team: 220,
   score: 104,
-  service: 135,
+  service: 149,
 } as const;
 
 function minScoreboardGridWidth(serviceCount: number): number {
@@ -58,6 +58,7 @@ export function ScoreboardWidget({
   toolbarActions,
 }: ScoreboardWidgetProps) {
   const { t } = useTranslation("public");
+  const { t: tAdmin } = useTranslation("admin");
   const standings = useScoreboardStandings(!admin);
   const teams = standings.teams ?? emptyScoreboardItems;
   const tasks = useScoreboardStore((state) => {
@@ -136,6 +137,7 @@ export function ScoreboardWidget({
       }
       style={{
         "--scoreboard-min-grid-width": `${minGridWidth}px`,
+        "--scoreboard-service-count": tasks.length,
       } as CSSProperties}
     >
       {!admin && <h1 className="sr-only">{t("scoreboard.title")}</h1>}
@@ -150,6 +152,7 @@ export function ScoreboardWidget({
       )}
 
       <div className={`scoreboard-toolbar${toolbarActions ? " scoreboard-toolbar--with-actions" : ""}`}>
+        {admin && <h2 className="admin-standings-title">{tAdmin("scoreboard.publishedStandings")}</h2>}
         <div
           className="status-legend"
           aria-label={t("scoreboard.serviceStates")}
@@ -160,7 +163,9 @@ export function ScoreboardWidget({
                 key={status.code}
                 data-status={status.code}
                 title={status.description}
-                style={{
+                style={admin ? {
+                  "--service-status-color": status.color,
+                } as CSSProperties : {
                   backgroundColor: status.color,
                   color: status.foreground,
                 }}

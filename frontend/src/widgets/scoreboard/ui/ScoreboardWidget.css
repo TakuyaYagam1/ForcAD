@@ -31,15 +31,6 @@
   padding-left: 14px;
 }
 
-.scoreboard-page--admin .scoreboard-table th.team-column {
-  padding-left: 72px;
-}
-
-.scoreboard-page--admin .scoreboard-table {
-  table-layout: fixed;
-  min-width: max(100%, 1380px);
-}
-
 .scoreboard-page .scoreboard-table td.total-column {
   text-align: center !important;
 }
@@ -227,8 +218,8 @@
 
   .scoreboard-page--compact .team-column {
     left: var(--scoreboard-place-width);
-    min-width: 18rem;
-    width: 20%;
+    min-width: 176px;
+    width: clamp(176px, 13vw, 220px);
   }
 
   .scoreboard-page--compact .scoreboard-table th.team-column {
@@ -247,9 +238,6 @@
 
   .scoreboard-page--compact .team-name {
     font-size: clamp(1rem, calc(var(--scoreboard-row-height, 32px) * 0.48), var(--scoreboard-team-size));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .scoreboard-page--compact .team-ip {
@@ -365,10 +353,6 @@
     padding: 6px 8px;
   }
 
-  .scoreboard-page--compact .service-first-blood {
-    right: var(--first-blood-center);
-  }
-
   .scoreboard-page--compact .service-metrics {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -436,18 +420,14 @@
 
   .scoreboard-page--compact.scoreboard-page--dense .service-cell {
     position: relative;
-    min-height: 0;
-    height: calc(var(--scoreboard-row-height) - 3px);
+    min-height: calc(var(--scoreboard-row-height, 32px) - 3px);
+    height: auto;
     padding: 2px 5px;
     gap: 0;
   }
 
-  .scoreboard-page--compact.scoreboard-page--dense .service-first-blood {
-    right: 4px;
-  }
-
   .scoreboard-page--compact.scoreboard-page--dense .service-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.44fr) minmax(0, 1fr);
     gap: 3px;
   }
 
@@ -464,36 +444,59 @@
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metric strong {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: clamp(11px, calc(var(--scoreboard-row-height) * 0.34), 15px);
-    text-overflow: ellipsis;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: clamp(11px, calc(var(--scoreboard-row-height, 32px) * 0.32), 15px);
+    font-variant-numeric: tabular-nums;
   }
 }
 
-@container (max-width: 165px) {
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
-    right: var(--first-blood-center);
+.scoreboard-page--compact .service-cell:has(.service-first-blood) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+}
+
+.scoreboard-page--compact .service-cell:has(.service-first-blood) .service-metrics {
+  grid-area: 1 / 1;
+}
+
+.scoreboard-page--compact .service-cell .service-first-blood {
+  --first-blood-size: clamp(10px, calc(var(--scoreboard-row-height, 32px) * 0.28), 16px);
+  position: static;
+  grid-area: 1 / 2;
+}
+
+.scoreboard-page--compact .service-metric strong {
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 180px) {
+  .scoreboard-page--compact.scoreboard-page--dense .service-metric > span {
+    font-size: 9px;
   }
 
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-metrics {
+  .scoreboard-page--compact.scoreboard-page--dense .service-metric strong {
+    font-size: 11px;
+  }
+}
+
+@container (max-width: 220px) {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell--wide-values .service-metrics {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 2px;
   }
 
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-metric,
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-metric:last-child {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell--wide-values .service-metric {
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
-    gap: 3px;
-  }
-
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-metric strong {
-    max-width: none;
-    overflow: visible;
-    font-size: clamp(10px, calc(var(--scoreboard-row-height) * 0.28), 14px);
-    text-overflow: clip;
+    gap: 4px;
   }
 }
 

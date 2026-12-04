@@ -64,6 +64,7 @@ export function ScoreboardTable({
   admin,
 }: ScoreboardTableProps) {
   const { t } = useTranslation("public");
+  const { t: tAdmin } = useTranslation("admin");
   const navigate = useNavigate();
   const { search } = useLocation();
   const motionEpoch = useScoreboardStore((state) => state.snapshotEpoch);
@@ -114,15 +115,9 @@ export function ScoreboardTable({
           </caption>
           {admin && (
             <colgroup>
-              <col style={{
-                width: "74px"
-              }} />
-              <col style={{
-                width: "18rem"
-              }} />
-              <col style={{
-                width: "9rem"
-              }} />
+              <col className="admin-rank-track" />
+              <col className="admin-team-track" />
+              <col className="admin-score-track" />
             </colgroup>
           )}
 
@@ -132,7 +127,7 @@ export function ScoreboardTable({
                 {t("scoreboard.table.place")}
               </th>
               <th scope="col" className="team-column">
-                {t("scoreboard.table.team")}
+                {admin && brand.countryNames ? tAdmin("scoreboard.country") : t("scoreboard.table.team")}
               </th>
               <th scope="col" className="total-column">
                 {t("scoreboard.table.score")}
@@ -159,9 +154,7 @@ export function ScoreboardTable({
           <ScoreboardRows teams={teams} motionEpoch={motionEpoch}>
             {teams.map((team, index) => {
               const rank = index + 1;
-              const flagInfo = !admin
-                ? resolveTeamFlagInfo(team, brand.countryNames)
-                : null;
+              const flagInfo = resolveTeamFlagInfo(team, brand.countryNames);
               return (
                 <tr
                   key={team.id}
@@ -190,7 +183,7 @@ export function ScoreboardTable({
                           phase={index * 0.85 + 0.4}
                         />
                       ) : (
-                        <TeamAvatar name={team.name} src={team.logo_path} />
+                        <TeamAvatar name={team.name} src={flagInfo?.url ?? team.logo_path} />
                       )}
                       <span>
                         <span className="team-name">{team.name}</span>
@@ -209,6 +202,7 @@ export function ScoreboardTable({
                       <td key={task.id} className="service-column">
                         <span className="service-cell-name">{task.name}</span>
                         <ServiceCell
+                          mutedStatus={admin}
                           firstBlood={firstBloodWinners.get(task.id) === team.id}
                           motionEpoch={motionEpoch}
                           value={

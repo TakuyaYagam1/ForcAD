@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import { Megaphone } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -135,9 +136,9 @@ export function AnnouncementComposer() {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={mutation.isPending}
         >
+          <Megaphone aria-hidden="true" />
           {t("announcements.open")}
         </Button>
       </DialogTrigger>

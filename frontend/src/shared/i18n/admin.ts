@@ -46,6 +46,11 @@ export const adminEn = {
   scoreboard: {
     title: "Competition management",
     description: "Choose a team or service to edit, or a cell to view its log.",
+    matchControls: "Match controls",
+    rosterControls: "Teams and services",
+    settingsControls: "Settings and announcements",
+    publishedStandings: "Published standings",
+    country: "Country",
     addTeam: "Add team",
     addService: "Add service",
     logout: "Sign out",

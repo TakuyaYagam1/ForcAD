@@ -1,109 +1,305 @@
-.admin-dashboard-strip {
-  margin: 12px 0;
+.site-main:has(> .admin-page--scoreboard) {
+  width: 100%;
+  max-width: none;
+  padding: clamp(14px, 2vw, 28px) clamp(12px, 2vw, 32px) 24px;
+}
+
+.admin-page--scoreboard {
+  --admin-rank-width: 56px;
+  --admin-team-width: clamp(156px, 15vw, 232px);
+  --admin-score-width: 118px;
+  --admin-service-width: 180px;
+  --admin-table-line: rgb(105 126 246 / 23%);
+  min-width: 0;
+  padding: 0;
+}
+
+.admin-dashboard-title {
+  margin: 0 0 14px;
+  font: 700 clamp(1.7rem, 3vw, 2.45rem)/1 var(--font-display);
+  letter-spacing: 0.02em;
 }
 
 .admin-dashboard-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--admin-table-line);
+  border-radius: 10px;
+  background: var(--admin-table-line);
+  margin-bottom: 20px;
+}
+
+.admin-dashboard-group {
+  min-width: 0;
+  padding: 13px 15px;
+  background: var(--gcc-night);
+}
+
+.admin-dashboard-group h2 {
+  margin: 0 0 8px;
+  color: var(--gcc-muted);
+  font: 700 0.75rem/1.2 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-dashboard-buttons,
+.admin-game-controls__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
-.admin-dashboard-actions .admin-actions {
-  flex-direction: row;
-  flex-wrap: wrap;
+.admin-dashboard-buttons :is(button, [role="button"]),
+.admin-game-controls__actions :is(button, [role="button"]) {
+  height: auto;
+  min-height: 36px;
   max-width: 100%;
-  min-width: 0;
-  gap: 8px;
+  white-space: normal;
+  text-align: left;
 }
 
-.admin-dashboard-actions > section {
-  min-width: 0;
-  margin-bottom: 0;
+.admin-game-controls__actions .admin-game-controls__finish {
+  border-color: rgb(255 122 149 / 43%);
+  color: #ff9aaf;
 }
 
-.admin-dashboard-actions > section > button {
-  width: 100%;
-}
-
-.admin-game-controls__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-
-.admin-game-controls__actions > button {
-  width: 100%;
-  min-width: 0;
+.admin-game-controls__actions .admin-game-controls__finish:hover {
+  background: rgb(255 122 149 / 12%);
 }
 
 .admin-game-controls__full-row {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
-.admin-round-rollback__select {
+.admin-round-rollback__select,
+.admin-round-rollback__select option {
   color-scheme: dark;
   background-color: var(--panel, #131043);
   color: var(--ivory);
 }
 
-.admin-round-rollback__select option {
-  background-color: var(--panel, #131043);
+.admin-page--scoreboard .scoreboard-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 0;
+  padding: 0 0 9px;
+}
+
+.admin-standings-title {
+  margin: 0;
   color: var(--ivory);
+  font: 700 1.4rem/1.1 var(--font-display);
 }
 
-@media (min-width: 901px) {
-  .brand-app:has(.admin-page--scoreboard) {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
+.admin-page--scoreboard .status-legend {
+  justify-content: flex-start;
+  gap: 5px 13px;
+}
+
+.admin-page--scoreboard .status-legend span {
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  color: var(--gcc-light);
+  font: 600 0.68rem/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.admin-page--scoreboard .status-legend span::before {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 1px;
+  background: var(--service-status-color);
+  content: "";
+}
+
+.admin-page--scoreboard .status-legend [data-status="110"]::before {
+  background: #a7a4ff;
+}
+
+.admin-page--scoreboard .table-frame {
+  overflow: hidden;
+  border: 1px solid var(--admin-table-line);
+  border-radius: 10px;
+}
+
+.admin-page--scoreboard .table-scroll {
+  max-height: min(74dvh, 58rem);
+  min-height: min(18rem, 42dvh);
+  scrollbar-color: var(--gcc-muted) var(--gcc-night);
+}
+
+.admin-page--scoreboard .scoreboard-table {
+  table-layout: fixed;
+  min-width: calc(
+    var(--admin-rank-width) + var(--admin-team-width) + var(--admin-score-width)
+    + var(--admin-service-width) * var(--scoreboard-service-count, 0)
+  );
+}
+
+.admin-rank-track {
+  width: var(--admin-rank-width);
+}
+
+.admin-team-track {
+  width: var(--admin-team-width);
+}
+
+.admin-score-track {
+  width: var(--admin-score-width);
+}
+
+.admin-page--scoreboard .scoreboard-table th {
+  padding: 8px 9px;
+  font-size: 0.78rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-page--scoreboard .scoreboard-table td {
+  padding: 4px 8px;
+}
+
+.admin-page--scoreboard .scoreboard-table .place-column {
+  width: var(--admin-rank-width);
+  min-width: 0;
+}
+
+.admin-page--scoreboard .scoreboard-table .team-column {
+  left: var(--admin-rank-width);
+  min-width: 0;
+}
+
+.admin-page--scoreboard .team-identity {
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-page--scoreboard .team-name {
+  font-size: 1.1rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.admin-page--scoreboard .team-ip {
+  font-size: 0.69rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-page--scoreboard .team-avatar {
+  width: 26px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.admin-page--scoreboard .team-avatar img {
+  object-fit: contain;
+}
+
+.admin-page--scoreboard :is(.rank-number, .score-value) {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-page--scoreboard .score-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-page--scoreboard .service-cell {
+  min-width: 0;
+  min-height: 40px;
+  gap: 3px;
+  padding: 5px 7px;
+  border: 1px solid var(--admin-table-line);
+  border-inline-start: 3px solid var(--admin-status-accent, var(--service-status-color, var(--admin-table-line)));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--service-status-color, transparent) 9%, var(--gcc-night));
+  color: var(--gcc-light);
+}
+
+.admin-page--scoreboard .service-cell[data-status="110"] {
+  --admin-status-accent: #a7a4ff;
+}
+
+.admin-page--scoreboard .service-cell-status {
+  font: 600 0.62rem/1.1 var(--font-mono);
+  color: var(--gcc-light);
+}
+
+.admin-page--scoreboard .service-cell:hover {
+  border-color: var(--admin-status-accent, var(--service-status-color, var(--gcc-muted)));
+  filter: brightness(1.18);
+}
+
+.admin-page--scoreboard .service-cell:focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-page--scoreboard .service-metrics {
+  grid-template-columns: auto minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+
+.admin-page--scoreboard .service-cell .service-metric {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.admin-page--scoreboard .service-metric > span {
+  color: var(--gcc-muted);
+  font: 600 0.58rem/1.1 var(--font-mono);
+}
+
+.admin-page--scoreboard .service-metric strong {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 600 0.74rem/1.15 var(--font-mono);
+}
+
+.admin-page--scoreboard .service-first-blood {
+  --first-blood-size: 10px;
+  top: 4px;
+  right: 4px;
+  color: #ff91a9;
+}
+
+@container (max-width: 230px) {
+  .admin-page--scoreboard .service-cell--wide-values .service-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 
-  .site-main:has(> .admin-page--scoreboard) {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    width: 100%;
-    max-width: none;
-    min-height: 0;
-    padding: 0 24px 8px;
+  .admin-page--scoreboard .service-cell--wide-values .service-metric {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
   }
+}
 
+@media (max-width: 640px) {
   .admin-page--scoreboard {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    padding: 0;
+    --admin-rank-width: 42px;
   }
 
-
-  .admin-page--scoreboard .scoreboard-page--admin,
-  .admin-page--scoreboard .scoreboard-reveal {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .admin-page--scoreboard .table-frame,
   .admin-page--scoreboard .table-scroll {
-    flex: 1;
-    min-height: 0;
-    height: 100%;
-    max-height: none;
-  }
-
-  .admin-page--scoreboard .scoreboard-table {
-    height: 100%;
+    max-height: 65dvh;
   }
 }
 
-
-@media (max-width: 700px) {
-  .admin-dashboard-actions {
-    align-items: stretch;
-    flex-direction: column;
+@media (max-width: 480px) {
+  .admin-page--scoreboard .scoreboard-table .team-column {
+    left: auto;
   }
 }

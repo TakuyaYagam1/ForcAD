@@ -115,7 +115,7 @@ export function GameControls() {
       ? t("game.errors.stateChanged")
       : apiErrorMessage(error, t("game.errors.commandFailed"));
   return (
-    <section className="admin-game-controls mb-5" aria-label={t("game.sectionLabel")}>
+    <section className="admin-game-controls" aria-label={t("game.sectionLabel")}>
       <div className="admin-game-controls__actions">
         <Button variant="outline" disabled={disabled || !playing} onClick={() => {
           return mutation.mutate(action)
@@ -125,8 +125,8 @@ export function GameControls() {
             : phase === "paused" ? <Play /> : <Pause />}
           {phase === "paused" ? t("game.resume") : t("game.pause")}
         </Button>
-        <Button variant={canStart ? "default" : "destructive"}
-          className={canStart ? "bg-emerald-700 text-white hover:bg-emerald-600" : undefined}
+        <Button variant={canStart ? "default" : "outline"}
+          className={canStart ? undefined : "admin-game-controls__finish"}
           disabled={disabled || (!canStart && !playing)}
           onClick={() => {
             return openConfirmation(canStart ? "start_final" : "finish")

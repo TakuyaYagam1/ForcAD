@@ -145,6 +145,100 @@ const liveEvent = {
   timestamp: "2026-10-11T12:00:00Z",
 };
 
+test("the public standings leave room for full fractional service scores", async ({ page }) => {
+  const countries = Array.from({
+    length: 20
+  }, (_, index) => ({
+    ...scoreboard.teams[0],
+    id: `0199f7c0-0000-7000-8000-00000000${(index + 1000).toString()}`,
+    name: index === 0 ? "Saint Vincent and the Grenadines" : `Participant ${index}`,
+  }));
+  const services = Array.from({
+    length: 5
+  }, (_, index) => ({
+    id: `0199f7c0-0000-7000-8000-00000000${(index + 2000).toString()}`,
+    name: `Service ${index + 1}`,
+  }));
+  const publishedBoard: Scoreboard = {
+    ...scoreboard,
+    teams: countries,
+    tasks: services,
+    state: {
+      ...scoreboard.state,
+      team_tasks: countries.flatMap((team) => services.map((service) => ({
+        ...scoreboard.state.team_tasks[0],
+        team_id: team.id,
+        task_id: service.id,
+        score: 2_732.84,
+        stolen: 4,
+        lost: 1,
+      }))),
+    },
+  };
+  await page.routeWebSocket("**/api/v1/events/ws", () => {});
+  await page.route("**/api/v1/client/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const responses: Record<string, unknown> = {
+      "/api/v1/client/scoreboard/": publishedBoard,
+      "/api/v1/client/status/": runtime,
+      "/api/v1/client/config/": scoreboard.config,
+      "/api/v1/client/first-blood/": [{
+        id: `flag_stolen:${services[0].id}:${countries[0].id}`,
+        kind: "flag_stolen",
+        created_at: "2026-10-11T12:00:00Z",
+        attacker_id: countries[0].id,
+        attacker_name: countries[0].name,
+        victim_id: countries[1].id,
+        victim_name: countries[1].name,
+        task_id: services[0].id,
+        task_name: services[0].name,
+        flag_round: 7,
+        capture_round: 9,
+      }],
+    };
+    return route.fulfill({
+      json: responses[path] ?? []
+    });
+  });
+  await page.goto("/");
+  const board = page.locator(".scoreboard-page");
+  const row = board.locator("tbody tr").first();
+  const firstBloodCell = row.locator(".service-cell", {
+    has: page.locator(".service-first-blood")
+  });
+  for (const width of [1600, 1190, 390]) {
+    await page.setViewportSize({
+      width,
+      height: 1000
+    });
+    if (width > 390) {
+      await expect(board).not.toHaveClass(/scoreboard-page--cards/);
+    } else {
+      await expect(board).toHaveClass(/scoreboard-page--cards/);
+    }
+
+    const name = row.locator(".team-name");
+    await expect(name).toHaveText("Saint Vincent and the Grenadines");
+    expect(await name.evaluate((label) => label.scrollWidth - label.clientWidth)).toBeLessThanOrEqual(1);
+    const fields = row.locator(".service-metric:nth-child(2) strong");
+    await expect(fields).toHaveText(Array(5).fill("2,732.84"));
+    expect(await fields.evaluateAll((scores) => scores.every((score) => {
+      const range = document.createRange();
+      range.selectNodeContents(score);
+      return score.scrollWidth <= score.clientWidth && range.getClientRects().length === 1;
+    }))).toBe(true);
+    const [metrics, badge] = await Promise.all([
+      firstBloodCell.locator(".service-metrics").boundingBox(),
+      firstBloodCell.locator(".service-first-blood").boundingBox(),
+    ]);
+    expect(metrics!.x + metrics!.width).toBeLessThanOrEqual(badge!.x);
+    if (width > 390) {
+      const countryWidth = (await row.locator(".team-column").boundingBox())!.width;
+      expect(countryWidth).toBeLessThanOrEqual(220);
+    }
+  }
+});
+
 test("live frames update public standings and profiles and survive a cached reconnect replay", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",
@@ -466,7 +560,9 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
       team_tasks: scoreboard.state.team_tasks.map((cell) => {
         return {
           ...cell,
-          score: cell.team_id === secondTeamId ? 900 : 500,
+          score: cell.team_id === secondTeamId ? 12_345.67 : 500,
+          stolen: cell.team_id === secondTeamId ? 1_234 : 0,
+          lost: cell.team_id === secondTeamId ? 5_678 : 0,
         };
       }),
     },
@@ -486,7 +582,7 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
 
   publishSnapshot(rewound);
   await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
-  await expect(rows.first().locator(".total-column")).toContainText("900");
+  await expect(rows.first().locator(".total-column")).toContainText("12,346");
   await expect(page.locator(".header-round")).toHaveText("Round 8/60");
 
   publishSnapshot(scoreboard);
@@ -502,8 +598,32 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
     }
   });
   await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
-  await expect(rows.first().locator(".total-column")).toContainText("900");
+  await expect(rows.first().locator(".total-column")).toContainText("12,346");
   await expect(page.locator(".header-round")).toHaveText("Round 8/60");
+
+  await page.setViewportSize({
+    width: 390,
+    height: 844,
+  });
+  await expect(page.getByRole("heading", {
+    name: "Competition management"
+  })).toBeVisible();
+  await expect(page.getByRole("heading", {
+    name: "Published standings"
+  })).toBeVisible();
+  const tableRegion = page.locator(".scoreboard-page--admin .table-scroll");
+  await expect.poll(() => tableRegion.evaluate((region) => region.scrollWidth - region.clientWidth)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const publishedCell = rows.first().locator(".service-cell");
+  await expect(publishedCell.locator(".service-metric strong")).toHaveText(["100%", "12,345.67", "+1,234/-5,678"]);
+  expect(await publishedCell.locator(".service-metric strong").evaluateAll((metrics) => (
+    metrics.every((metric) => metric.scrollWidth <= metric.clientWidth)
+  ))).toBe(true);
+  await publishedCell.click();
+  await expect(page.getByRole("dialog", {
+    name: "Vault"
+  })).toBeVisible();
 });
 
 test("event views distinguish issue round from acceptance round across HTTP and WebSocket", async ({ page }) => {

@@ -11,7 +11,7 @@ import { SCOREBOARD_UPDATE_DURATION_MS } from "@/shared/config/scoreboardMotion"
 import { formatScore } from "@/shared/lib/formatScore";
 import { useTranslation } from "react-i18next";
 import { Droplet } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { isMotionAllowed, watchMotionDisable } from "@/shared/lib/motionPreference";
 import { useAnimatedScore } from "./useAnimatedScore";
 
@@ -32,6 +32,7 @@ export function ServiceCell({
   children,
   firstBlood = false,
   motionEpoch = null,
+  mutedStatus = false,
 }: {
   value?: ServiceValue;
   name: string;
@@ -39,6 +40,7 @@ export function ServiceCell({
   children?: ReactNode;
   firstBlood?: boolean;
   motionEpoch?: number | null;
+  mutedStatus?: boolean;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
@@ -94,7 +96,7 @@ export function ServiceCell({
     }
 
     const animations: Animation[] = [];
-    if (colorChanged && cellRef.current) {
+    if (colorChanged && !mutedStatus && cellRef.current) {
       animations.push(cellRef.current.animate(
         [{
           backgroundColor: before.color
@@ -142,7 +144,7 @@ export function ServiceCell({
       return animation.finished
     })).then(stopWatching);
     return stop;
-  }, [motionEpoch, color, slaPoints, stolen, lost]);
+  }, [motionEpoch, color, slaPoints, stolen, lost, mutedStatus]);
   const wideValues =
     (value?.score ?? 0) >= 10000 ||
     (value?.stolen ?? 0) >= 1000 ||
@@ -158,16 +160,21 @@ export function ServiceCell({
       ref={cellRef}
       data-status={meta?.code}
       className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}`}
-      style={meta ? {
+      style={meta && (mutedStatus ? {
+        "--service-status-color": meta.color,
+      } as CSSProperties : {
         backgroundColor: meta.color,
         color: meta.foreground,
-      } : undefined}
+      })}
       aria-label={firstBloodLabel ? `${cellLabel}. ${firstBloodLabel}` : cellLabel}
     >
       {firstBloodLabel && (
         <span className="service-first-blood" title={firstBloodLabel}>
           <Droplet fill="currentColor" aria-hidden="true" />
         </span>
+      )}
+      {mutedStatus && meta && (
+        <span className="service-cell-status" aria-hidden="true">{meta.label}</span>
       )}
       <span className="service-metrics">
         <span className="service-metric service-metric--sla">

@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -574,20 +575,19 @@ export function GameSettings() {
 
   return (
     <section aria-label={t("gameSettings.sectionLabel")}>
-      <Button
-        type="button"
-        variant="outline"
-        data-testid="game-settings-trigger"
-        onClick={openSettings}
-      >
-        <Settings />
-        {t("gameSettings.open")}
-      </Button>
       <Dialog open={open} onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
+        if (nextOpen) {
+          openSettings();
+        } else {
           close();
         }
       }}>
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" data-testid="game-settings-trigger">
+            <Settings />
+            {t("gameSettings.open")}
+          </Button>
+        </DialogTrigger>
         <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("gameSettings.title")}</DialogTitle>
