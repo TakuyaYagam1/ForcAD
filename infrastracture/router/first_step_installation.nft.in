@@ -1,0 +1,31 @@
+#!/usr/sbin/nft -f
+# Temporary IPv4 egress for installing the VPN and ForcAD hosts.
+define wan_if = @@WAN_IF@@
+define vpn_if = @@VPN_IF@@
+define forcad_if = @@FORCAD_IF@@
+define vpn_ip = @@VPN_IP@@
+define forcad_ip = @@FORCAD_IP@@
+
+add table ip forcad_bootstrap
+delete table ip forcad_bootstrap
+
+table ip forcad_bootstrap {
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state invalid counter drop
+        iifname $wan_if oifname $vpn_if ip daddr $vpn_ip ct state established,related counter accept
+        iifname $wan_if oifname $forcad_if ip daddr $forcad_ip ct state established,related counter accept
+        iifname $vpn_if oifname $wan_if ip saddr $vpn_ip jump install_egress
+        iifname $forcad_if oifname $wan_if ip saddr $forcad_ip jump install_egress
+    }
+
+    chain install_egress {
+        udp dport 53 counter accept
+        tcp dport { 53, 80, 443 } counter accept
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $wan_if ip saddr { $vpn_ip, $forcad_ip } counter masquerade
+    }
+}

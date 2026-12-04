@@ -281,22 +281,38 @@ def load_config(path, *, require_assets=True):
         "forcad",
     )
     team_config = config["teams"]
-    integer(team_config["members_per_team"], 1, 7, "teams.members_per_team")
+    integer(team_config["members_per_team"], 1, 13, "teams.members_per_team")
     entries = team_config["entries"]
     if not isinstance(entries, list) or not 1 <= len(entries) <= 32:
         raise ValueError("teams.entries must contain 1 to 32 teams")
     names = set()
+    tokens = set()
     npc_count = 0
     for index, team in enumerate(entries, 1):
         if isinstance(team, dict):
             team.setdefault("kind", "player")
+            team.setdefault("token", None)
         exact_keys(
-            team, ("name", "logo", "highlighted", "kind"), f"teams.entries[{index}]"
+            team,
+            ("name", "logo", "highlighted", "kind", "token"),
+            f"teams.entries[{index}]",
         )
         validate_team_name(team["name"], f"teams.entries[{index}].name")
         if team["name"] in names:
             raise ValueError(f"Duplicate team name: {team['name']}")
         names.add(team["name"])
+        token = team["token"]
+        if token is not None:
+            if (
+                not isinstance(token, str)
+                or re.fullmatch(r"[0-9a-f]{16}", token) is None
+                or token in tokens
+            ):
+                raise ValueError(
+                    f"teams.entries[{index}].token must be a unique "
+                    "16-character lowercase hexadecimal string"
+                )
+            tokens.add(token)
         if not isinstance(team["kind"], str) or team["kind"] not in {
             "player",
             "npc",
@@ -716,6 +732,19 @@ def router_rules(config):
     )
 
 
+def router_installation_rules(config):
+    router = config["router"]
+    layout = network_layout(config)
+    return template(
+        "router/first_step_installation.nft.in",
+        WAN_IF=json.dumps(router["wan_interface"]),
+        VPN_IF=json.dumps(router["vpn_interface"]),
+        FORCAD_IF=json.dumps(router["forcad_interface"]),
+        VPN_IP=str(layout["router_vpn_vpn"]),
+        FORCAD_IP=str(layout["forcad_host"]),
+    )
+
+
 def vpn_rules(config):
     layout = network_layout(config)
     return template(
@@ -874,7 +903,7 @@ def forcad_config(config):
                 continue
             lines.append(f"    {key}: {yaml_value(value)}")
     lines.append("teams:")
-    for team in teams(config):
+    for team, entry in zip(teams(config), config["teams"]["entries"], strict=True):
         lines.append("  - name: " + yaml_value(team["name"]))
         lines.append(f"    ip: {team['vulnbox']}")
         if team["kind"] == "npc":
@@ -882,7 +911,7 @@ def forcad_config(config):
         lines.append(f"    highlighted: {str(team['highlighted']).lower()}")
         if team["logo"]:
             lines.append("    logo_path: " + yaml_value("/team-logos/" + team["logo"]))
-        lines.append("    token: null")
+        lines.append("    token: " + yaml_value(entry.get("token")))
         lines.append("    traffic_cidrs:")
         lines.append(f"      - {team['vulnbox']}/32")
         if team["vpn_cidr"] is not None:
@@ -1207,6 +1236,7 @@ def render(config):
         )
     files["router/common.nft"] = router_rules(config)
     files["router/registry.yml"] = (ROOT / "router/registry.yml").read_text()
+    files["router/first_step_installation.nft"] = router_installation_rules(config)
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
     files["router/pre-game.nft"] = (

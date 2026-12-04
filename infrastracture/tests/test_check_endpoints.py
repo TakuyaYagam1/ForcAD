@@ -49,6 +49,31 @@ class EndpointTests(unittest.TestCase):
         self.assertTrue(any(isinstance(handler, checks._NoRedirect) for handler in handlers))
         opener.open.assert_called_once_with("http://10.20.30.40:9109/metrics", timeout=5)
 
+    def test_game_sensor_heartbeat_tolerates_small_clock_skew_only(self):
+        response = MagicMock()
+        response.status = 200
+        response.__enter__.return_value = response
+        opener = MagicMock()
+        opener.open.return_value = response
+        endpoint = "http://10.20.30.40:9911/metrics"
+        with (
+            patch.object(checks.urllib.request, "build_opener", return_value=opener),
+            patch.object(checks.time, "time", return_value=1000),
+        ):
+            for timestamp in (999.0, 1000.04):
+                with self.subTest(timestamp=timestamp):
+                    response.read.return_value = (
+                        f"forcad_game_sync_timestamp_seconds {timestamp}\n".encode()
+                    )
+                    checks.http(endpoint, "game-metrics")
+            for timestamp in (970.0, 1001.1):
+                with self.subTest(timestamp=timestamp):
+                    response.read.return_value = (
+                        f"forcad_game_sync_timestamp_seconds {timestamp}\n".encode()
+                    )
+                    with self.assertRaisesRegex(ValueError, "heartbeat"):
+                        checks.http(endpoint, "game-metrics")
+
     def test_redirect_does_not_fetch_another_endpoint(self):
         paths = []
 

@@ -83,6 +83,11 @@ class VpnObserverTests(unittest.TestCase):
         unit = (self.root / "etc/systemd/system/forcad-vpn-pcap.service").read_text()
         script = (self.root / "usr/lib/forcad/vpn/vpnlib/observers.py").read_text()
         self.assertIn("pcap-capture", unit)
+        self.assertIn(
+            "LoadCredential=observer-inventory.json:/etc/forcad/vpn/observer-inventory.json",
+            unit,
+        )
+        self.assertIn("pcap-capture %d/observer-inventory.json ", unit)
         self.assertIn("/usr/bin/dumpcap", script)
         self.assertIn("UMask=0077", unit)
         self.assertIn("Environment=TZ=UTC", unit)
@@ -105,6 +110,11 @@ class VpnObserverTests(unittest.TestCase):
         history_script = self.root / "usr/lib/forcad/vpn/vpnlib/history.py"
         self.assertIn('["/usr/bin/wg", "show", "wg-attack", "allowed-ips"]', script)
         self.assertIn("/var/lib/forcad-wg-endpoints/history.sqlite3", unit)
+        self.assertIn(
+            "LoadCredential=observer-inventory.json:/etc/forcad/vpn/observer-inventory.json",
+            unit,
+        )
+        self.assertIn("endpoints %d/observer-inventory.json ", unit)
         self.assertIn("Wants=forcad-wg-history.socket", unit)
         self.assertIn(
             "ExecStart=/usr/bin/python3 /usr/lib/forcad/vpn/vpnlib/history.py "
