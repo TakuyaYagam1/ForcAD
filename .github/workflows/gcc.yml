@@ -42,3 +42,7 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: make -C deployment gcc-e2e
+      - name: Exercise GCC administration on a separate deployment
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: make -C deployment gcc-admin-e2e

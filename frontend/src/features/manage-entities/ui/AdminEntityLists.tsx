@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { brand } from "@/app/config/brand";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -29,10 +30,12 @@ import {
 } from "@/shared/lib/queryClient";
 import { useTranslation } from "react-i18next";
 import { useAdminNotification } from "@/shared/ui/admin-notification/useAdminNotification";
+import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
+import type { Team } from "@/entities/team/model/types";
 
 export type AdminEntityKind = "teams" | "services";
 
-interface AdminEntityItem {
+interface AdminEntityItem extends Partial<Pick<Team, "kind" | "logo_path">> {
   id: string | null;
   name: string;
   active: boolean;
@@ -86,6 +89,8 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
   const notify = useAdminNotification();
   const config = entityConfigs[kind];
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmationTrigger = useRef<HTMLButtonElement>(null);
+  const selectionControls = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<SelectionState>({
     kind,
     action: null,
@@ -303,9 +308,10 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
       ),
     );
 
-  const openConfirmation = (action: BatchAction) => {
+  const openConfirmation = (action: BatchAction, trigger: HTMLButtonElement) => {
     setRequestError(null);
     if (selectedAction === action && selectionCount > 0) {
+      confirmationTrigger.current = trigger;
       setConfirmationOpen(true);
     }
   };
@@ -316,6 +322,7 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
         {t("entities.disabledDescription")}
       </p>
       <div
+        ref={selectionControls}
         className="mb-4 flex flex-col items-start gap-2"
         role="group"
         aria-label={t("entities.selectionControls")}
@@ -350,8 +357,8 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
               || selectedAction !== "deactivate"
               || selectionCount === 0
             }
-            onClick={() => {
-              openConfirmation("deactivate");
+            onClick={(event) => {
+              openConfirmation("deactivate", event.currentTarget);
             }}
           >
             {t("entities.deactivateSelected", {
@@ -388,8 +395,8 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
               || selectedAction !== "activate"
               || selectionCount === 0
             }
-            onClick={() => {
-              openConfirmation("activate");
+            onClick={(event) => {
+              openConfirmation("activate", event.currentTarget);
             }}
           >
             {t("entities.activateSelected", {
@@ -425,6 +432,7 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
         {query.data?.map((item) => {
           const id = item.id;
           const action = item.active ? "deactivate" : "activate";
+          const countryMode = kind === "teams" && brand.countryNames && item.kind !== "npc";
           const checked = id !== null
             && selectedAction === action
             && selectedIds.has(id);
@@ -453,8 +461,8 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
                 to={`${config.editPath}${id}`}
                 className={
                   pending
-                    ? "pointer-events-none truncate opacity-50"
-                    : "truncate hover:underline"
+                    ? "admin-entity-list__identity pointer-events-none opacity-50"
+                    : "admin-entity-list__identity hover:underline"
                 }
                 aria-disabled={pending}
                 tabIndex={pending ? -1 : undefined}
@@ -464,7 +472,17 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
                   }
                 }}
               >
-                {item.name}
+                {kind === "teams" && (
+                  <TeamAvatar
+                    name={item.name}
+                    src={item.logo_path}
+                    size="small"
+                    showFallbackIcon={countryMode}
+                    countryMode={countryMode}
+                    decorative
+                  />
+                )}
+                <span>{item.name}</span>
               </Link>
               <span
                 className={`admin-entity-list__status ${item.active ? "bg-emerald-400/10 text-emerald-300" : "bg-slate-400/10 text-slate-400"}`}
@@ -488,6 +506,16 @@ export function AdminEntityLists({ kind }: AdminEntityListsProps) {
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             cancelRef.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            const trigger = confirmationTrigger.current;
+            const target = trigger?.isConnected && !trigger.disabled
+              ? trigger
+              : selectionControls.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
           }}
         >
           <DialogHeader>

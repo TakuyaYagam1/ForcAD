@@ -163,20 +163,20 @@ export async function loginAsAdmin(
 ): Promise<void> {
   await page.goto("/admin/scoreboard");
   await expect(page).toHaveURL(/\/admin\/login$/);
-  await page.getByLabel("Логин", {
+  await page.getByLabel(/^(?:Username|Логин)$/, {
     exact: true
   }).fill(credentials.username);
-  await page.getByLabel("Пароль", {
+  await page.getByLabel(/^(?:Password|Пароль)$/, {
     exact: true
   }).fill(credentials.password);
   await page.getByRole("button", {
-    name: "Войти",
+    name: /^(?:Sign in|Войти)$/,
     exact: true
   }).click();
   await expect(page).toHaveURL(/\/admin\/scoreboard$/);
   await expect(
     page.getByRole("heading", {
-      name: "Управление соревнованием"
+      name: /^(?:Competition management|Управление соревнованием)$/
     }),
   ).toBeVisible();
 }
@@ -336,18 +336,18 @@ export async function resetPractice(page: Page): Promise<void> {
   await page.goto("/admin/scoreboard");
   await expect(
     page.getByRole("heading", {
-      name: "Управление соревнованием"
+      name: /^(?:Competition management|Управление соревнованием)$/
     }),
   ).toBeVisible();
 
   const runtime = await currentRuntime(page);
   if (runtime.practice && ["running", "paused"].includes(runtime.phase)) {
     await page.getByRole("button", {
-      name: "Завершить тестовую игру",
+      name: /^(?:End practice game|Завершить тестовую игру)$/,
       exact: true,
     }).click();
     await page.getByRole("dialog").getByRole("button", {
-      name: "Завершить тестовую игру",
+      name: /^(?:End practice game|Завершить тестовую игру)$/,
       exact: true,
     }).click();
   }

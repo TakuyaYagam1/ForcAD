@@ -665,6 +665,17 @@
 .team-avatar--large > span {
   font-size: 36px;
 }
+.team-avatar.team-avatar--flag {
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 3px;
+}
+.team-avatar--small.team-avatar--flag {
+  width: 36px;
+}
+.team-avatar.team-avatar--flag img {
+  padding: 0;
+}
 .total-column {
   white-space: nowrap;
   min-width: 130px;
@@ -1631,6 +1642,13 @@
   font-size: 16px;
 }
 
+.admin-entity-list__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .admin-entity-list__status {
   flex-shrink: 0;
   border-radius: 5px;
@@ -2035,7 +2053,7 @@
   .team-identity {
     gap: 8px;
   }
-  .team-identity .team-avatar {
+  .team-identity .team-avatar:not(.team-avatar--flag) {
     width: 31px;
     height: 31px;
     border-radius: 4px;

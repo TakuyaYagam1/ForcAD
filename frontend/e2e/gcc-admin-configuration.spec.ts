@@ -33,11 +33,7 @@ test("the isolated ForcAD admin persists country and service renames without cha
 
   await signIn(page);
 
-  const rename = async (kind: "team" | "task", id: string, label: string, value: string) => {
-    await page.goto(`/admin/${kind}/${id}`);
-    await page.getByLabel(label, {
-      exact: true
-    }).fill(value);
+  const save = async (kind: "team" | "task", id: string) => {
     const saved = page.waitForResponse((response) => {
       return new URL(response.url()).pathname === `/api/v1/admin/${kind}s/${id}/` &&
         response.request().method() === "PUT";
@@ -46,19 +42,70 @@ test("the isolated ForcAD admin persists country and service renames without cha
       name: "Save",
       exact: true
     }).click();
-    expect((await saved).ok()).toBe(true);
+    expect((await saved).status(), `Save ${kind} in the fixture`).toBe(200);
+  };
+
+  const country = page.getByLabel("Country", {
+    exact: true
+  });
+  const override = page.getByLabel("Flag image override (optional)");
+  const editTeam = () => page.goto(`/admin/team/${team.id}`);
+  const renameTask = async (name: string) => {
+    await page.goto(`/admin/task/${service.id}`);
+    await page.getByLabel("Service name", {
+      exact: true
+    }).fill(name);
+    await save("task", service.id);
+  };
+  const expectFlag = async (container: ReturnType<Page["locator"]>, code: string) => {
+    const image = container.locator(".team-avatar--flag img");
+    await expect(image).toHaveAttribute("src", new RegExp(`/brand/flags/${code}\\.svg$`));
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   };
 
   try {
-    await rename("team", team.id, "Country", "Kenya");
-    await rename("task", service.id, "Service name", "Review search queue");
+    await editTeam();
+    await country.fill("Kenya");
+    const preview = page.locator(".logo-preview");
+    await expectFlag(preview, "ke");
+    await override.fill("/brand/flags/np.svg");
+    await expectFlag(preview, "np");
+    await save("team", team.id);
+
+    await page.goto("/admin/teams");
+    await expectFlag(page.getByRole("link", {
+      name: "Kenya",
+      exact: true
+    }), "np");
+    await page.goto("/admin/scoreboard");
+    const row = page.locator(`[data-team-id="${team.id}"]`);
+    await expectFlag(row, "np");
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({
+        width,
+        height: 900
+      });
+      const flagBox = (await row.locator(".team-avatar--flag").boundingBox())!;
+      expect(flagBox.width).toBeGreaterThanOrEqual(32);
+      expect(flagBox.width / flagBox.height).toBeCloseTo(1.5, 1);
+    }
+
+    await editTeam();
+    await expect(override).toHaveValue("/brand/flags/np.svg");
+    await page.getByRole("button", {
+      name: "Use country flag"
+    }).press("Enter");
+    await expect(override).toBeFocused();
+    await expect(override).toHaveValue("");
+    await expectFlag(preview, "ke");
+    await save("team", team.id);
+    await renameTask("Review search queue");
     await expect.poll(async () => {
       const current = await board();
-      return [
-        current.teams.find((item) => item.id === team.id)?.name,
-        current.tasks.find((item) => item.id === service.id)?.name,
-      ];
-    }).toEqual(["Kenya", "Review search queue"]);
+      const updatedTeam = current.teams.find((item) => item.id === team.id);
+      return [updatedTeam?.name, updatedTeam?.logo_path, current.tasks.find((item) => item.id === service.id)?.name];
+    }).toEqual(["Kenya", "", "Review search queue"]);
 
     const flag = page.waitForResponse("**/brand/flags/ke.svg");
     await page.goto(`/team/${team.id}`);
@@ -69,8 +116,11 @@ test("the isolated ForcAD admin persists country and service renames without cha
     })).toBeVisible();
     await expect(page.locator(".services-grid")).toContainText("Review search queue");
   } finally {
-    await rename("team", team.id, "Country", team.name);
-    await rename("task", service.id, "Service name", service.name);
+    await editTeam();
+    await country.fill(team.name);
+    await override.fill(team.logo_path);
+    await save("team", team.id);
+    await renameTask(service.name);
     await expect.poll(async () => {
       const current = await board();
       return [
@@ -153,4 +203,25 @@ test("admin keeps the round timer in the header and opens game settings", async 
   })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(settings).toBeFocused();
+});
+
+
+test("canceling a match confirmation returns keyboard focus to the match control", async ({ page }) => {
+  await signIn(page);
+  const start = page.getByRole("button", {
+    name: "Start practice game",
+    exact: true
+  });
+  await start.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Start practice game?",
+    exact: true
+  });
+  await expect(dialog.getByRole("button", {
+    name: "Cancel",
+    exact: true
+  })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(start).toBeFocused();
 });

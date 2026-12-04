@@ -4,6 +4,7 @@ umask 077
 run_load=0
 run_monitoring=0
 run_gcc_e2e=0
+run_gcc_admin_e2e=0
 api_replicas=2
 windows_host=0
 case "$(uname -s)" in
@@ -14,7 +15,7 @@ case "${1:-}" in
     "") run_e2e=0 ;;
     --e2e)
         if (( $# != 1 )); then
-            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
+            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--gcc-admin-e2e|--load|--monitoring]' >&2
             exit 2
         fi
         run_e2e=1
@@ -24,9 +25,14 @@ case "${1:-}" in
         run_e2e=1
         run_gcc_e2e=1
         ;;
+    --gcc-admin-e2e)
+        if (( $# != 1 )); then exit 2; fi
+        run_e2e=1
+        run_gcc_admin_e2e=1
+        ;;
     --load)
         if (( $# != 1 )); then
-            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
+            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--gcc-admin-e2e|--load|--monitoring]' >&2
             exit 2
         fi
         run_e2e=0
@@ -38,7 +44,7 @@ case "${1:-}" in
         run_monitoring=1
         ;;
     *)
-        echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
+        echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--gcc-admin-e2e|--load|--monitoring]' >&2
         exit 2
         ;;
 esac
@@ -405,7 +411,16 @@ fi
 
 "${compose[@]}" exec -T worker python - < "$repo_root/backend/integration_test/scripts/check_worker.py"
 
-if (( run_gcc_e2e )); then
+if (( run_gcc_admin_e2e )); then
+    # These exercises edit a private fixture, including its durable announcements.
+    # The other deployment modes run the standard API smoke against their own fixture.
+    for spec in gcc-admin-game gcc-admin-entities gcc-admin-final; do
+        "${compose[@]}" --profile e2e run --rm --no-deps -e FORCAD_E2E_ADMIN_AUDIT=1 e2e \
+            ./node_modules/.bin/playwright test --reporter=line --output="/artifacts/$spec" \
+            "e2e/$spec.spec.ts"
+    done
+    exit 0
+elif (( run_gcc_e2e )); then
     "${compose[@]}" --profile e2e run --rm --no-deps e2e \
         ./node_modules/.bin/playwright test --reporter=line --output=/artifacts/test-results \
         e2e/gcc-configuration.spec.ts e2e/gcc-admin-configuration.spec.ts \

@@ -193,16 +193,6 @@
   overflow-wrap: anywhere;
 }
 
-.admin-page--scoreboard .team-avatar {
-  width: 26px;
-  height: 18px;
-  border-radius: 2px;
-}
-
-.admin-page--scoreboard .team-avatar img {
-  object-fit: contain;
-}
-
 .admin-page--scoreboard :is(.rank-number, .score-value) {
   font-size: 1rem;
   font-variant-numeric: tabular-nums;

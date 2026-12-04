@@ -18,7 +18,7 @@ export SEMGREP_LOG_FILE := $(CACHE)/semgrep.log
 # Semgrep also runs on hosts where io_uring is unavailable or restricted.
 export EIO_BACKEND ?= posix
 
-.PHONY: help test test-integration test-deployment test-load test-monitoring test-network e2e gcc-e2e security security-filesystem security-secrets security-semgrep security-go-vuln security-rules security-test security-image security-images
+.PHONY: help test test-integration test-deployment test-load test-monitoring test-network e2e gcc-e2e gcc-admin-e2e security security-filesystem security-secrets security-semgrep security-go-vuln security-rules security-test security-image security-images
 
 IMAGE_TARGETS ?=
 _IMAGE_TARGETS_ALLOWED := runtime worker nginx postgres pgbouncer nats zeek demo
@@ -56,6 +56,9 @@ e2e: ## Check an isolated production stack through Playwright and its API.
 
 gcc-e2e: ## Check the GCC branch contracts on an isolated production stack.
 	../backend/integration_test/scripts/test_deployment.sh --gcc-e2e
+
+gcc-admin-e2e: ## Exercise the full GCC admin workflows on a disposable deployment.
+	../backend/integration_test/scripts/test_deployment.sh --gcc-admin-e2e
 
 $(REPORTS) $(CACHE):
 	umask 077; mkdir -p "$@"

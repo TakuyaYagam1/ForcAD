@@ -48,6 +48,8 @@ export function GameControls() {
   const [confirmation, setConfirmation] = useState<ConfirmedAction | null>(null);
   const [error, setError] = useState<unknown | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmationTrigger = useRef<HTMLButtonElement>(null);
+  const controlsRef = useRef<HTMLElement>(null);
   const action = phase === "paused" ? "resume" : "pause";
   const mutation = useMutation({
     mutationFn: async (next: GameAction) => {
@@ -94,7 +96,8 @@ export function GameControls() {
   const finishLabel = practice ? t("game.finishPractice") : t("game.finish");
   const confirmLabel = confirmation === "start_practice" ? t("game.startPractice")
     : confirmation === "start_final" ? t("game.startFinal") : finishLabel;
-  const openConfirmation = (next: ConfirmedAction) => {
+  const openConfirmation = (next: ConfirmedAction, trigger: HTMLButtonElement) => {
+    confirmationTrigger.current = trigger;
     setError(null);
     setConfirmationGeneration(generation);
     setConfirmation(next);
@@ -115,7 +118,7 @@ export function GameControls() {
       ? t("game.errors.stateChanged")
       : apiErrorMessage(error, t("game.errors.commandFailed"));
   return (
-    <section className="admin-game-controls" aria-label={t("game.sectionLabel")}>
+    <section ref={controlsRef} tabIndex={-1} className="admin-game-controls" aria-label={t("game.sectionLabel")}>
       <div className="admin-game-controls__actions">
         <Button variant="outline" disabled={disabled || !playing} onClick={() => {
           return mutation.mutate(action)
@@ -128,8 +131,8 @@ export function GameControls() {
         <Button variant={canStart ? "default" : "outline"}
           className={canStart ? undefined : "admin-game-controls__finish"}
           disabled={disabled || (!canStart && !playing)}
-          onClick={() => {
-            return openConfirmation(canStart ? "start_final" : "finish")
+          onClick={(event) => {
+            return openConfirmation(canStart ? "start_final" : "finish", event.currentTarget)
           }}>
           {canStart ? <Play /> : <Flag />}
           {canStart ? t("game.startFinal") : finishLabel}
@@ -140,8 +143,8 @@ export function GameControls() {
             className="admin-game-controls__full-row"
             variant="outline"
             disabled={disabled}
-            onClick={() => {
-              return openConfirmation("start_practice")
+            onClick={(event) => {
+              return openConfirmation("start_practice", event.currentTarget)
             }}
           >
             <Play /> {t("game.startPractice")}
@@ -157,6 +160,15 @@ export function GameControls() {
         <DialogContent onOpenAutoFocus={(event) => {
           event.preventDefault();
           cancelRef.current?.focus();
+        }} onCloseAutoFocus={(event) => {
+          const trigger = confirmationTrigger.current;
+          const target = trigger?.isConnected && !trigger.disabled
+            ? trigger
+            : controlsRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? controlsRef.current;
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
         }}>
           <DialogHeader>
             <DialogTitle>{t("game.confirmTitle", {

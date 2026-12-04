@@ -154,7 +154,7 @@ export function ScoreboardTable({
           <ScoreboardRows teams={teams} motionEpoch={motionEpoch}>
             {teams.map((team, index) => {
               const rank = index + 1;
-              const flagInfo = resolveTeamFlagInfo(team, brand.countryNames);
+              const flagInfo = admin ? null : resolveTeamFlagInfo(team, brand.countryNames);
               return (
                 <tr
                   key={team.id}
@@ -183,7 +183,14 @@ export function ScoreboardTable({
                           phase={index * 0.85 + 0.4}
                         />
                       ) : (
-                        <TeamAvatar name={team.name} src={flagInfo?.url ?? team.logo_path} />
+                        <TeamAvatar
+                          name={team.name}
+                          src={team.logo_path}
+                          size={admin ? "small" : "normal"}
+                          countryMode={admin && brand.countryNames}
+                          showFallbackIcon={admin && brand.countryNames}
+                          decorative={admin}
+                        />
                       )}
                       <span>
                         <span className="team-name">{team.name}</span>

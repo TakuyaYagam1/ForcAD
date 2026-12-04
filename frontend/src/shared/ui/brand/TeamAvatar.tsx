@@ -2,6 +2,7 @@ import { useState } from "react";
 import { UsersRound } from "lucide-react";
 import { SERVER_URL } from "@/shared/config/urls";
 import { useTranslation } from "react-i18next";
+import { resolveTeamFlagInfo } from "@/shared/lib/teamCountry";
 
 function resolveImageSource(src?: string) {
   if (!src) {
@@ -20,16 +21,24 @@ export function TeamAvatar({
   src,
   size = "normal",
   showFallbackIcon = false,
+  countryMode = false,
+  decorative = false,
 }: {
   name: string;
   src?: string;
   size?: "small" | "normal" | "large";
   showFallbackIcon?: boolean;
+  countryMode?: boolean;
+  decorative?: boolean;
 }) {
   const { t } = useTranslation("common");
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   // Relative team logos are hosted by the same ForcAD server as the API.
-  const imageSrc = resolveImageSource(src);
+  const flag = countryMode ? resolveTeamFlagInfo({
+    name,
+    logo_path: src,
+  }, true) : null;
+  const imageSrc = resolveImageSource(flag?.url ?? src?.trim());
   const showImage = Boolean(imageSrc && failedSrc !== imageSrc);
 
   if (!showImage && !showFallbackIcon) {
@@ -37,11 +46,11 @@ export function TeamAvatar({
   }
 
   return (
-    <span className={`team-avatar team-avatar--${size}`}>
+    <span className={`team-avatar team-avatar--${size}${flag ? " team-avatar--flag" : ""}`} aria-hidden={decorative || undefined}>
       {showImage ? (
         <img
           src={imageSrc}
-          alt={t("team.logoAlt", {
+          alt={decorative ? "" : t(flag ? "team.flagAlt" : "team.logoAlt", {
             name
           })}
           loading="lazy"

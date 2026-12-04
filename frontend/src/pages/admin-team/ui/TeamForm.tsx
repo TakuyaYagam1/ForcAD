@@ -15,7 +15,7 @@ import type { TeamDraft } from "@/entities/team/model/types";
 import { MAX_TEAM_NAME_LENGTH } from "@/shared/lib/adminValidation";
 import { countryNames } from "@/shared/lib/teamCountry";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
-import type { FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 type TeamFieldChange = <Field extends keyof TeamDraft>(
@@ -49,6 +49,7 @@ export function TeamForm({
   const { t } = useTranslation("admin");
   const isNpc = team.kind === "npc";
   const usesCountryName = brand.countryNames && !isNpc;
+  const logoInput = useRef<HTMLInputElement>(null);
   return (
     <form onSubmit={onSubmit} noValidate>
       <Card className="admin-form admin-form--editor !p-0">
@@ -91,13 +92,14 @@ export function TeamForm({
             <TeamAvatar
               name={team.name || t("common.team")}
               src={team.logo_path}
+              countryMode={usesCountryName}
               size="large"
               showFallbackIcon
             />
             <p>
-              {t("team.logoPreview")}
+              {t(usesCountryName ? "team.flagPreview" : "team.logoPreview")}
               <br />
-              {t("team.logoInstructions")}
+              {t(usesCountryName ? "team.flagInstructions" : "team.logoInstructions")}
             </p>
           </div>
 
@@ -156,11 +158,23 @@ export function TeamForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="logo_path">{t(usesCountryName ? "team.flagOverride" : "team.logoUrl")}</Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="logo_path">{t(usesCountryName ? "team.flagOverride" : "team.logoUrl")}</Label>
+              {usesCountryName && team.logo_path.trim() && (
+                <Button type="button" size="sm" variant="outline" disabled={saving || reloading}
+                  onClick={() => {
+                    onChange("logo_path", "");
+                    logoInput.current?.focus();
+                  }}>
+                  {t("team.useCountryFlag")}
+                </Button>
+              )}
+            </div>
             <Input
               disabled={saving || reloading || isNpc}
               id="logo_path"
-              placeholder={t("team.logoPlaceholder")}
+              ref={logoInput}
+              placeholder={t(usesCountryName ? "team.flagPlaceholder" : "team.logoPlaceholder")}
               value={team.logo_path}
               onChange={(event) => {
                 return onChange("logo_path", event.target.value)

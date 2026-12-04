@@ -7,6 +7,7 @@ export const commonEn = {
   },
   team: {
     linkLabel: "Team {{name}}",
+    flagAlt: "Flag for {{name}}",
     logoAlt: "{{name}} logo",
   },
   score: {

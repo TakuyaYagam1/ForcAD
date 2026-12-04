@@ -29,6 +29,8 @@ if (
 
 export default defineConfig({
   testDir: "./e2e",
+  // The full GCC admin audit needs its own disposable deployment.
+  testIgnore: process.env.FORCAD_E2E_ADMIN_AUDIT === "1" ? [] : /gcc-admin-(?:entities|game|final)\.spec\.ts$/,
   fullyParallel: false,
   workers: 1,
   retries: 0,
