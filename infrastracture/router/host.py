@@ -59,6 +59,7 @@ class Bundle(BundleBase):
         )
         for name in ("common.nft", "game.nft", "pre-game.nft"):
             self.copy(name, f"{base}/{name}")
+        self.copy("registry.yml", "/etc/docker/registry/config.yml", 0o644)
         active = self.path(f"{base}/active.nft")
         if active.exists():
             content = self.path(f"{base}/active.nft").read_bytes()

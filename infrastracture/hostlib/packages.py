@@ -261,7 +261,10 @@ class Dependencies:
         self.data["pending"] = {
             "before": sorted(self.present()),
             "candidates": candidates,
-            "units": {name: self._unit(name) for name in SERVICES},
+            "units": {
+                name: self._unit(name)
+                for name in (*SERVICES, *(["docker-registry.service"] if self.role == "router" else []))
+            },
         }
         self.save()
         try:
@@ -434,7 +437,7 @@ class Dependencies:
         self._prepare_dns()
         packages = [
             *BASE,
-            *(["vlan"] if self.role == "router" else ["wireguard-tools"]),
+            *(["vlan", "docker-registry"] if self.role == "router" else ["wireguard-tools"]),
         ]
         self.install_packages(packages)
         if not self.bundle.files_only:
