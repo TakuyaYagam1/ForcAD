@@ -15,6 +15,7 @@ NFTABLES = "nftables.service"
 NETWORK_RULES = "network-rules.service"
 NETWORK_METRICS = "network-metrics.service"
 GAME_METRICS = "game-metrics.service"
+REGISTRY = "docker-registry.service"
 FIREWALL_MANAGERS = ("ufw.service", "firewalld.service")
 
 BASE_TABLES = {"inet forcad_router", "ip forcad_nat"}
@@ -55,7 +56,7 @@ class System:
             raise ValueError("Router runtime actions require the host root /")
 
     def _units_for(self, options):
-        names = [FIREWALL, NETWORKING, NFTABLES, *FIREWALL_MANAGERS]
+        names = [FIREWALL, NETWORKING, NFTABLES, REGISTRY, *FIREWALL_MANAGERS]
         if options["network_metrics"]:
             names.extend((NETWORK_RULES, NETWORK_METRICS))
         if options["game_metrics"]:
@@ -409,6 +410,7 @@ class System:
 
         firewall = current_units[FIREWALL]
         self._require_not_masked(FIREWALL, firewall)
+        self._require_not_masked(REGISTRY, current_units[REGISTRY])
 
     def preflight_monitoring(self, before, options):
         """Validate only the installed router and the monitoring resources."""
@@ -605,6 +607,7 @@ class System:
         if selected["game_metrics"]:
             self._check_sensor_account()
             self._ensure_metrics_unit(GAME_METRICS, selected)
+        self._ensure_metrics_unit(REGISTRY, selected)
         self.verify(selected)
 
     def apply_monitoring(
@@ -835,6 +838,7 @@ class System:
             order.append(GAME_METRICS)
         if selected["network_metrics"]:
             order.append(NETWORK_RULES)
+        order.append(REGISTRY)
         order.append(FIREWALL)
         states = {unit: self._unit_state(unit) for unit in order}
         self._validate_unit_states(states)
@@ -892,7 +896,7 @@ class System:
         current = {name: self._unit_state(name) for name in units}
         self._validate_unit_states(units)
         self._validate_unit_states(current)
-        order = [NFTABLES, FIREWALL, NETWORK_RULES, NETWORK_METRICS, GAME_METRICS]
+        order = [NFTABLES, FIREWALL, NETWORK_RULES, NETWORK_METRICS, GAME_METRICS, REGISTRY]
         order += [name for name in units if name not in order]
 
         for unit in order:
@@ -986,7 +990,7 @@ class System:
         """Require the selected units to be loaded, active, and boot-enabled."""
         self._require_live_root()
         selected = self._options(options)
-        required = [FIREWALL, NETWORKING]
+        required = [FIREWALL, NETWORKING, REGISTRY]
         if selected["network_metrics"]:
             required.extend((NETWORK_RULES, NETWORK_METRICS))
         if selected["game_metrics"]:

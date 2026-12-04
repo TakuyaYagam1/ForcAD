@@ -71,6 +71,20 @@ class RenderTests(unittest.TestCase):
         self.assertIn("type filter hook input priority -10; policy drop;", rules)
         self.assertNotIn("iifname $wan_if ip daddr $wan_ip tcp dport 80", rules)
 
+    def test_router_registry_accepts_only_team_networks(self):
+        rules = render.router_rules(self.config)
+        self.assertIn(
+            "iifname $team_ifs ip saddr $team_nets tcp dport 5000 counter accept",
+            rules,
+        )
+        self.assertIn("type filter hook input priority -10; policy drop;", rules)
+        with mock.patch.object(render, "fresh_forcad_files", return_value={}):
+            files = render.render(self.config)
+        self.assertIn("router/registry.yml", files)
+        self.assertIn(
+            "remoteurl: https://registry-1.docker.io", files["router/registry.yml"]
+        )
+
     def test_public_wan_ssh_requires_boolean(self):
         example = (ROOT / "settings.example.toml").read_text().replace(
             "wan_ssh_public = false", 'wan_ssh_public = "true"'

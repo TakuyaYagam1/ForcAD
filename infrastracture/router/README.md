@@ -19,6 +19,16 @@ sudo bash install.sh
 sudo bash test.sh
 ```
 
+The installer installs Debian's `docker-registry` package, writes
+`/etc/docker/registry/config.yml` and enables `docker-registry.service`.
+It serves a Docker Hub pull-through cache on TCP/5000 for team VLAN sources
+only; the WAN and participant VPN cannot reach it. Team clients must explicitly
+configure the router's team-gateway address as their registry mirror. The
+registry uses plain HTTP: configure Docker's `insecure-registries` for that
+address, or deploy TLS separately before using it. Cache data remains in
+`/var/lib/docker-registry` after removal; remove it manually if no longer needed.
+
+
 ## Exporters
 
 The bundle includes the network exporter; the Router does not need Go.

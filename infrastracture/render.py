@@ -1206,6 +1206,7 @@ def render(config):
             f"After=forcad-{role}-firewall.service\n"
         )
     files["router/common.nft"] = router_rules(config)
+    files["router/registry.yml"] = (ROOT / "router/registry.yml").read_text()
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
     files["router/pre-game.nft"] = (

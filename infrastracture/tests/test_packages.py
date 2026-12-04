@@ -433,6 +433,22 @@ not-installed absent-package:amd64
         ]
         self.assertEqual(len(installs), 2)
 
+    def test_router_installs_registry_package(self):
+        self.service_states_after["docker-registry.service"] = {
+            "LoadState": "loaded",
+            "ActiveState": "inactive",
+            "UnitFileState": "enabled",
+        }
+        manager = self.manager("router")
+        manager.install()
+        packages = json.loads(self.state("router").read_text())["packages"]
+        self.assertIn("docker-registry:amd64", packages)
+        self.assertIn("vlan:amd64", packages)
+        self.assertIn(
+            ("systemctl", "disable", "docker-registry.service"),
+            [command for command, _ in self.calls],
+        )
+
     def test_new_service_is_disabled_without_being_started(self):
         manager = self.manager()
         self.create_state(manager)
