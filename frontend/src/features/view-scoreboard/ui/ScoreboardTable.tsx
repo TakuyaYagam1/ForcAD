@@ -1,3 +1,4 @@
+import { DEMO_MODE } from "@/app/demo/mode";
 import { brand } from "@/app/config/brand";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { ServiceCheckerSummary } from "@/features/view-checker-status/ui/ServiceCheckerSummary";
@@ -68,6 +69,7 @@ export function ScoreboardTable({
   const motionEpoch = useScoreboardStore((state) => state.snapshotEpoch);
   const frameRef = useRef<HTMLDivElement>(null);
   const previewLarge =
+    DEMO_MODE &&
     !admin &&
     ["127.0.0.1", "localhost"].includes(window.location.hostname) &&
     new URLSearchParams(search).get("preview") === "large";

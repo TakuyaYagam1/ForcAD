@@ -18,7 +18,6 @@ import { StatCard } from "@/shared/ui/brand/StatCard";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import { WavingSilkFlag } from "@/shared/ui/brand/WavingSilkFlag";
 import { AlertCircle, ArrowLeft } from "lucide-react";
-import type { CSSProperties } from "react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -95,10 +94,6 @@ export function TeamScoreboardView() {
       </div>
     );
   }
-
-  const serviceGridStyle = {
-    "--service-count": Math.max(1, tasks.length),
-  } as CSSProperties;
 
   return (
     <div className="team-page">
@@ -183,7 +178,7 @@ export function TeamScoreboardView() {
               <h2>{t("teamScoreboard.servicesTitle")}</h2>
             </div>
 
-            <div className="services-grid" style={serviceGridStyle}>
+            <div className="services-grid">
               {(tasks ?? []).map((task) => {
                 const value = values.find((item) => {
                   return item.taskId === task.id;

@@ -19,6 +19,7 @@ import type {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -99,9 +100,8 @@ export function ServiceVizCarousel({
 
   const count = tasks.length;
   const [activeIndex, setActiveIndex] = useState(0);
-  const [fullscreenIndex, setFullscreenIndex] = useState<number | null>(null);
+  const [fullscreenTaskKey, setFullscreenTaskKey] = useState<string | null>(null);
   const [controlsIdle, setControlsIdle] = useState(false);
-  const safeActiveIndex = normalizeIndex(activeIndex, count);
 
   const anchorRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -119,7 +119,6 @@ export function ServiceVizCarousel({
   const wasDraggedRef = useRef(false);
   const fsDragStartXRef = useRef<number | null>(null);
   const startTimeRef = useRef<number | null>(null);
-  const fullscreenIndexRef = useRef<number | null>(fullscreenIndex);
   const controlsIdleRef = useRef(false);
   const idleTimerRef = useRef<number | null>(null);
 
@@ -130,6 +129,7 @@ export function ServiceVizCarousel({
 
       return {
         task,
+        key: task.id ?? `name:${task.name}`,
         idx,
         value,
         statusStyle,
@@ -138,14 +138,35 @@ export function ServiceVizCarousel({
   }, [tasks, values]);
 
   const itemsRef = useRef(items);
+  const fsItem = items.find((item) => item.key === fullscreenTaskKey) ?? null;
+  const fullscreenItemRef = useRef(fsItem);
+  const fullscreenIndex = fsItem?.idx ?? null;
+  const isFullscreen = fsItem !== null;
+  const safeActiveIndex = fullscreenIndex ?? normalizeIndex(activeIndex, count);
 
-  useEffect(() => {
+  if (fullscreenTaskKey !== null && !fsItem) {
+    setFullscreenTaskKey(null);
+  }
+
+  if (fullscreenIndex !== null && activeIndex !== fullscreenIndex) {
+    setActiveIndex(fullscreenIndex);
+  }
+
+  useLayoutEffect(() => {
+    const previous = fullscreenItemRef.current;
+    const countChanged = itemsRef.current.length !== items.length;
     itemsRef.current = items;
-  }, [items]);
+    fullscreenItemRef.current = fsItem;
+    if (previous && !fsItem) {
+      autoElapsedRef.current = 0;
+      nextAutoDelayRef.current = MANUAL_COOLDOWN_MS;
+    }
 
-  useEffect(() => {
-    fullscreenIndexRef.current = fullscreenIndex;
-  }, [fullscreenIndex]);
+    if (countChanged || (fsItem && previous?.idx !== fsItem.idx)) {
+      targetPosRef.current = safeActiveIndex;
+      displayPosRef.current = safeActiveIndex;
+    }
+  }, [items, fsItem, safeActiveIndex]);
 
   const selectIndex = useCallback(
     (nextIndex: number) => {
@@ -179,33 +200,22 @@ export function ServiceVizCarousel({
 
   const stepFullscreen = useCallback(
     (step: number) => {
-      if (count <= 1) {
+      const currentItems = itemsRef.current;
+      const current = fullscreenItemRef.current;
+      if (!current || currentItems.length <= 1) {
         return;
       }
 
-      setFullscreenIndex((prev) => {
-        if (prev === null) {
-          return null;
-        }
-
-        const next = normalizeIndex(prev + step, count);
-        const delta = shortestDelta(targetPosRef.current, next, count);
-        targetPosRef.current += delta;
-        displayPosRef.current = targetPosRef.current;
-        autoElapsedRef.current = 0;
-        nextAutoDelayRef.current = MANUAL_COOLDOWN_MS;
-        setActiveIndex(next);
-
-        return next;
-      });
+      const next = currentItems[normalizeIndex(current.idx + step, currentItems.length)];
+      autoElapsedRef.current = 0;
+      nextAutoDelayRef.current = MANUAL_COOLDOWN_MS;
+      setFullscreenTaskKey(next.key);
     },
-    [count],
+    [],
   );
 
   const closeFullscreen = useCallback(() => {
-    autoElapsedRef.current = 0;
-    nextAutoDelayRef.current = MANUAL_COOLDOWN_MS;
-    setFullscreenIndex(null);
+    setFullscreenTaskKey(null);
   }, []);
 
   const openFullscreen = useCallback(
@@ -220,7 +230,7 @@ export function ServiceVizCarousel({
       autoElapsedRef.current = 0;
       nextAutoDelayRef.current = MANUAL_COOLDOWN_MS;
       setActiveIndex(wrapped);
-      setFullscreenIndex(wrapped);
+      setFullscreenTaskKey(itemsRef.current[wrapped].key);
     },
     [count],
   );
@@ -434,10 +444,10 @@ export function ServiceVizCarousel({
         );
       }
 
-      const fsIdx = fullscreenIndexRef.current;
+      const fullscreenEntry = fullscreenItemRef.current;
       const fsCanvas = fsCanvasRef.current;
 
-      if (fsIdx !== null && fsCanvas && currentItems[fsIdx]) {
+      if (fullscreenEntry && fsCanvas) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const cssW = fsCanvas.clientWidth || window.innerWidth || 1280;
         const cssH = fsCanvas.clientHeight || window.innerHeight || 720;
@@ -452,14 +462,13 @@ export function ServiceVizCarousel({
         const fsCtx = fsCanvas.getContext("2d");
 
         if (fsCtx) {
-          const entry = currentItems[fsIdx];
           renderServiceVizFrame(
             fsCtx,
             targetW,
             targetH,
-            entry.task.name,
-            entry.idx,
-            entry.value?.status,
+            fullscreenEntry.task.name,
+            fullscreenEntry.idx,
+            fullscreenEntry.value?.status,
             elapsedSec,
           );
         }
@@ -468,8 +477,8 @@ export function ServiceVizCarousel({
     [],
   );
 
-  useEffect(() => {
-    if (fullscreenIndex === null) {
+  useLayoutEffect(() => {
+    if (!isFullscreen) {
       return;
     }
 
@@ -495,7 +504,7 @@ export function ServiceVizCarousel({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleGlobalKey);
     };
-  }, [fullscreenIndex, closeFullscreen, stepFullscreen]);
+  }, [isFullscreen, closeFullscreen, stepFullscreen]);
 
   useEffect(() => {
     if (count === 0) {
@@ -613,7 +622,7 @@ export function ServiceVizCarousel({
         return;
       }
 
-      if (count > 1 && fullscreenIndexRef.current === null) {
+      if (count > 1 && fullscreenItemRef.current === null) {
         autoElapsedRef.current += dtMs;
 
         if (autoElapsedRef.current >= nextAutoDelayRef.current) {
@@ -743,10 +752,6 @@ export function ServiceVizCarousel({
   }
 
   const activeItem = items[safeActiveIndex] ?? items[0];
-  const fsItem =
-    fullscreenIndex !== null
-      ? (items[normalizeIndex(fullscreenIndex, count)] ?? null)
-      : null;
 
   return (
     <section
@@ -813,7 +818,7 @@ export function ServiceVizCarousel({
 
                 return (
                   <div
-                    key={entry.task.id ?? entry.task.name}
+                    key={entry.key}
                     ref={(el) => {
                       cardRefs.current[idx] = el;
                     }}

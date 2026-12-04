@@ -46,3 +46,30 @@ test("a native local flag override takes precedence over the country name", () =
     url: "/brand/flags/br.svg"
   });
 });
+
+test("explicit logos are kept across country detection and backup restores", () => {
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Japan",
+    logo_path: "/api/v1/client/team-logos/_delegation%20flag.svg",
+  }, true), {
+    url: "/api/v1/client/team-logos/_delegation%20flag.svg"
+  });
+  assert.equal(resolveTeamFlagInfo({
+    name: "Japan",
+    logo_path: "https://example.test/team.svg"
+  }, true), null);
+  assert.equal(resolveTeamFlagInfo({
+    name: "Japan",
+    logo_path: "/team-logos/a%2Fb.svg"
+  }, true), null);
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Hong Kong"
+  }, true), {
+    url: "/brand/flags/hk.svg"
+  });
+  assert.deepEqual(resolveTeamFlagInfo({
+    name: "Hong Kong SAR China"
+  }, true), {
+    url: "/brand/flags/hk.svg"
+  });
+});

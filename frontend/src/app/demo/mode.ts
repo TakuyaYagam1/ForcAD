@@ -1,7 +1,7 @@
 const STORAGE_KEY = "forcad-demo-mode";
 
 function readDemoMode() {
-  if (import.meta.env.MODE === "live") {
+  if (import.meta.env.MODE === "live" || (import.meta.env.PROD && import.meta.env.MODE !== "demo")) {
     return false;
   }
 

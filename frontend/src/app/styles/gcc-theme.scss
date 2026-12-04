@@ -1989,7 +1989,7 @@ body .team-page .services-panel .section-heading {
 
 body .team-page .services-panel .services-grid {
   display: grid;
-  grid-template-columns: repeat(var(--service-count, 5), minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 14px;
   padding: 16px 0 4px;
 }

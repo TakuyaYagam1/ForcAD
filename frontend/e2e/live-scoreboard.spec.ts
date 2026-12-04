@@ -200,8 +200,10 @@ test("live frames update public standings and profiles and survive a cached reco
     return route.abort();
   });
 
-  await page.goto("/?demo=0");
+  await page.goto("/?demo=0&preview=large");
   await expect(page.locator(".scoreboard-table tbody tr")).toHaveCount(2);
+  const leadingCell = page.locator(".scoreboard-table tbody tr").first().locator(".service-cell");
+  await expect(leadingCell.locator(".service-metric").nth(1).locator("strong")).toHaveText("1,000");
   await expect(page.locator(".team-name").filter({
     hasText: "First Team",
   })).toBeVisible();
@@ -576,6 +578,11 @@ test("event views distinguish issue round from acceptance round across HTTP and 
   });
 
   await page.goto("/live?demo=0");
+  const firstBloodFilter = page.getByRole("button", {
+    name: /First Blood only/,
+  });
+  await firstBloodFilter.click();
+  await expect(firstBloodFilter).toHaveAttribute("aria-pressed", "true");
   const pinned = page.getByRole("region", {
     name: "First Blood"
   });
@@ -584,6 +591,8 @@ test("event views distinguish issue round from acceptance round across HTTP and 
   });
   await expect(httpCapture).toContainText("Flag issued in round 7");
   await expect(httpCapture).toContainText("Capture credited in round 9");
+  await firstBloodFilter.click();
+  await expect(pinned).toHaveCount(0);
   const recent = page.getByRole("region", {
     name: "Recent competition events",
   });
@@ -617,10 +626,9 @@ test("event views distinguish issue round from acceptance round across HTTP and 
     timestamp: "2026-10-11T12:01:00Z",
   }));
   const websocketCapture = recent.locator(".event-item").filter({
-    hasText: "Second Team",
-  }).filter({
-    hasText: "Capture credited in round 9",
+    has: page.locator('time[datetime="2026-10-11T12:01:00.000Z"]'),
   });
+  await expect(websocketCapture.getByRole("link").first()).toHaveText("Second Team");
   await expect(websocketCapture).toContainText("Flag issued in round 7");
   await expect(websocketCapture).toContainText("Capture credited in round 9");
 });

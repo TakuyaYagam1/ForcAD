@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 run_load=0
 run_monitoring=0
+run_gcc_e2e=0
 api_replicas=2
 windows_host=0
 case "$(uname -s)" in
@@ -13,14 +14,19 @@ case "${1:-}" in
     "") run_e2e=0 ;;
     --e2e)
         if (( $# != 1 )); then
-            echo 'Usage: test_deployment.sh [--e2e|--load|--monitoring]' >&2
+            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
             exit 2
         fi
         run_e2e=1
         ;;
+    --gcc-e2e)
+        if (( $# != 1 )); then exit 2; fi
+        run_e2e=1
+        run_gcc_e2e=1
+        ;;
     --load)
         if (( $# != 1 )); then
-            echo 'Usage: test_deployment.sh [--e2e|--load|--monitoring]' >&2
+            echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
             exit 2
         fi
         run_e2e=0
@@ -32,7 +38,7 @@ case "${1:-}" in
         run_monitoring=1
         ;;
     *)
-        echo 'Usage: test_deployment.sh [--e2e|--load|--monitoring]' >&2
+        echo 'Usage: test_deployment.sh [--e2e|--gcc-e2e|--load|--monitoring]' >&2
         exit 2
         ;;
 esac
@@ -266,6 +272,7 @@ unset COMPOSE_PROFILES COMPOSE_ENV_FILES COMPOSE_FILE COMPOSE_PROJECT_NAME COMPO
     FORCAD_GRAFANA_MEMORY FORCAD_GRAFANA_MEMORY_RESERVATION \
     FORCAD_API_REPLICAS FORCAD_RECEIVER_REPLICAS FORCAD_WORKER_REPLICAS FORCAD_TICKER_REPLICAS \
     VITE_BRAND_NAME VITE_BRAND_LOGO VITE_BRAND_PRIMARY VITE_BRAND_ACCENT \
+    VITE_BRAND_SUBTITLE VITE_COUNTRY_NAMES_AS_TEAMS FORCAD_FRONTEND_MODE \
     FORCAD_POSTGRES_IMAGE NATS_URL NATS_USER NATS_PASSWORD NATS_STREAM NATS_SUBJECT \
     NATS_CONSUMER NATS_MAX_ACK_PENDING
 
@@ -398,7 +405,13 @@ fi
 
 "${compose[@]}" exec -T worker python - < "$repo_root/backend/integration_test/scripts/check_worker.py"
 
-if (( run_e2e )); then
+if (( run_gcc_e2e )); then
+    "${compose[@]}" --profile e2e run --rm --no-deps e2e \
+        ./node_modules/.bin/playwright test --reporter=line --output=/artifacts/test-results \
+        e2e/gcc-configuration.spec.ts e2e/gcc-admin-configuration.spec.ts \
+        e2e/i18n.spec.ts e2e/public-pages.spec.ts e2e/route-loading.spec.ts \
+        e2e/event-reconnect.spec.ts e2e/live-scoreboard.spec.ts e2e/service-viz-inventory.spec.ts
+elif (( run_e2e )); then
     "${compose[@]}" --profile e2e run --rm --no-deps e2e
 fi
 

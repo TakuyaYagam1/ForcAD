@@ -1,0 +1,44 @@
+name: GCC scoreboard
+on:
+  push:
+    branches: [gcc]
+  pull_request:
+    branches: [gcc]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gcc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.0
+        with:
+          version: "12.21.0"
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm --dir frontend install --frozen-lockfile
+      - name: Check frontend
+        run: |
+          pnpm --dir frontend lint
+          pnpm --dir frontend build
+          pnpm --dir frontend typecheck:e2e
+          pnpm --dir frontend test
+      - name: Test GCC through the isolated ForcAD deployment
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: make -C deployment gcc-e2e

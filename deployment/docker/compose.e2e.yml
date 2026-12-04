@@ -1,7 +1,6 @@
 x-runtime: &runtime
   image: ${FORCAD_TEST_IMAGE_PREFIX:?required}-runtime
-  build:
-    context: ${FORCAD_TEST_BUILD_ROOT:?required}
+  pull_policy: never
   healthcheck:
     interval: 2s
     start_period: 2s
@@ -11,17 +10,24 @@ x-runtime: &runtime
 services:
   api:
     <<: *runtime
+    # Build the shared runtime image once. Other services only consume its tag.
+    pull_policy: missing
+    build:
+      context: ${FORCAD_TEST_BUILD_ROOT:?required}
     volumes:
       - ${FORCAD_TEST_PROJECT_ROOT:?required}/public/teams:/run/forcad-team-logos:ro
 
   receiver:
     <<: *runtime
+    build: !reset null
 
   ticker:
     <<: *runtime
+    build: !reset null
 
   config-loader:
     <<: *runtime
+    build: !reset null
     healthcheck:
       disable: true
     volumes: !override
@@ -30,9 +36,7 @@ services:
 
   initializer:
     <<: *runtime
-    build:
-      context: ${FORCAD_TEST_BUILD_ROOT:?required}
-      target: runtime
+    build: !reset null
     healthcheck:
       disable: true
 
@@ -76,8 +80,8 @@ services:
 
   postgres-data:
     image: ${FORCAD_TEST_IMAGE_PREFIX:?required}-postgres
-    build:
-      context: ${FORCAD_TEST_BUILD_ROOT:?required}
+    build: !reset null
+    pull_policy: never
     volumes: !override
       - postgres-data:/var/lib/postgresql
 

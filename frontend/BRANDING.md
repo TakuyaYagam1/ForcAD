@@ -10,10 +10,11 @@ keeps the team's ID, results, access and checker target.
 
 Leave `logo_path` blank to use the flag matching the country name. Names are
 exact, case-insensitive matches against the bundled country and territory
-catalog. For an explicit override, set a path such as `/brand/flags/np.svg`,
+catalog independently of the browser. For an explicit override, set a path such as `/brand/flags/np.svg`,
 or put a custom image in `public/teams/` and set
 `logo_path: /team-logos/delegation.svg`. Clear the override to have the flag
-follow country changes again. IP addresses and name substrings play no role
+follow country changes again. Restored logos keep their override after backup import.
+External logos use the ordinary image presentation. IP addresses and name substrings play no role
 in choosing a flag.
 
 Set service names and their inventory through the ForcAD service editor or
@@ -50,3 +51,7 @@ and `#697EF6`. To use conventional team identities with this layout, set
 `#38B7B0`. Quote hex values in `.env` files because `#` starts a comment.
 
 See the [team logo guide](../public/teams/README.md) for supported formats.
+
+The deployment builds in live mode by default. To run the fixture board, use
+`pnpm --dir frontend dev:demo` or set `FORCAD_FRONTEND_MODE=demo` for a dedicated
+rehearsal frontend.
