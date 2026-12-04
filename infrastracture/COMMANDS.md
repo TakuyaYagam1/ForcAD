@@ -83,6 +83,33 @@ sudo systemctl reload forcad-router-firewall.service
 
 Use `pre-game.nft` in the same steps to switch back.
 
+### Temporary internet for VPN and ForcAD installation
+
+On a fresh Router, check that `nft list tables` shows no active firewall
+other than `ip forcad_bootstrap`, if already loaded. Configure WAN and the
+two Router-facing link addresses from the generated `router/interfaces`.
+Set each guest's address and gateway from its own `interfaces` file.
+
+From the Router console, as root, run from the extracted `router/` directory:
+
+```sh
+nft -c -f first_step_installation.nft &&
+    nft -f first_step_installation.nft &&
+    sysctl -w net.ipv4.ip_forward=1
+```
+
+This forwards DNS and HTTP(S) from the two host IPs to WAN and masquerades
+them. No new inbound connections or team traffic are forwarded. The rules
+do not change Router input or SSH settings and do not persist across reboot.
+Use `nft list table ip forcad_bootstrap` to check packet counters.
+
+Before running the normal Router installer, remove the temporary filter so
+it does not block the permanent firewall's allowed traffic:
+
+```sh
+sysctl -w net.ipv4.ip_forward=0 && nft delete table ip forcad_bootstrap
+```
+
 ## VPN
 
 Keep server configs private; client configs and `assignments.csv` stay on the

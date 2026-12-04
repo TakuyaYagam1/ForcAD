@@ -19,7 +19,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-INVENTORY_FILE = "/etc/forcad/vpn/observer-inventory.json"
+INVENTORY_CREDENTIAL = "observer-inventory.json"
+INVENTORY_FILE = f"/etc/forcad/vpn/{INVENTORY_CREDENTIAL}"
 VENUE_CIDRS_FILE = "/etc/forcad/vpn/endpoint-venues.txt"
 CAPTURE_DIRECTORY = Path("/var/lib/forcad-vpn-pcap")
 ENDPOINT_DATABASE = Path("/var/lib/forcad-wg-endpoints/history.sqlite3")
@@ -71,7 +72,8 @@ Environment=TZ=UTC
 Environment=LC_ALL=C
 StateDirectory=forcad-vpn-pcap
 StateDirectoryMode=0700
-ExecStart=/usr/bin/python3 {OBSERVER_SCRIPT} pcap-capture {INVENTORY_FILE} {CAPTURE_DIRECTORY}
+LoadCredential={INVENTORY_CREDENTIAL}:{INVENTORY_FILE}
+ExecStart=/usr/bin/python3 {OBSERVER_SCRIPT} pcap-capture %d/{INVENTORY_CREDENTIAL} {CAPTURE_DIRECTORY}
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30
@@ -104,7 +106,8 @@ Group=root
 UMask=0077
 StateDirectory=forcad-wg-endpoints
 StateDirectoryMode=0700
-ExecStart=/usr/bin/python3 {OBSERVER_SCRIPT} endpoints {INVENTORY_FILE} {VENUE_CIDRS_FILE} {ENDPOINT_DATABASE}
+LoadCredential={INVENTORY_CREDENTIAL}:{INVENTORY_FILE}
+ExecStart=/usr/bin/python3 {OBSERVER_SCRIPT} endpoints %d/{INVENTORY_CREDENTIAL} {VENUE_CIDRS_FILE} {ENDPOINT_DATABASE}
 Restart=on-failure
 RestartSec=5s
 NoNewPrivileges=yes

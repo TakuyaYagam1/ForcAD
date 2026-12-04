@@ -55,7 +55,9 @@ def http(url, metrics=None):
                     r"(?m)^forcad_game_sync_timestamp_seconds(?:\{[^\n]*\})? ([0-9.eE+-]+)$",
                     body,
                 )
+                # The sensor stamps its own clock; allow small NTP skew.
+                now = time.time()
                 if not samples or any(
-                    not 0 <= time.time() - float(value) < 30 for value in samples
+                    not -1 <= now - float(value) < 30 for value in samples
                 ):
                     raise ValueError("Game sensor heartbeat is missing or stale")
