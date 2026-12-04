@@ -1,0 +1,7 @@
+config.env
+inventory.csv
+organizator.pub
+out/
+*.key
+*.pem
+clients/

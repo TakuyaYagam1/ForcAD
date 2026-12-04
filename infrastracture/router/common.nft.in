@@ -32,6 +32,8 @@ table inet forcad_router {
         jump check_source
         ct state invalid counter drop
 @@WAN_SSH_RULES@@
+        # Audit records arrive from vulnboxes on their team interfaces only.
+        iifname $team_ifs ip saddr $vulnboxes tcp dport 6514 counter accept
         iifname $team_ifs ip saddr $team_nets tcp dport 5000 counter accept
         iifname $vpn_if ip saddr $admin_net counter accept
         iifname $forcad_if ip saddr $forcad_ip tcp dport { 9109, 9911 } counter accept

@@ -1,0 +1,84 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / 'router' / 'audit-collector'
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / f'{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GATEWAYS = load('gateways')
+HEALTH = load('health')
+FLOWS = load('ssh-flows')
+
+
+class CollectorGatewaysTest(unittest.TestCase):
+    def test_inventory_normalizes_deduplicates_and_scopes_tls_inputs(self):
+        gateways = GATEWAYS.parse_gateways([
+            '# gateways\n', '10.22.1.1\n', '10.21.1.1\n', '10.21.1.1\n'
+        ])
+        self.assertEqual(gateways, ['10.21.1.1', '10.22.1.1'])
+        inputs = GATEWAYS.render_inputs(gateways, '/etc/forcad/audit-collector')
+        self.assertEqual(inputs.count('input(type="imtcp"'), 2)
+        self.assertNotIn('address="0.0.0.0"', inputs)
+        self.assertIn('address="10.22.1.1" port="6514"', inputs)
+        self.assertEqual(inputs.count('streamDriver.authMode="x509/name"'), 2)
+        self.assertEqual(inputs.count('streamDriver.mode="1"'), 2)
+        self.assertEqual(inputs.count('permittedPeer="*.audit.forcad"'), 2)
+
+    def test_refuses_bad_gateway_addresses(self):
+        for entry in ['1.2.3.4\n10.2.0.1', '127.0.0.1', '0.0.0.0',
+                      '224.0.0.1', '169.254.1.1', 'bad', '::1']:
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                GATEWAYS.parse_gateways([entry])
+        with self.assertRaises(ValueError):
+            GATEWAYS.parse_gateways([])
+        with self.assertRaises(ValueError):
+            GATEWAYS.parse_gateways([f'10.0.{n}.1' for n in range(33)])
+
+
+class SSHFlowTests(unittest.TestCase):
+    def test_selects_original_vpn_ssh_tuple_and_preserves_reply_mapping(self):
+        network = FLOWS.ipaddress.ip_network('10.183.200.0/24')
+        targets = {'10.183.101.2'}
+        event = ('[2026-12-05 12:00:00.000000] [NEW] tcp 6 120 SYN_SENT '
+                 'src=10.183.200.3 dst=10.183.101.2 sport=45123 dport=22 '
+                 'src=10.183.101.2 dst=10.183.101.1 sport=22 dport=45123')
+        self.assertTrue(FLOWS.matching_event(event, network, targets))
+        self.assertFalse(FLOWS.matching_event(event.replace('dport=22', 'dport=8080', 1), network, targets))
+        self.assertFalse(FLOWS.matching_event(event.replace('10.183.200.3', '10.183.201.3'), network, targets))
+        self.assertFalse(FLOWS.matching_event(event.replace('10.183.101.2', '10.183.102.2', 1), network, targets))
+
+
+class CollectorHealthTest(unittest.TestCase):
+    def test_verifies_audit_and_ssh_facilities_from_written_json_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'events.log'
+            path.write_text(''.join(json.dumps(item) + '\n' for item in [
+                {'facility': 'local6', 'message': 'forcad-health-audit-123'},
+                {'facility': 'authpriv', 'message': 'forcad-health-auth-123'},
+                {'facility': 'auth', 'message': 'forcad-health-ssh-auth-123'},
+            ]), encoding='utf-8')
+            HEALTH.wait_for_events(path, {'forcad-health-audit-123', 'forcad-health-auth-123',
+                                         'forcad-health-ssh-auth-123'}, HEALTH.time.monotonic() + 1)
+            with self.assertRaises(RuntimeError):
+                HEALTH.wait_for_events(path, {'not-present'}, HEALTH.time.monotonic())
+
+    def test_missing_facility_does_not_count_as_persisted_audit_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'events.log'
+            path.write_text(json.dumps({'facility': 'daemon', 'message': 'probe'}) + '\n',
+                            encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                HEALTH.wait_for_events(path, {'probe'}, HEALTH.time.monotonic())
+
+
+if __name__ == '__main__':
+    unittest.main()

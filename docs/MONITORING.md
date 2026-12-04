@@ -175,6 +175,29 @@ undercount. Captured traffic may be blocked later. A high rate alone is not evid
   [VPN commands](../infrastracture/COMMANDS.md#vpn) for private tunnels and
   capture/export limits.
 
+### Vulnbox command audit (optional)
+
+New Debian vulnboxes provisioned through
+[cloud-init-vulnboxes](../infrastracture/cloud-init-vulnboxes/README.md) can ship
+audit `execve`/`execveat` events and SSH authentication/session events over
+mutual TLS to the [Router collector](../infrastracture/router/audit-collector/README.md).
+Unlike packet capture, the audit stream is generated on the guest after SSH
+decryption. Audit `EXECVE` arguments show process launches (including SSH exec
+requests handled by a shell); they do not prove what was typed in a terminal,
+record shell built-ins, or expose commands inside an interpreter or container
+unless those processes execute on the audited host. Treat paths, arguments and
+environment as sensitive; the kernel may truncate long arguments or drop audit
+events under overload. Verify audit loss and the rsyslog forwarding queue.
+
+For pcap correlation, use UTC event time, VM address, SSH session and the VPN
+flow tuple. The Router SNATs participant traffic towards vulnboxes to each
+team's gateway, so `sshd` sees the gateway rather than the participant's
+VPN address. The optional Router collector records participant SSH conntrack
+`NEW`/`DESTROY` tuples in `/var/log/forcad/audit/ssh-flows.jsonl` for joining
+pcap flows to translated connections. Timestamp and destination alone do not
+uniquely attribute simultaneous connections; missing conntrack events can
+break the join. Keep Router, VPN and guests synchronized.
+
 Observers do not block traffic. Alerts stay in Prometheus; there is no
 Alertmanager or automatic ban. Empty targets have no down alert. Backend
 disappearance, checker SLA, PostgreSQL sessions, PgBouncer queues, Redis server

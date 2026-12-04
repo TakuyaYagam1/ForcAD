@@ -1,0 +1,2 @@
+vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk
+410;team01-box;10.183.101.2/24;10.183.101.1;vmbr32;101;;;;;

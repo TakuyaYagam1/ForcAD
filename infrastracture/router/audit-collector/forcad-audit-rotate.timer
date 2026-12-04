@@ -1,0 +1,10 @@
+[Unit]
+Description=Rotate ForcAD audit collector events hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

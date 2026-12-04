@@ -1,4 +1,5 @@
 import base64
+import csv
 import hashlib
 import importlib.util
 import io
@@ -48,6 +49,38 @@ def extract_archive(bundle, destination):
 class RenderTests(unittest.TestCase):
     def setUp(self):
         self.config = render.load_config(ROOT / "settings.example.toml")
+
+    def test_vulnbox_inventory_and_collector_restrict_source(self):
+        self.config["teams"]["entries"][0]["name"] = "red; team"
+        files = render.render(self.config)
+        rows = list(csv.DictReader(
+            io.StringIO(files["vulnboxes/network.csv"]), delimiter=";"
+        ))
+        self.assertEqual(rows[0], {
+            "name": "red; team", "ip_cidr": "10.183.101.2/24",
+            "gateway": "10.183.101.1", "vlan": "101",
+        })
+        self.assertEqual(
+            files["router/audit-collector/gateway-ips.txt"].splitlines(),
+            [team["gateway"] for team in render.teams(self.config)],
+        )
+        self.assertEqual(
+            files["router/audit-collector/targets.txt"].splitlines(),
+            [team["vulnbox"] for team in render.teams(self.config)
+             if team["kind"] == "player"],
+        )
+        self.assertEqual(
+            files["router/audit-collector/participants.txt"].strip(),
+            self.config["network"]["participant_vpn"],
+        )
+        self.assertIn("router/audit-collector/install.sh", files)
+        self.assertIn("router/audit-collector/collector.conf.in", files)
+        rules = files["router/common.nft"]
+        self.assertIn(
+            "iifname $team_ifs ip saddr $vulnboxes tcp dport 6514 counter accept",
+            rules,
+        )
+        self.assertNotIn("iifname $vpn_if ip saddr $attack_net tcp dport 6514", rules)
 
     def test_router_wan_ssh_is_limited_to_listed_hosts(self):
         self.config["router"]["wan_ssh_sources"] = ["45.135.94.122"]
