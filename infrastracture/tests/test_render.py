@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path, PurePosixPath
 from unittest import mock
 
+import yaml
 from helpers import ROOT, common, source_bundle
 
 import render
@@ -259,6 +260,48 @@ class RenderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "kind must be player or npc"):
                 render.load_config(path)
 
+    def test_configured_team_tokens_stay_in_forcad_config(self):
+        first = "0123456789012345"
+        last = "fedcba9876543210"
+        example = (ROOT / "settings.example.toml").read_text().replace(
+            "highlighted = false", f'highlighted = false\ntoken = "{first}"', 1
+        ).replace(
+            'kind = "npc"', f'kind = "npc"\ntoken = "{last}"'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(example)
+            files = render.render(render.load_config(path))
+
+        config = yaml.safe_load(files["forcad/config.yml"])
+        self.assertEqual([team["token"] for team in config["teams"]], [first, None, last])
+        self.assertNotIn(first, files["teams.json"])
+        self.assertNotIn(last, files["teams.json"])
+
+    def test_team_tokens_reject_invalid_values_and_duplicates(self):
+        example = (ROOT / "settings.example.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            for value in ("true", '""', '"abcd"', '"FEDCBA9876543210"'):
+                with self.subTest(value=value):
+                    path.write_text(
+                        example.replace(
+                            "highlighted = false", f"highlighted = false\ntoken = {value}", 1
+                        )
+                    )
+                    with self.assertRaisesRegex(ValueError, r"teams\.entries\[1\]\.token"):
+                        render.load_config(path)
+
+            path.write_text(
+                example.replace(
+                    "[[teams.entries]]",
+                    '[[teams.entries]]\ntoken = "0000000000000001"',
+                    2,
+                )
+            )
+            with self.assertRaisesRegex(ValueError, r"teams\.entries\[2\]\.token"):
+                render.load_config(path)
+
     def test_rejects_invalid_and_injectable_config(self):
         example = (ROOT / "settings.example.toml").read_text()
         bad_inputs = [
@@ -276,7 +319,7 @@ class RenderTests(unittest.TestCase):
                 'wan_interface = "ens19"', 'wan_interface = "ens19; reboot"'
             ),
             example.replace('team_trunk = "ens21"', 'team_trunk = "ens19"'),
-            example.replace("members_per_team = 5", "members_per_team = 8"),
+            example.replace("members_per_team = 5", "members_per_team = 14"),
             example.replace("game_tcp_ports = [8080, 8081]", "game_tcp_ports = [22]"),
             example.replace("game_udp_ports = []", "game_udp_ports = [0]"),
             example.replace("game_udp_ports = []", "game_udp_ports = [53, 53]"),
@@ -337,6 +380,25 @@ class RenderTests(unittest.TestCase):
         config["network"]["participant_vpn"] = "10.183.200.0/29"
         with self.assertRaisesRegex(ValueError, "one /28 per team"):
             render.network_layout(config)
+
+    def test_twelve_teams_route_ten_members_each_inside_the_existing_pool(self):
+        example = (ROOT / "settings.example.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(example.replace("members_per_team = 5", "members_per_team = 10"))
+            config = render.load_config(path)
+        config["teams"]["entries"] = [
+            {**config["teams"]["entries"][0], "name": f"Team{i}"}
+            for i in range(1, 13)
+        ]
+        teams = render.teams(config)
+        addresses = set()
+        for i, team in enumerate(teams):
+            self.assertEqual(team["vpn_cidr"], f"10.183.200.{16 * i}/28")
+            self.assertEqual(len(team["peers"]), 10)
+            addresses.update(team["peers"])
+        self.assertEqual(len(addresses), 120)
+        self.assertNotIn("10.183.200.1", addresses)
 
     def test_extra_checks_are_optional_and_rendered(self):
         example = (ROOT / "settings.example.toml").read_text()
@@ -430,6 +492,30 @@ class RenderTests(unittest.TestCase):
             },
         )
         self.assertNotIn("10.183.", files["router/network.json"])
+
+    def test_first_step_uses_only_configured_installation_peers(self):
+        self.config["router"].update(
+            wan_interface="wan0", vpn_interface="vpn0", forcad_interface="board0"
+        )
+        self.config["network"].update(
+            router_vpn="192.168.10.0/30", forcad="172.25.2.0/24"
+        )
+        self.config["env"]["public_host"] = "172.25.2.20"
+
+        files = render.render(self.config)
+        rules = files["router/first_step_installation.nft"]
+        self.assertIn('define wan_if = "wan0"', rules)
+        self.assertIn('define vpn_if = "vpn0"', rules)
+        self.assertIn('define forcad_if = "board0"', rules)
+        self.assertIn("define vpn_ip = 192.168.10.2", rules)
+        self.assertIn("define forcad_ip = 172.25.2.20", rules)
+        self.assertIn("policy drop", rules)
+        self.assertIn("tcp dport { 53, 80, 443 }", rules)
+        self.assertIn("udp dport 53", rules)
+        self.assertIn("ip saddr { $vpn_ip, $forcad_ip } counter masquerade", rules)
+        self.assertNotIn("10.183.", rules)
+        self.assertNotIn("include ", rules)
+        self.assertNotIn("first_step_installation.nft", files["router/active.nft"])
 
     def test_network_inventory_contains_only_team_addresses_and_traffic_networks(self):
         for count in (1, 5, 32):
@@ -782,6 +868,11 @@ class RenderTests(unittest.TestCase):
                 {path.name for path in output.glob("*.tar.gz")},
                 {"vpn.tar.gz", "router.tar.gz", "forcad.tar.gz"},
             )
+            with tarfile.open(output / "router.tar.gz", "r:gz") as bundle_archive:
+                name = "router/first_step_installation.nft"
+                self.assertEqual(
+                    bundle_archive.extractfile(name).read(), (output / name).read_bytes()
+                )
 
             wireguard = output / "wireguard"
             server_files = ("wg-attack.conf", "wg-admin.conf")

@@ -39,7 +39,7 @@ python3 render.py
 Use [settings.example.toml](settings.example.toml) for field descriptions.
 Configure 1-32 entries, with at least one player team and at most one NPC.
 Team order assigns consecutive VLANs and one /24 per entry. Player teams get a
-/29 VPN block for up to five members or a /28 for six or seven. An NPC gets a
+/29 VPN block for up to five members or a /28 for six to thirteen. An NPC gets a
 VLAN and vulnbox address, but no participant VPN block or client identities.
 Size the participant pool for player teams only, separate from the admin VPN.
 Put logos under `public/teams/` or `public/brand/` and checkers under
