@@ -6,7 +6,7 @@ import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { ServiceCell } from "@/shared/ui/brand/ServiceCell";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import { useTranslation } from "react-i18next";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ScoreboardRows } from "./ScoreboardRows";
 import "./ScoreboardTable.css";
@@ -101,24 +101,12 @@ export function ScoreboardTable({
         aria-label={t("scoreboard.table.regionLabel")}
         tabIndex={0}
       >
-        <table className="scoreboard-table">
+        <table className="scoreboard-table" style={admin ? {
+          "--scoreboard-service-count": tasks.length,
+        } as CSSProperties : undefined}>
           <caption className="sr-only">
             {t("scoreboard.table.caption")}
           </caption>
-          {admin && (
-            <colgroup>
-              <col style={{
-                width: "74px"
-              }} />
-              <col style={{
-                width: "18rem"
-              }} />
-              <col style={{
-                width: "9rem"
-              }} />
-            </colgroup>
-          )}
-
           <thead>
             <tr>
               <th scope="col" className="place-column">

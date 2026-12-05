@@ -32,8 +32,36 @@
 }
 
 .scoreboard-page--admin .scoreboard-table {
+  --admin-place-width: 74px;
+  --admin-team-width: 18rem;
+  --admin-score-width: 9rem;
+  --admin-service-width: 12.5rem;
   table-layout: fixed;
-  min-width: max(100%, 1380px);
+  min-width: calc(
+    var(--admin-place-width) + var(--admin-team-width) + var(--admin-score-width) +
+    var(--scoreboard-service-count) * var(--admin-service-width)
+  );
+}
+
+.scoreboard-page--admin .scoreboard-table th.place-column {
+  width: var(--admin-place-width);
+}
+
+.scoreboard-page--admin .scoreboard-table th.team-column {
+  width: var(--admin-team-width);
+}
+
+.scoreboard-page--admin .scoreboard-table th.total-column {
+  width: var(--admin-score-width);
+}
+
+.scoreboard-page--admin .scoreboard-table :is(.place-column, .team-column) {
+  left: auto;
+  box-shadow: none;
+}
+
+.scoreboard-page--admin .scoreboard-table td:is(.place-column, .team-column) {
+  position: static;
 }
 
 .scoreboard-page .scoreboard-table td.total-column {
@@ -267,8 +295,8 @@
   }
 
   .scoreboard-page--compact .total-column {
-    min-width: 6.5rem;
-    width: 6%;
+    /* Fixed table layout sizes the column from width, not min-width. */
+    width: max(6.5rem, 6vw);
   }
 
   .scoreboard-page--compact .score-value {

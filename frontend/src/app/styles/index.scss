@@ -1361,6 +1361,46 @@
   border-top: 1px solid var(--line);
   padding-top: 18px;
 }
+.checker-live {
+  display: grid;
+  gap: 0.5rem;
+}
+.checker-live-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+.checker-live-actions > div {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+.checker-live-actions dt {
+  margin-bottom: 0.25rem;
+  color: var(--ivory);
+  font-weight: 600;
+}
+.checker-live-actions dd,
+.checker-live > p {
+  color: var(--soft);
+}
+.checker-live-actions ul {
+  max-block-size: 6rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.checker-live-actions li + li {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+.checker-live-actions time {
+  margin-inline-start: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
 .checker-round-list {
   --round-row-height: 2.5rem;
   --round-gap: 0.25rem;

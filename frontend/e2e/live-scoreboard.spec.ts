@@ -145,6 +145,66 @@ const liveEvent = {
   timestamp: "2026-10-11T12:00:00Z",
 };
 
+test("five- and six-digit totals fit beside services in a narrow public table", async ({ page }) => {
+  await page.setViewportSize({
+    width: 911,
+    height: 980,
+  });
+  await page.emulateMedia({
+    reducedMotion: "reduce",
+  });
+  const secondTask = {
+    id: "0199f7c0-0000-7000-8000-000000000011",
+    name: "Storage",
+  };
+  const narrowBoard: Scoreboard = {
+    ...scoreboard,
+    tasks: [...scoreboard.tasks, secondTask],
+    state: {
+      ...scoreboard.state,
+      team_tasks: [
+        {
+          ...scoreboard.state.team_tasks[0],
+          score: 10033,
+        },
+        {
+          ...scoreboard.state.team_tasks[1],
+          score: 112500,
+        },
+      ],
+    },
+  };
+  await page.routeWebSocket("**/api/v1/events/ws", () => {});
+  await page.route("**/api/v1/**", (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/v1/client/scoreboard/":
+        return route.fulfill({
+          json: narrowBoard,
+        });
+      case "/api/v1/client/status/":
+        return route.fulfill({
+          json: runtime,
+        });
+      default:
+        return route.abort();
+    }
+  });
+  await page.goto("/?demo=0");
+
+  const totals = page.locator(".scoreboard-table tbody .total-column");
+  await expect(totals).toHaveText([/112\s500/, /10\s033/]);
+  expect(await totals.evaluateAll((cells) => {
+    return cells.map((cell) => {
+      const text = document.createRange();
+      text.selectNodeContents(cell.querySelector(".score-value")!);
+      const textBox = text.getBoundingClientRect();
+      const cellBox = cell.getBoundingClientRect();
+      const serviceBox = cell.nextElementSibling!.getBoundingClientRect();
+      return textBox.left >= cellBox.left && textBox.right <= serviceBox.left;
+    });
+  })).toEqual([true, true]);
+});
+
 test("live frames update only the public current table and survive a cached reconnect replay", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",
@@ -281,6 +341,91 @@ test("live frames update only the public current table and survive a cached reco
   })).toBeVisible();
   await expect(page.locator(".history-table tbody tr").first().locator(".total-column")).toHaveText("250");
   expect(historyRequests).toEqual([`/api/v1/client/teams/${secondTeamId}/`]);
+});
+
+test("admin scoreboard fits two services and scrolls the whole row on smaller screens", async ({ page }) => {
+  await page.emulateMedia({
+    reducedMotion: "reduce",
+  });
+  const secondTask = {
+    id: "0199f7c0-0000-7000-8000-000000000011",
+    name: "Storage",
+  };
+  const adminBoard: Scoreboard = {
+    ...scoreboard,
+    tasks: [...scoreboard.tasks, secondTask],
+  };
+  await page.routeWebSocket("**/api/v1/events/ws", () => {});
+  await page.route("**/api/v1/**", (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/v1/client/scoreboard/":
+        return route.fulfill({
+          json: adminBoard,
+        });
+      case "/api/v1/client/status/":
+        return route.fulfill({
+          json: runtime,
+        });
+      case "/api/v1/admin/status/":
+        return route.fulfill({
+          json: {
+            status: "ok",
+            username: "organizer",
+            csrf_token: "local-fixture",
+          },
+        });
+      default:
+        return route.abort();
+    }
+  });
+  await page.goto("/admin/scoreboard?demo=0");
+
+  const table = page.locator(".scoreboard-page--admin .table-scroll");
+  const row = table.locator("tbody tr").first();
+  const lastService = row.locator(".service-cell").last();
+  await expect(row.locator(".service-cell")).toHaveCount(2);
+  for (const width of [1568, 1221]) {
+    await page.setViewportSize({
+      width,
+      height: 900,
+    });
+    expect(await table.evaluate((element) => {
+      return element.scrollWidth - element.clientWidth;
+    })).toBeLessThanOrEqual(1);
+    await expect(lastService).toBeInViewport({
+      ratio: 1,
+    });
+  }
+
+  await page.setViewportSize({
+    width: 850,
+    height: 900,
+  });
+  const columnShifts = await row.evaluate((element) => {
+    const scroll = element.closest(".table-scroll")!;
+    const cells = [...element.children];
+    const leftEdges = cells.map((cell) => {
+      return cell.getBoundingClientRect().left;
+    });
+    scroll.scrollLeft = scroll.scrollWidth;
+    return {
+      distance: scroll.scrollLeft,
+      shifts: cells.map((cell, index) => {
+        return leftEdges[index]! - cell.getBoundingClientRect().left;
+      }),
+    };
+  });
+  expect(columnShifts.distance).toBeGreaterThan(0);
+  for (const shift of columnShifts.shifts) {
+    expect(shift).toBeCloseTo(columnShifts.distance);
+  }
+
+  await expect(lastService).toBeInViewport({
+    ratio: 1,
+  });
+  expect(await page.evaluate(() => {
+    return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  })).toBeLessThanOrEqual(1);
 });
 
 test("admin scoreboard uses published snapshots and ignores obsolete ones after rollback", async ({ page }) => {

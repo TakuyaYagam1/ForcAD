@@ -7,6 +7,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CurrentRoundCheckerResults } from "./CurrentRoundCheckerResults";
 
 interface ServiceCheckerSummaryProps {
   teamId?: string;
@@ -90,6 +91,11 @@ function RoundHistory({
   const latestRound = snapshotRound ?? (
     publishedGeneration === generation ? publishedRound : 0
   );
+  const liveRound = useScoreboardStore((state) => {
+    const active = !state.resetPending &&
+      (state.phase === "running" || state.phase === "paused" || state.resultsPending);
+    return active ? state.runtimeRound ?? 0 : 0;
+  });
   const listRef = useRef<HTMLDivElement>(null);
   const [maxRound, setMaxRound] = useState(latestRound);
   const [openRound, setOpenRound] = useState<number | null>(null);
@@ -138,6 +144,15 @@ function RoundHistory({
       aria-label={t("service.checkerHistory")}
     >
       <span className="eyebrow">{t("service.checkerHistory")}</span>
+
+      {teamId && taskId && snapshotRound === undefined && liveRound > latestRound && (
+        <CurrentRoundCheckerResults
+          teamId={teamId}
+          taskId={taskId}
+          round={liveRound}
+          generation={generation}
+        />
+      )}
 
       {!teamId || !taskId ? (
         <p className="checker-round-state" role="status">
