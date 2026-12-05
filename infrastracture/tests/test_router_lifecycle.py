@@ -64,6 +64,8 @@ class LifecycleTests(unittest.TestCase):
         first.install()
         self.system.prepare.assert_called_once()
         self.network.apply.assert_called_once()
+        registry_config = first.path("/etc/docker/registry/config.yml")
+        self.assertIn(b"remoteurl: https://registry-1.docker.io", registry_config.read_bytes())
         self.system.apply.assert_called_once()
         self.network.verify.assert_called_once()
         self.runtime["network"] = {"addresses": ["installed"]}
@@ -80,6 +82,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.original.read_bytes(), self.old_interfaces)
         self.assertFalse(second.manifest.exists())
         self.assertFalse(self.Lifecycle(second).journal.exists())
+        self.assertFalse(registry_config.exists())
 
     def test_apply_failure_restores_files_and_before_live_state(self):
         bundle = self.make()

@@ -1,4 +1,5 @@
 import { expect, test, type WebSocketRoute } from "@playwright/test";
+import type { CheckerLog } from "../src/shared/api/generated/schemas/client/checkerLog.zod";
 import type { ParticipantTeamTaskHistory } from "../src/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
 import type { Scoreboard } from "../src/shared/api/generated/schemas/client/scoreboard.zod";
 import { createE2EContext } from "./support";
@@ -252,7 +253,7 @@ test("the checker message column stays aligned across service statuses", async (
         name: new RegExp(`${team} · Market`),
       })
       .click();
-    const message = dialog
+    const message = dialog.locator(".checker-round-list")
       .getByText("OK", {
         exact: true,
       })
@@ -374,7 +375,9 @@ for (const [width, language] of [
         name: /Kernel Club · Market/,
       })
       .click();
-    const list = page.getByRole("dialog").locator(".checker-round-list");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".checker-live time")).toHaveCount(3);
+    const list = dialog.locator(".checker-round-list");
     const card = list
       .getByRole("row")
       .filter({
@@ -454,7 +457,7 @@ test("scrolling a 140-round game reaches the first published result", async ({
 }) => {
   await page.setViewportSize({
     width: 1280,
-    height: 800,
+    height: 950,
   });
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "en");
@@ -491,6 +494,18 @@ test("scrolling a 140-round game reaches the first published result", async ({
       });
     }
 
+    if (url.pathname === `/api/v1/client/teams/${teamId}/tasks/${taskId}/logs/`) {
+      return route.fulfill({
+        json: {
+          team_id: teamId,
+          task_id: taskId,
+          limit: 100,
+          has_more: false,
+          logs: [],
+        },
+      });
+    }
+
     if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
       const through = Number(url.searchParams.get("through_round") ?? 140);
       requestedRounds.push(through);
@@ -521,6 +536,16 @@ test("scrolling a 140-round game reaches the first published result", async ({
     ratio: 1,
   });
   await expect(rows.nth(10)).not.toBeInViewport();
+
+  await page.setViewportSize({
+    width: 1280,
+    height: 800,
+  });
+  const [dialogBox, listBox] = await Promise.all([
+    page.getByRole("dialog").boundingBox(),
+    list.boundingBox(),
+  ]);
+  expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 1);
 
   await list.press("End");
   await expect(
@@ -625,8 +650,8 @@ test("service history shows the latest published snapshots for the selected task
     await expect(entries.nth(2)).toContainText("999");
     await expect(entries.nth(3)).toContainText("104");
     await expect(entries.nth(3)).toContainText("DOWN");
-    await expect(summary.getByText(/^(PUT|GET|CHECK)$/)).toHaveCount(0);
-    await expect(summary.getByRole("button")).toHaveCount(1);
+    await expect(list.getByText(/^(PUT|GET|CHECK)$/)).toHaveCount(0);
+    await expect(list.getByRole("button")).toHaveCount(1);
     await expect(summary.getByRole("columnheader")).toHaveText([
       "Round",
       "Status",
@@ -814,6 +839,148 @@ test("service history shows the latest published snapshots for the selected task
   } finally {
     await context.close();
   }
+});
+
+test("checker results appear independently before their round is published", async ({ page }) => {
+  test.setTimeout(20_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("forcad-language", "en");
+  });
+  let activeScoreboard = scoreboard;
+  let socket: WebSocketRoute | undefined;
+  const finishedAt = "2026-01-01T00:01:02Z";
+  const log = (id: number, entryRound: number, action: string, status: number, message: string): CheckerLog => {
+    return {
+      id: `0199f7c0-0000-7000-8000-${String(id).padStart(12, "0")}`,
+      round: entryRound,
+      action,
+      stage: "classic",
+      started_at: "2026-01-01T00:01:01Z",
+      finished_at: finishedAt,
+      duration_ms: 1000,
+      timed_out: false,
+      status,
+      public_message: message,
+    };
+  };
+  const logs = [log(1, 12, "get", 101, "Previous round GET")];
+  await page.routeWebSocket("**/api/v1/events/ws", (connection) => {
+    socket = connection;
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/v1/client/scoreboard/":
+        return route.fulfill({
+          json: activeScoreboard
+        });
+      case "/api/v1/client/status/":
+        return route.fulfill({
+          json: activeScoreboard.runtime
+        });
+      case `/api/v1/client/teams/${teamId}/`:
+        return route.fulfill({
+          json: history
+        });
+      case `/api/v1/client/teams/${teamId}/tasks/${taskId}/logs/`:
+        return route.fulfill({
+          json: {
+            team_id: teamId,
+            task_id: taskId,
+            limit: 100,
+            has_more: false,
+            logs
+          },
+        });
+      default:
+        return route.abort();
+    }
+  });
+
+  await page.goto("/?demo=0");
+  await page.locator(".scoreboard-reveal .service-cell").first().click();
+  const dialog = page.getByRole("dialog");
+  const current = dialog.getByRole("region", {
+    name: "Current round 13"
+  });
+  await expect(current).toBeVisible({
+    timeout: 3000
+  });
+  await expect(current.getByText("No result yet", {
+    exact: true
+  })).toHaveCount(3);
+  const actionLabels = current.locator("dt");
+  await expect(actionLabels).toHaveText(["CHECK (0)", "PUT (0)", "GET (0)"], {
+    timeout: 3000,
+  });
+  await expect(current).not.toContainText("Previous round GET");
+
+  logs.unshift(log(2, 13, "check", 101, "Service responds"));
+  await expect(current).toContainText("Service responds");
+  await expect(current).toContainText("101 UP");
+  await expect(current.locator("time")).toHaveAttribute("datetime", finishedAt);
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (0)", "GET (0)"]);
+  await expect(current.getByText("No result yet", {
+    exact: true
+  })).toHaveCount(2);
+  logs.unshift(log(3, 13, "put", 104, "Storage connection refused"));
+  await expect(current).toContainText("Storage connection refused");
+  await expect(current).toContainText("104 DOWN");
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (1)", "GET (0)"]);
+  await expect(current.getByText("No result yet", {
+    exact: true
+  })).toHaveCount(1);
+  logs.unshift(log(4, 13, "get", 102, "Flag was missing"));
+  logs.unshift(...Array.from({
+    length: 9,
+  }, (_, index) => log(5 + index, 13, "put", 101, "PUT completed")));
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (10)", "GET (1)"]);
+  await expect(current).toContainText("Flag was missing");
+  await expect(current).toContainText("102 CORRUPT");
+  await expect(current.getByText("No result yet", {
+    exact: true
+  })).toHaveCount(0);
+  const historyList = dialog.locator(".checker-round-list");
+  await expect(historyList.getByRole("rowheader", {
+    name: "Round 13",
+    exact: true
+  })).toHaveCount(0);
+
+  activeScoreboard = {
+    ...scoreboard,
+    state: {
+      ...scoreboard.state,
+      round: 13
+    },
+    runtime: {
+      ...runtime,
+      round: 14,
+      round_start: 1780
+    },
+  };
+  if (!socket) {
+    throw new Error("The public WebSocket is not connected.");
+  }
+
+  socket.send(JSON.stringify({
+    type: "init_scoreboard",
+    payload: {
+      data: activeScoreboard
+    },
+    timestamp: "2026-01-01T00:02:00Z",
+  }));
+  const next = dialog.getByRole("region", {
+    name: "Current round 14"
+  });
+  await expect(next).toBeVisible();
+  await expect(next.getByText("No result yet", {
+    exact: true
+  })).toHaveCount(3);
+  await expect(next.locator("dt")).toHaveText(["CHECK (0)", "PUT (0)", "GET (0)"]);
+  await expect(next).not.toContainText("Service responds");
+  await expect(historyList.getByRole("rowheader", {
+    name: "Round 13",
+    exact: true
+  })).toBeVisible();
 });
 
 test("open checker history resets across generations but stays anchored across live rounds", async ({

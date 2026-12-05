@@ -1316,6 +1316,9 @@
 .service-dialog .checker-round-list {
   min-block-size: min(12rem, 35dvh);
 }
+.service-dialog[data-state="closed"] {
+  animation: none;
+}
 .brand-dialog h2 {
   font-family: "Spectral", serif;
   font-size: 30px;

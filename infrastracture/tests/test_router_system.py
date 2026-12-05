@@ -43,6 +43,7 @@ class Runtime:
             router_system.NETWORK_RULES: unit(),
             router_system.NETWORK_METRICS: unit(),
             router_system.GAME_METRICS: unit(),
+            router_system.REGISTRY: unit("loaded", "inactive", "disabled"),
             "ufw.service": unit(),
             "firewalld.service": unit(),
         }
@@ -366,6 +367,10 @@ class RouterSystemTests(unittest.TestCase):
         self.assertIn(
             ("systemctl", "start", router_system.NETWORK_RULES), self.runtime.calls
         )
+        self.assertIn(
+            ("systemctl", "start", router_system.REGISTRY), self.runtime.calls
+        )
+        self.assertEqual(self.runtime.units[router_system.REGISTRY]["unit_file_state"], "enabled")
 
     def test_reinstall_replaces_only_monitoring_table_without_restarting_rules(self):
         self.runtime.units[router_system.FIREWALL] = unit("loaded", "active", "enabled")
