@@ -23,6 +23,7 @@ import {
   GetAdminCheckerStatsParams,
   type AdminCheckerOverview,
   type AdminCheckerStats,
+  type CheckerLogPage,
 } from "@/shared/api/generated/schemas";
 import { api, http } from "@/shared/lib/axios";
 import { STATUS_OK } from "@/shared/config/statuses";
@@ -58,6 +59,7 @@ const UUID_PATTERN = new RegExp(`^${UUID_PATH}$`, "i");
 const ADMIN_ENTITY_PATH = new RegExp(`^/admin/(teams|tasks)(?:/(${UUID_PATH}))?$`, "i");
 const ADMIN_BULK_PATH = /^\/admin\/(teams|tasks)\/(activate|deactivate)$/;
 const CLIENT_TEAM_HISTORY_PATH = new RegExp(`^/client/teams/(${UUID_PATH})$`, "i");
+const CLIENT_CHECKER_LOGS_PATH = new RegExp(`^/client/teams/(${UUID_PATH})/tasks/(${UUID_PATH})/logs$`, "i");
 
 const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" | "settings_version" | "start_time"> => {
   return {
@@ -236,6 +238,58 @@ function withDemoCheckerMessage<T extends RawTeamTask>(cell: T) {
   return {
     ...cell,
     message: demoCheckerMessage(cell.status),
+  };
+}
+
+function demoCheckerLogs(teamId: string, taskId: string): CheckerLogPage {
+  const cell = rawTeamTasks.find((item) => item.team_id === teamId && item.task_id === taskId);
+  const logs: CheckerLogPage["logs"] = [];
+  if (cell && currentRoundStart > 0) {
+    const steps = [
+      {
+        action: "get",
+        delay: 9,
+        status: cell.status
+      },
+      {
+        action: "put",
+        delay: 6,
+        status: STATUS_OK
+      },
+      {
+        action: "check",
+        delay: 3,
+        status: STATUS_OK
+      },
+    ];
+    const now = Date.now();
+    for (const { action, delay, status } of steps) {
+      const finishedAt = (currentRoundStart + delay) * 1000;
+      if (finishedAt > now) {
+        continue;
+      }
+
+      logs.push({
+        id: demoUuid((round + 1) * 10 + delay),
+        round: round + 1,
+        action,
+        stage: "classic",
+        started_at: new Date(finishedAt - 400).toISOString(),
+        finished_at: new Date(finishedAt).toISOString(),
+        duration_ms: 400,
+        timed_out: false,
+        status,
+        public_message: demoCheckerMessage(status),
+      });
+    }
+  }
+
+  return {
+    team_id: teamId,
+    task_id: taskId,
+    limit: 100,
+    has_more: false,
+    logs
   };
 }
 
@@ -794,6 +848,11 @@ function handleClientRequest(
 
   if (requestPath === "/client/tasks") {
     return makeResponse(config, getParticipantTasks());
+  }
+
+  const checkerLogsMatch = requestPath.match(CLIENT_CHECKER_LOGS_PATH);
+  if (checkerLogsMatch) {
+    return makeResponse(config, demoCheckerLogs(checkerLogsMatch[1]!, checkerLogsMatch[2]!));
   }
 
   const teamHistoryMatch = requestPath.match(CLIENT_TEAM_HISTORY_PATH);

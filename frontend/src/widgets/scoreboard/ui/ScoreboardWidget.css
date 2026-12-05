@@ -259,8 +259,8 @@
   }
 
   .scoreboard-page--compact .total-column {
-    min-width: 6.5rem;
-    width: 6%;
+    /* Fixed table layout sizes the column from width, not min-width. */
+    width: max(6.5rem, 6vw);
   }
 
   .scoreboard-page--compact .score-value {

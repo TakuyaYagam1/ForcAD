@@ -167,14 +167,18 @@
   padding: 4px 8px;
 }
 
-.admin-page--scoreboard .scoreboard-table .place-column {
-  width: var(--admin-rank-width);
+.admin-page--scoreboard .scoreboard-table :is(.place-column, .team-column) {
+  left: auto;
+  box-shadow: none;
   min-width: 0;
 }
 
-.admin-page--scoreboard .scoreboard-table .team-column {
-  left: var(--admin-rank-width);
-  min-width: 0;
+.admin-page--scoreboard .scoreboard-table td:is(.place-column, .team-column) {
+  position: static;
+}
+
+.admin-page--scoreboard .scoreboard-table .place-column {
+  width: var(--admin-rank-width);
 }
 
 .admin-page--scoreboard .team-identity {
@@ -285,11 +289,5 @@
 
   .admin-page--scoreboard .table-scroll {
     max-height: 65dvh;
-  }
-}
-
-@media (max-width: 480px) {
-  .admin-page--scoreboard .scoreboard-table .team-column {
-    left: auto;
   }
 }

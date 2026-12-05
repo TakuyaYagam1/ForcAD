@@ -1301,6 +1301,21 @@
   overflow-y: auto;
   padding: clamp(1rem, 2.5vw, 2rem);
 }
+.service-dialog:has(> .checker-round-summary),
+.service-dialog > .checker-round-summary {
+  display: flex;
+  flex-direction: column;
+}
+.service-dialog > .checker-round-summary {
+  min-block-size: 0;
+}
+.service-dialog > :not(.checker-round-summary),
+.service-dialog > .checker-round-summary > :not(.checker-round-list) {
+  flex-shrink: 0;
+}
+.service-dialog .checker-round-list {
+  min-block-size: min(12rem, 35dvh);
+}
 .brand-dialog h2 {
   font-family: "Spectral", serif;
   font-size: 30px;
@@ -1336,6 +1351,46 @@
   gap: 12px;
   border-top: 1px solid var(--line);
   padding-top: 18px;
+}
+.checker-live {
+  display: grid;
+  gap: 0.5rem;
+}
+.checker-live-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+.checker-live-actions > div {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+.checker-live-actions dt {
+  margin-bottom: 0.25rem;
+  color: var(--ivory);
+  font-weight: 600;
+}
+.checker-live-actions dd,
+.checker-live > p {
+  color: var(--soft);
+}
+.checker-live-actions ul {
+  max-block-size: 6rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.checker-live-actions li + li {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+.checker-live-actions time {
+  margin-inline-start: 0.5rem;
+  font-variant-numeric: tabular-nums;
 }
 .checker-round-list {
   --round-row-height: 2.5rem;
@@ -1458,6 +1513,21 @@
   .service-detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+}
+@container (max-width: 37rem) {
+  .checker-live-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .checker-live-actions > div {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+  .checker-live-actions dt {
+    margin-bottom: 0;
   }
 }
 @container (max-width: 52rem) {

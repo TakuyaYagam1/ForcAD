@@ -1,4 +1,5 @@
-import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import type { CheckerLog } from "../src/shared/api/generated/schemas/client/checkerLog.zod";
 import type { ParticipantTeamTaskHistory } from "../src/shared/api/generated/schemas/client/participantTeamTaskHistory.zod";
 import type { Scoreboard } from "../src/shared/api/generated/schemas/client/scoreboard.zod";
 
@@ -144,6 +145,188 @@ const liveEvent = {
   },
   timestamp: "2026-10-11T12:00:00Z",
 };
+
+async function mockScoreboard(
+  page: Page,
+  board: Scoreboard,
+  extra: (pathname: string) => unknown,
+) {
+  await page.emulateMedia({
+    reducedMotion: "reduce",
+  });
+  await page.routeWebSocket("**/api/v1/events/ws", () => {});
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const responses: Record<string, unknown> = {
+      "/api/v1/client/scoreboard/": board,
+      "/api/v1/client/status/": board.runtime,
+      "/api/v1/client/config/": board.config,
+    };
+    return route.fulfill({
+      json: responses[path] ?? extra(path) ?? [],
+    });
+  });
+}
+
+test("large totals fit on the public board and admin columns scroll together", async ({ page }) => {
+  const board: Scoreboard = {
+    ...scoreboard,
+    tasks: [
+      ...scoreboard.tasks,
+      {
+        id: "0199f7c0-0000-7000-8000-000000000011",
+        name: "Storage",
+      },
+    ],
+    state: {
+      ...scoreboard.state,
+      team_tasks: [
+        {
+          ...scoreboard.state.team_tasks[0],
+          score: 10033,
+        },
+        {
+          ...scoreboard.state.team_tasks[1],
+          score: 112500,
+        },
+      ],
+    },
+  };
+  await mockScoreboard(page, board, (path) => {
+    if (path === "/api/v1/admin/status/") {
+      return {
+        status: "ok",
+        username: "organizer",
+        csrf_token: "local-fixture",
+      };
+    }
+  });
+  await page.setViewportSize({
+    width: 911,
+    height: 980,
+  });
+  await page.goto("/");
+  const totals = page.locator(".scoreboard-table tbody .total-column");
+  await expect(totals).toHaveText([/112[,\s]500/, /10[,\s]033/]);
+  expect(await totals.evaluateAll((cells) => {
+    return cells.every((cell) => {
+      const text = document.createRange();
+      text.selectNodeContents(cell.querySelector(".score-value")!);
+      const textBox = text.getBoundingClientRect();
+      const cellBox = cell.getBoundingClientRect();
+      return textBox.left >= cellBox.left && textBox.right <= cellBox.right;
+    });
+  })).toBe(true);
+
+  await page.setViewportSize({
+    width: 1221,
+    height: 900,
+  });
+  await page.goto("/admin/scoreboard");
+  const scroll = page.locator(".scoreboard-page--admin .table-scroll");
+  const row = scroll.locator("tbody tr").first();
+  await expect(row.locator(".service-cell")).toHaveCount(2);
+  expect(await scroll.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({
+    width: 640,
+    height: 900,
+  });
+  const { distance, shifts } = await row.evaluate((element) => {
+    const container = element.closest(".table-scroll")!;
+    const cells = [...element.children];
+    const leftEdges = cells.map((cell) => cell.getBoundingClientRect().left);
+    container.scrollLeft = container.scrollWidth;
+    return {
+      distance: container.scrollLeft,
+      shifts: cells.map((cell, index) => leftEdges[index]! - cell.getBoundingClientRect().left),
+    };
+  });
+  expect(distance).toBeGreaterThan(0);
+  for (const shift of shifts) {
+    expect(shift).toBeCloseTo(distance);
+  }
+
+  await expect(row.locator(".service-cell").last()).toBeInViewport({
+    ratio: 1,
+  });
+});
+
+test("current checker verdicts update while published history stays accessible", async ({ page }) => {
+  const finishedAt = "2026-01-01T00:01:02Z";
+  const log = (id: number, round: number, action: string, status: number, message: string): CheckerLog => {
+    return {
+      id: `0199f7c0-0000-7000-8000-${String(id).padStart(12, "0")}`,
+      round,
+      action,
+      stage: "classic",
+      started_at: "2026-01-01T00:01:01Z",
+      finished_at: finishedAt,
+      duration_ms: 1000,
+      timed_out: false,
+      status,
+      public_message: message,
+    };
+  };
+  const logs = [log(1, 12, "get", 101, "Previous GET")];
+  await mockScoreboard(page, scoreboard, (path) => {
+    if (path === `/api/v1/client/teams/${secondTeamId}/tasks/${taskId}/logs/`) {
+      return {
+        team_id: secondTeamId,
+        task_id: taskId,
+        limit: 100,
+        has_more: false,
+        logs,
+      };
+    }
+
+    if (path === `/api/v1/client/teams/${secondTeamId}/`) {
+      return Array.from({
+        length: 12,
+      }, (_, index) => ({
+        ...history,
+        round: 12 - index,
+      }));
+    }
+  });
+  await page.setViewportSize({
+    width: 320,
+    height: 844,
+  });
+  await page.goto("/");
+  await page.locator(`[data-team-id="${secondTeamId}"] .service-cell`).click();
+  const dialog = page.getByRole("dialog");
+  const current = dialog.getByRole("region", {
+    name: "Current round 13",
+  });
+  await expect(current.getByText("No result yet", {
+    exact: true,
+  })).toHaveCount(3);
+  await expect(current).not.toContainText("Previous GET");
+
+  logs.unshift(log(2, 13, "check", 101, "Service responds"));
+  await expect(current).toContainText("Service responds");
+  await expect(current.locator("time")).toHaveAttribute("datetime", finishedAt);
+  logs.unshift(log(3, 13, "put", 104, "Storage refused"));
+  logs.unshift(log(4, 13, "get", 102, "Flag was missing"));
+  await expect(current).toContainText("104 DOWN");
+  await expect(current).toContainText("102 CORRUPT");
+  const list = dialog.locator(".checker-round-list");
+  await expect(list.getByRole("rowheader").first()).toHaveText("Round 12");
+  await expect(list.getByText("Published round history").first()).toBeInViewport({
+    ratio: 1,
+  });
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({
+    width: 1280,
+    height: 800,
+  });
+  await list.press("End");
+  await expect(list.getByRole("rowheader").last()).toBeInViewport({
+    ratio: 1,
+  });
+});
 
 test("the public standings leave room for full fractional service scores", async ({ page }) => {
   const countries = Array.from({
