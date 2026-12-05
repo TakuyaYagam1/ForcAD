@@ -302,11 +302,14 @@ test("current checker verdicts update while published history stays accessible",
   await expect(current.getByText("No result yet", {
     exact: true,
   })).toHaveCount(3);
+  const actionLabels = current.locator("dt");
+  await expect(actionLabels).toHaveText(["CHECK (0)", "PUT (0)", "GET (0)"]);
   await expect(current).not.toContainText("Previous GET");
 
   logs.unshift(log(2, 13, "check", 101, "Service responds"));
   await expect(current).toContainText("Service responds");
   await expect(current.locator("time")).toHaveAttribute("datetime", finishedAt);
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (0)", "GET (0)"]);
   logs.unshift(log(3, 13, "put", 104, "Storage refused"));
   logs.unshift(log(4, 13, "get", 102, "Flag was missing"));
   await expect(current).toContainText("104 DOWN");
@@ -317,6 +320,10 @@ test("current checker verdicts update while published history stays accessible",
     ratio: 1,
   });
   expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  logs.unshift(...Array.from({
+    length: 9,
+  }, (_, index) => log(5 + index, 13, "put", 101, "PUT completed")));
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (10)", "GET (1)"]);
 
   await page.setViewportSize({
     width: 1280,

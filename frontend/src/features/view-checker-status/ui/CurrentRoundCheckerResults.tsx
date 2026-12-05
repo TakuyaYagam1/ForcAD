@@ -55,7 +55,7 @@ export function CurrentRoundCheckerResults({ teamId, taskId, round, generation }
           const logs = results.get(action);
           return (
             <div key={action}>
-              <dt>{action.toUpperCase()}</dt>
+              <dt>{action.toUpperCase()}{query.data && ` (${logs?.length ?? 0})`}</dt>
               <dd>
                 {logs ? (
                   <ul>
