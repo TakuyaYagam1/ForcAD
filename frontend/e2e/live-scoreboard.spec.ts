@@ -409,14 +409,24 @@ test("the public standings leave room for full fractional service scores", async
 
     const name = row.locator(".team-name");
     await expect(name).toHaveText("Saint Vincent and the Grenadines");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     expect(await name.evaluate((label) => label.scrollWidth - label.clientWidth)).toBeLessThanOrEqual(1);
     const fields = row.locator(".service-metric:nth-child(2) strong");
     await expect(fields).toHaveText(Array(5).fill("2,732.84"));
-    expect(await fields.evaluateAll((scores) => scores.every((score) => {
+    const fit = await fields.evaluateAll((scores) => scores.map((score) => {
       const range = document.createRange();
       range.selectNodeContents(score);
-      return score.scrollWidth <= score.clientWidth && range.getClientRects().length === 1;
-    }))).toBe(true);
+      return {
+        overflow: Math.max(0, score.scrollWidth - score.clientWidth),
+        lines: range.getClientRects().length,
+      };
+    }));
+    expect(fit, `Service FP at ${width}px`).toEqual(Array(5).fill({
+      overflow: 0,
+      lines: 1,
+    }));
     const [metrics, badge] = await Promise.all([
       firstBloodCell.locator(".service-metrics").boundingBox(),
       firstBloodCell.locator(".service-first-blood").boundingBox(),

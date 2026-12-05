@@ -427,7 +427,7 @@
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metrics {
-    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.44fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.72fr) minmax(max-content, 1.44fr) minmax(0, 1fr);
     gap: 3px;
   }
 
