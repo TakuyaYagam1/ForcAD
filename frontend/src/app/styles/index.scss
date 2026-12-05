@@ -1322,6 +1322,21 @@
   overflow-y: auto;
   padding: clamp(1rem, 2.5vw, 2rem);
 }
+.service-dialog:has(> .checker-round-summary),
+.service-dialog > .checker-round-summary {
+  display: flex;
+  flex-direction: column;
+}
+.service-dialog > .checker-round-summary {
+  min-block-size: 0;
+}
+.service-dialog > :not(.checker-round-summary),
+.service-dialog > .checker-round-summary > :not(.checker-round-list) {
+  flex-shrink: 0;
+}
+.service-dialog .checker-round-list {
+  min-block-size: min(12rem, 35dvh);
+}
 .service-dialog[data-state="closed"] {
   animation: none;
 }
@@ -1522,6 +1537,21 @@
   .service-detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+}
+@container (max-width: 37rem) {
+  .checker-live-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .checker-live-actions > div {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+  .checker-live-actions dt {
+    margin-bottom: 0;
   }
 }
 @container (max-width: 52rem) {

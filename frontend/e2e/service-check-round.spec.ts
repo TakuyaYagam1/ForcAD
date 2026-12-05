@@ -253,7 +253,7 @@ test("the checker message column stays aligned across service statuses", async (
         name: new RegExp(`${team} · Market`),
       })
       .click();
-    const message = dialog
+    const message = dialog.locator(".checker-round-list")
       .getByText("OK", {
         exact: true,
       })
@@ -375,7 +375,9 @@ for (const [width, language] of [
         name: /Kernel Club · Market/,
       })
       .click();
-    const list = page.getByRole("dialog").locator(".checker-round-list");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".checker-live time")).toHaveCount(3);
+    const list = dialog.locator(".checker-round-list");
     const card = list
       .getByRole("row")
       .filter({
@@ -455,7 +457,7 @@ test("scrolling a 140-round game reaches the first published result", async ({
 }) => {
   await page.setViewportSize({
     width: 1280,
-    height: 800,
+    height: 950,
   });
   await page.addInitScript(() => {
     localStorage.setItem("forcad-language", "en");
@@ -492,6 +494,18 @@ test("scrolling a 140-round game reaches the first published result", async ({
       });
     }
 
+    if (url.pathname === `/api/v1/client/teams/${teamId}/tasks/${taskId}/logs/`) {
+      return route.fulfill({
+        json: {
+          team_id: teamId,
+          task_id: taskId,
+          limit: 100,
+          has_more: false,
+          logs: [],
+        },
+      });
+    }
+
     if (url.pathname === `/api/v1/client/teams/${teamId}/`) {
       const through = Number(url.searchParams.get("through_round") ?? 140);
       requestedRounds.push(through);
@@ -522,6 +536,16 @@ test("scrolling a 140-round game reaches the first published result", async ({
     ratio: 1,
   });
   await expect(rows.nth(10)).not.toBeInViewport();
+
+  await page.setViewportSize({
+    width: 1280,
+    height: 800,
+  });
+  const [dialogBox, listBox] = await Promise.all([
+    page.getByRole("dialog").boundingBox(),
+    list.boundingBox(),
+  ]);
+  expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 1);
 
   await list.press("End");
   await expect(
