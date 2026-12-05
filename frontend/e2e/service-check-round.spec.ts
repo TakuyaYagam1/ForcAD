@@ -908,22 +908,32 @@ test("checker results appear independently before their round is published", asy
   await expect(current.getByText("No result yet", {
     exact: true
   })).toHaveCount(3);
+  const actionLabels = current.locator("dt");
+  await expect(actionLabels).toHaveText(["CHECK (0)", "PUT (0)", "GET (0)"], {
+    timeout: 3000,
+  });
   await expect(current).not.toContainText("Previous round GET");
 
   logs.unshift(log(2, 13, "check", 101, "Service responds"));
   await expect(current).toContainText("Service responds");
   await expect(current).toContainText("101 UP");
   await expect(current.locator("time")).toHaveAttribute("datetime", finishedAt);
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (0)", "GET (0)"]);
   await expect(current.getByText("No result yet", {
     exact: true
   })).toHaveCount(2);
   logs.unshift(log(3, 13, "put", 104, "Storage connection refused"));
   await expect(current).toContainText("Storage connection refused");
   await expect(current).toContainText("104 DOWN");
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (1)", "GET (0)"]);
   await expect(current.getByText("No result yet", {
     exact: true
   })).toHaveCount(1);
   logs.unshift(log(4, 13, "get", 102, "Flag was missing"));
+  logs.unshift(...Array.from({
+    length: 9,
+  }, (_, index) => log(5 + index, 13, "put", 101, "PUT completed")));
+  await expect(actionLabels).toHaveText(["CHECK (1)", "PUT (10)", "GET (1)"]);
   await expect(current).toContainText("Flag was missing");
   await expect(current).toContainText("102 CORRUPT");
   await expect(current.getByText("No result yet", {
@@ -965,6 +975,7 @@ test("checker results appear independently before their round is published", asy
   await expect(next.getByText("No result yet", {
     exact: true
   })).toHaveCount(3);
+  await expect(next.locator("dt")).toHaveText(["CHECK (0)", "PUT (0)", "GET (0)"]);
   await expect(next).not.toContainText("Service responds");
   await expect(historyList.getByRole("rowheader", {
     name: "Round 13",
