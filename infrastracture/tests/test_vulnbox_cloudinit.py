@@ -1,4 +1,4 @@
-"""Exercise rendered-network validation and actual Proxmox snippet generation."""
+"""Exercise inventory validation and actual Proxmox snippet generation."""
 
 import os
 import shutil
@@ -35,8 +35,6 @@ class VulnboxCloudInitTests(unittest.TestCase):
             ("x509", "-req", "-in", str(csr), "-CA", str(self.ca), "-CAkey", str(ca_key), "-CAcreateserial", "-days", "1", "-extfile", str(extensions), "-out", str(self.clients / "client.crt")),
         ):
             subprocess.run(("openssl", *args), check=True, capture_output=True)
-        self.network = self.root / "network.csv"
-        self.network.write_text('name;ip_cidr;gateway;vlan\n"red; team";10.183.101.2/24;10.183.101.1;101\n')
         self.inventory = self.scripts / "inventory.csv"
         self.inventory.write_text("vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk\n410;team01-box;10.183.101.2/24;10.183.101.1;vmbr32;101;;;;;\n")
         (self.scripts / "organizator.pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyForTestingOnly organizer\n")
@@ -62,16 +60,16 @@ class VulnboxCloudInitTests(unittest.TestCase):
 
     def deploy(self, *args):
         return subprocess.run(
-            ("bash", str(self.scripts / "deploy.sh"), "--network", str(self.network), *args),
+            ("bash", str(self.scripts / "deploy.sh"), *args),
             check=False, cwd=self.scripts, env=self.env, text=True, capture_output=True,
         )
-    def test_refuses_unrendered_or_duplicate_network_before_deployment(self):
-        self.inventory.write_text(self.inventory.read_text().replace("10.183.101.1", "10.183.101.254"))
+    def test_refuses_invalid_or_duplicate_network_before_deployment(self):
+        self.inventory.write_text(self.inventory.read_text().replace("10.183.101.1", "10.183.102.1"))
         failure = self.deploy("--dry-run")
         self.assertNotEqual(failure.returncode, 0)
-        self.assertIn("missing in rendered network.csv", failure.stderr)
+        self.assertIn("invalid IPv4 network/gateway", failure.stderr)
         self.assertFalse((self.root / "out").exists())
-        self.inventory.write_text(self.inventory.read_text().replace("10.183.101.254", "10.183.101.1") + "411;team02-box;10.183.101.2/24;10.183.101.1;vmbr32;101;;;;;\n")
+        self.inventory.write_text(self.inventory.read_text().replace("10.183.102.1", "10.183.101.1") + "411;team02-box;10.183.101.2/24;10.183.101.1;vmbr32;101;;;;;\n")
         failure = self.deploy("--dry-run")
         self.assertNotEqual(failure.returncode, 0)
         self.assertIn("duplicate VM network", failure.stderr)
