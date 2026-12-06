@@ -95,6 +95,7 @@ table inet forcad_router {
         # Only the configured public WireGuard ports are forwarded from WAN.
         iifname $wan_if oifname $vpn_if ip daddr $vpn_ip ct status dnat udp dport $wg_ports counter accept
         iifname $vpn_if oifname $wan_if ip saddr $vpn_ip ct status dnat ct direction reply meta l4proto udp ct original proto-dst $wg_ports ct state established,related counter accept
+@@BOARD_FORWARD@@
 
         ct original ip saddr $vulnboxes jump wan_access
         ct original ip saddr { $forcad_ip, $vpn_ip } jump wan_access
@@ -109,6 +110,7 @@ table ip forcad_nat {
     chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
         iifname $wan_if ip daddr $wan_ip udp dport $wg_ports dnat to $vpn_ip
+@@BOARD_DNAT@@
     }
 
     chain postrouting {

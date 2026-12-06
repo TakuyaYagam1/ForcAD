@@ -2,6 +2,7 @@
 """Generate private host bundles and WireGuard configs without applying them."""
 
 import argparse
+import base64
 import hashlib
 import ipaddress
 import json
@@ -22,6 +23,14 @@ NON_PUBLIC = (
     "172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, "
     "198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4"
 )
+BOARD_TLS_DEFAULTS = {
+    "enabled": False,
+    "mode": "self-signed",
+    "domain": "",
+    "public_ports": [80, 443],
+    "cert_file": "",
+    "key_file": "",
+}
 
 
 def exact_keys(value, names, location):
@@ -200,8 +209,12 @@ def load_config(path, *, require_assets=True):
         "forcad",
         "network",
     }
-    if set(config) != required:
+    if set(config) - {"board_tls"} != required:
         raise ValueError("settings: unexpected or missing top-level keys")
+    config.setdefault(
+        "board_tls",
+        {**BOARD_TLS_DEFAULTS, "public_ports": list(BOARD_TLS_DEFAULTS["public_ports"])},
+    )
     if isinstance(config["router"], dict):
         config["router"].setdefault("wan_ssh_sources", [])
         config["router"].setdefault("wan_ssh_public", False)
@@ -366,6 +379,7 @@ def load_config(path, *, require_assets=True):
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", env["brand_accent"]):
         raise ValueError("env.brand_accent must use #RRGGBB")
     validate_asset(env["brand_logo"], "public/brand", "env.brand_logo")
+    validate_board_tls(config["board_tls"], validate_asset)
     game = config["game"]
     integer(game["extra_checks"], 0, 8, "game.extra_checks")
     if game["extra_checks"] and game["mode"] != "classic":
@@ -709,6 +723,24 @@ def ownership_rules(config, action):
     )
 
 
+def board_rules(config):
+    """DNAT and forwarding of the public board ports from the Router WAN address."""
+    section = config["board_tls"]
+    if not (section["enabled"] and section["public_ports"]):
+        return "", ""
+    ports = nft_set(sorted(section["public_ports"]))
+    dnat = f"        iifname $wan_if ip daddr $wan_ip tcp dport {ports} dnat to $forcad_ip"
+    forward = (
+        "        # The public board is reachable from WAN; replies return the same way.\n"
+        "        iifname $wan_if oifname $forcad_if ip daddr $forcad_ip ct status dnat "
+        f"meta l4proto tcp tcp dport {ports} counter accept\n"
+        "        iifname $forcad_if oifname $wan_if ip saddr $forcad_ip ct status dnat "
+        "ct direction reply meta l4proto tcp "
+        f"ct original proto-dst {ports} ct state established,related counter accept"
+    )
+    return dnat, forward
+
+
 def router_rules(config):
     router = config["router"]
     team_list = teams(config)
@@ -741,6 +773,7 @@ def router_rules(config):
             game_rules.append(
                 f"        meta l4proto {protocol} ct original proto-dst {nft_set(ports)} jump allowed_flow"
             )
+    board_dnat, board_forward = board_rules(config)
     return template(
         "router/common.nft.in",
         DEFINITIONS="\n".join(
@@ -761,6 +794,8 @@ def router_rules(config):
             )
         ),
         GAME_PORTS="\n".join(game_rules),
+        BOARD_DNAT=board_dnat,
+        BOARD_FORWARD=board_forward,
         OWN_MANAGEMENT=ownership_rules(config, "jump allowed_flow"),
         RELAY_SET_SIZE=str(min(len(team_list) ** 2, 4096)),
         RELAY_COMMENT=network_inventory_comment(inventory),
@@ -959,6 +994,95 @@ def forcad_config(config):
     return "\n".join(lines) + "\n"
 
 
+def validate_board_tls(section, validate_asset):
+    exact_keys(section, tuple(BOARD_TLS_DEFAULTS), "board_tls")
+    if type(section["enabled"]) is not bool:
+        raise ValueError("board_tls.enabled must be a boolean")
+    if section["mode"] not in {"self-signed", "files"}:
+        raise ValueError(
+            "board_tls.mode must be self-signed or files (acme is not implemented yet)"
+        )
+    domain = section["domain"]
+    if not isinstance(domain, str) or (
+        domain
+        and not re.fullmatch(
+            r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",
+            domain,
+        )
+    ):
+        raise ValueError("board_tls.domain must be empty or a lowercase DNS name")
+    ports = section["public_ports"]
+    if (
+        not isinstance(ports, list)
+        or len(set(ports)) != len(ports)
+        or any(type(port) is not int or port not in (80, 443) for port in ports)
+    ):
+        raise ValueError("board_tls.public_ports may list 80 and 443 once each")
+    for field in ("cert_file", "key_file"):
+        if section["mode"] == "self-signed" and section[field] != "":
+            raise ValueError(f"board_tls.{field} is only used in files mode")
+        if section["mode"] == "files" and section["enabled"]:
+            validate_asset(section[field], "public/tls", f"board_tls.{field}")
+
+
+def openssl(*args, data=None):
+    return subprocess.run(
+        ["openssl", *args], input=data, capture_output=True, check=True
+    ).stdout
+
+
+def board_tls_material(config):
+    """PEM certificate and key for the board, or None when TLS is disabled."""
+    section = config["board_tls"]
+    if not section["enabled"]:
+        return None
+    if section["mode"] == "files":
+        cert = safe_asset(section["cert_file"], "public/tls", "board_tls.cert_file")
+        key = safe_asset(section["key_file"], "public/tls", "board_tls.key_file")
+        cert, key = cert.read_bytes(), key.read_bytes()
+        try:
+            matched = openssl("x509", "-noout", "-pubkey", data=cert) == openssl(
+                "pkey", "-pubout", data=key
+            )
+        except subprocess.CalledProcessError:
+            raise ValueError("board_tls: cert_file or key_file is not valid PEM") from None
+        if not matched:
+            raise ValueError("board_tls: key does not match the certificate")
+        return cert, key
+    wan_ip = str(ipaddress.IPv4Interface(config["router"]["wan_address"]).ip)
+    names = {f"IP:{wan_ip}", f"IP:{network_layout(config)['forcad_host']}"}
+    host = config["env"]["public_host"]
+    try:
+        names.add(f"IP:{ipaddress.ip_address(host)}")
+    except ValueError:
+        names.add(f"DNS:{host}")
+    domain = section["domain"]
+    if domain:
+        names.add(f"DNS:{domain}")
+    with tempfile.TemporaryDirectory() as directory:
+        key_path, cert_path = Path(directory) / "board.key", Path(directory) / "board.crt"
+        openssl(
+            "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+            "-nodes", "-days", "90", "-subj", f"/CN={domain or wan_ip}",
+            "-addext", "subjectAltName=" + ",".join(sorted(names)),
+            "-keyout", str(key_path), "-out", str(cert_path),
+        )
+        return cert_path.read_bytes(), key_path.read_bytes()
+
+
+def board_tls_environment(config):
+    material = board_tls_material(config)
+    if material is None:
+        return {}
+    cert, key = material
+    return {
+        "FORCAD_TLS_CERT_B64": base64.b64encode(cert).decode(),
+        "FORCAD_TLS_KEY_B64": base64.b64encode(key).decode(),
+        "FORCAD_NGINX_TLS_BIND": config["env"]["public_host"],
+        "FORCAD_NGINX_TLS_PORT": "443",
+    }
+
+
 def board_origin(config):
     env = config["env"]
     return f"{env['public_scheme']}://{env['public_host']}"
@@ -977,6 +1101,7 @@ def forcad_environment(config):
         "VITE_BRAND_PRIMARY": env["brand_primary"],
         "VITE_BRAND_ACCENT": env["brand_accent"],
     }
+    values.update(board_tls_environment(config))
     return "".join(f'{key}="{value}"\n' for key, value in values.items())
 
 

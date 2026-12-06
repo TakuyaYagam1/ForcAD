@@ -7,13 +7,16 @@ run_suffix="${test_dir##*.}"
 image_tag="forcad-nginx:integration-${run_suffix}"
 container_name="forcad-nginx-check-${run_suffix}"
 container_id=""
+tls_container_id=""
 image_created=0
 logo_fixture_dir="$test_dir/team-logos"
 
 cleanup() {
-    if [[ -n "$container_id" ]]; then
-        docker rm --force "$container_id" >/dev/null 2>&1 || true
-    fi
+    for id in "$container_id" "$tls_container_id"; do
+        if [[ -n "$id" ]]; then
+            docker rm --force "$id" >/dev/null 2>&1 || true
+        fi
+    done
     if [[ "$image_created" == 1 ]]; then
         docker image rm "$image_tag" >/dev/null 2>&1 || true
     fi
@@ -175,5 +178,57 @@ docker exec "$container_id" curl --fail --silent --show-error --max-time 5 \
     --header 'X-Forwarded-For: 127.0.0.2' \
     http://127.0.0.1:8080/admin/ > "$test_dir/admin.html"
 cmp "$test_dir/index.html" "$test_dir/admin.html"
+
+# The optional TLS listener serves the same board and keeps the admin ACL.
+tls_dir="$test_dir/tls"
+mkdir -p "$tls_dir"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+    -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" \
+    -keyout "$tls_dir/board.key" -out "$tls_dir/board.crt" 2>/dev/null
+tls_port="$(python3 - <<'PY'
+import socket
+
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    print(sock.getsockname()[1])
+PY
+)"
+tls_container_id="$(docker run --detach \
+    --name "${container_name}-tls" \
+    --publish "127.0.0.1:${tls_port}:8443" \
+    --mount "type=bind,src=$logo_fixture_dir,dst=/var/www/front/team-logos,readonly" \
+    --env FORCAD_ADMIN_CIDR=127.0.0.0/8 \
+    --env FORCAD_TLS_CERT_B64="$(base64 -w0 "$tls_dir/board.crt")" \
+    --env FORCAD_TLS_KEY_B64="$(base64 -w0 "$tls_dir/board.key")" \
+    "$image_tag")"
+tls_url="https://127.0.0.1:${tls_port}"
+ready=0
+for _ in $(seq 1 40); do
+    if curl --fail --silent --max-time 2 --cacert "$tls_dir/board.crt" "$tls_url/" >/dev/null; then
+        ready=1
+        break
+    fi
+    sleep 0.5
+done
+if [[ "$ready" != 1 ]]; then
+    docker logs "$tls_container_id" >&2
+    echo "nginx TLS listener did not become ready." >&2
+    exit 1
+fi
+curl --fail --silent --show-error --max-time 5 --cacert "$tls_dir/board.crt" \
+    "$tls_url/" --output "$test_dir/tls-index.html"
+cmp "$test_dir/index.html" "$test_dir/tls-index.html"
+status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    --max-time 5 --cacert "$tls_dir/board.crt" "$tls_url/admin/")"
+if [[ "$status" != 403 ]]; then
+    printf 'Expected 403 on admin over TLS outside the admin network, got %s\n' "$status" >&2
+    exit 1
+fi
+if docker run --rm --env FORCAD_TLS_CERT_B64=x --entrypoint sh "$image_tag" \
+    -c '/docker-entrypoint.d/05-forcad-proxy-proto.sh' >/dev/null 2>&1; then
+    echo "nginx accepted a certificate without a key." >&2
+    exit 1
+fi
+echo "nginx TLS listener served the board and kept the admin network."
 
 echo "nginx verified public assets, the admin network and denied admin IPs."

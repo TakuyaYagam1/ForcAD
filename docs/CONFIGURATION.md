@@ -223,6 +223,28 @@ and recreate only Nginx from the repository root:
 ./control.sh compose up -d --no-deps --build nginx
 ```
 
+### Optional TLS listener
+
+Nginx can also serve the board over HTTPS on container port `8443`. Put the
+base64 of a PEM certificate and key in `deployment/docker/.env`:
+
+```dotenv
+FORCAD_TLS_CERT_B64=...
+FORCAD_TLS_KEY_B64=...
+FORCAD_NGINX_TLS_BIND=10.20.30.40
+FORCAD_NGINX_TLS_PORT=443
+```
+
+Set both certificate values or neither; one alone stops Nginx at startup. TLS 1.2
+and 1.3 are offered. The listener uses the same routes and the same admin ACL as
+HTTP. Without the two certificate values nothing changes; the TLS port is then
+published only on `127.0.0.1:8443`. The infrastructure renderer fills these
+values from `[board_tls]`. Recreate Nginx after changing them:
+
+```sh
+./control.sh compose up -d --no-deps --build nginx
+```
+
 Set `GRAFANA_ADMIN_PASSWORD` before starting the monitoring overlay. Grafana
 uses it only when initializing an empty data volume; changing it does not
 change an existing password. See [Monitoring](MONITORING.md#start).

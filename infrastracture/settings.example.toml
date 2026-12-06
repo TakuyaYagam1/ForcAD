@@ -105,6 +105,25 @@ monitoring = true
 router_metrics = false
 game_metrics = false
 
+# Optional HTTPS for the board. public_ports (80 and/or 443) are forwarded from
+# the Router WAN address to ForcAD; [] keeps the board internal. Admin routes
+# stay limited to the admin VPN.
+[board_tls]
+enabled = false
+# mode selects where the certificate comes from:
+#   "self-signed" - generated at render time for the Router WAN IP and the
+#                   ForcAD IP (plus domain, if set); browsers show a warning.
+#   "files"       - your own PEM pair, cert_file and key_file under public/tls/.
+#   "acme"        - trusted certificate from Let's Encrypt for domain. Planned,
+#                   not implemented yet: the renderer rejects it for now.
+mode = "self-signed"
+# Optional DNS name added to the certificate (required for "acme").
+domain = ""
+public_ports = [80, 443]
+# Used only in "files" mode, relative to public/tls/.
+cert_file = ""
+key_file = ""
+
 # Values written to the generated ForcAD config.yml.
 [game]
 mode = "classic"

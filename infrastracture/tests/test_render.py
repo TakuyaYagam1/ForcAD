@@ -568,6 +568,149 @@ class RenderTests(unittest.TestCase):
             files["router/active.nft"], 'include "/etc/forcad/router/pre-game.nft"\n'
         )
 
+    def board_tls_settings(self, block):
+        text = (ROOT / "settings.example.toml").read_text()
+        start = text.index("[board_tls]")
+        end = text.index("\n# Values written to the generated ForcAD config.yml.")
+        return text[:start] + "[board_tls]\n" + block + text[end:]
+
+    def load_board_tls(self, block):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(self.board_tls_settings(block))
+            return render.load_config(path)
+
+    @staticmethod
+    def openssl(*args, data):
+        return subprocess.run(
+            ["openssl", *args], input=data, capture_output=True, check=True
+        ).stdout.decode()
+
+    def test_board_tls_is_off_by_default(self):
+        files = render.render(self.config)
+        self.assertEqual(self.config["board_tls"]["enabled"], False)
+        for name in ("forcad/.env", "forcad/host/environment.env"):
+            self.assertNotIn("FORCAD_TLS", files[name])
+            self.assertNotIn("FORCAD_NGINX_TLS", files[name])
+        self.assertNotIn("dnat to $forcad_ip", files["router/common.nft"])
+
+    def test_self_signed_board_tls_covers_router_and_board_addresses(self):
+        config = self.load_board_tls(
+            'enabled = true\nmode = "self-signed"\ndomain = "board.example.org"\n'
+            'public_ports = [80, 443]\ncert_file = ""\nkey_file = ""\n'
+        )
+        files = render.render(config)
+        values = dict(
+            line.split("=", 1) for line in files["forcad/.env"].splitlines()
+        )
+        cert = base64.b64decode(values["FORCAD_TLS_CERT_B64"].strip('"'))
+        key = base64.b64decode(values["FORCAD_TLS_KEY_B64"].strip('"'))
+        text = self.openssl("x509", "-noout", "-text", data=cert)
+        wan_ip = ipaddress.IPv4Interface(config["router"]["wan_address"]).ip
+        for name in (f"IP Address:{wan_ip}", "IP Address:10.183.2.10", "DNS:board.example.org"):
+            self.assertIn(name, text)
+        self.assertEqual(
+            self.openssl("x509", "-noout", "-pubkey", data=cert),
+            self.openssl("pkey", "-pubout", data=key),
+        )
+        self.assertEqual(values["FORCAD_NGINX_TLS_BIND"], '"10.183.2.10"')
+        self.assertEqual(values["FORCAD_NGINX_TLS_PORT"], '"443"')
+        rules = files["router/common.nft"]
+        self.assertIn(
+            "iifname $wan_if ip daddr $wan_ip tcp dport { 80, 443 } dnat to $forcad_ip",
+            rules,
+        )
+        self.assertIn(
+            "iifname $wan_if oifname $forcad_if ip daddr $forcad_ip ct status dnat "
+            "meta l4proto tcp tcp dport { 80, 443 } counter accept",
+            rules,
+        )
+        self.assertIn(
+            "iifname $forcad_if oifname $wan_if ip saddr $forcad_ip ct status dnat "
+            "ct direction reply meta l4proto tcp ct original proto-dst { 80, 443 } "
+            "ct state established,related counter accept",
+            rules,
+        )
+
+    def test_board_tls_without_public_ports_stays_internal(self):
+        config = self.load_board_tls(
+            'enabled = true\nmode = "self-signed"\ndomain = ""\npublic_ports = []\n'
+            'cert_file = ""\nkey_file = ""\n'
+        )
+        files = render.render(config)
+        self.assertIn("FORCAD_TLS_CERT_B64", files["forcad/.env"])
+        self.assertNotIn("dnat to $forcad_ip", files["router/common.nft"])
+
+    def test_board_tls_files_mode_uses_the_supplied_pair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            for name in ("a", "b"):
+                subprocess.run(
+                    [
+                        "openssl", "req", "-x509", "-newkey", "ec",
+                        "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "2", "-subj", "/CN=files.example",
+                        "-keyout", str(base / f"{name}.key"),
+                        "-out", str(base / f"{name}.crt"),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+            block = (
+                'enabled = true\nmode = "files"\ndomain = ""\npublic_ports = [443]\n'
+                'cert_file = "a.crt"\nkey_file = "a.key"\n'
+            )
+            original = render.safe_asset
+
+            def resolve(value, directory_name, location):
+                if directory_name == "public/tls":
+                    return base / value
+                return original(value, directory_name, location)
+
+            with mock.patch.object(render, "safe_asset", resolve):
+                config = self.load_board_tls(block)
+                files = render.render(config)
+                values = dict(
+                    line.split("=", 1) for line in files["forcad/.env"].splitlines()
+                )
+                self.assertEqual(
+                    base64.b64decode(values["FORCAD_TLS_CERT_B64"].strip('"')),
+                    (base / "a.crt").read_bytes(),
+                )
+                config["board_tls"]["key_file"] = "b.key"
+                with self.assertRaisesRegex(ValueError, "key does not match"):
+                    render.render(config)
+
+    def test_board_tls_rejects_invalid_settings(self):
+        valid = {
+            "enabled": "true",
+            "mode": '"self-signed"',
+            "domain": '""',
+            "public_ports": "[443]",
+            "cert_file": '""',
+            "key_file": '""',
+        }
+        cases = {
+            "mode": ('"acme"', "board_tls.mode"),
+            "domain": ('"bad_domain"', "board_tls.domain"),
+            "public_ports": ("[8080]", "board_tls.public_ports"),
+            "cert_file": ('"x.crt"', "cert_file"),
+            "enabled": ('"yes"', "board_tls.enabled"),
+        }
+        for field, (value, message) in cases.items():
+            with self.subTest(field=field):
+                block = "".join(
+                    f"{key} = {value if key == field else text}\n"
+                    for key, text in valid.items()
+                )
+                with self.assertRaisesRegex(ValueError, message):
+                    self.load_board_tls(block)
+        with self.assertRaisesRegex(ValueError, "board_tls.cert_file"):
+            self.load_board_tls(
+                'enabled = true\nmode = "files"\ndomain = ""\npublic_ports = []\n'
+                'cert_file = ""\nkey_file = ""\n'
+            )
+
     def test_first_step_uses_only_configured_installation_peers(self):
         self.config["router"].update(
             wan_interface="wan0", vpn_interface="vpn0", forcad_interface="board0"

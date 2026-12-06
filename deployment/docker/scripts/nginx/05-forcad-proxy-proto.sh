@@ -73,3 +73,28 @@ set -f
 write_admin_addresses FORCAD_ADMIN_DENY_CIDRS ${FORCAD_ADMIN_DENY_CIDRS:-} \
     > /tmp/forcad-admin-deny.conf
 chmod 0644 /tmp/forcad-admin-network.conf /tmp/forcad-admin-deny.conf
+
+# Optional TLS listener. Certificate and key arrive as base64 PEM values so
+# no host file has to be mounted; both must be set, or neither.
+tls_cert=${FORCAD_TLS_CERT_B64:-}
+tls_key=${FORCAD_TLS_KEY_B64:-}
+if [ -n "$tls_cert" ] || [ -n "$tls_key" ]; then
+    if [ -z "$tls_cert" ] || [ -z "$tls_key" ]; then
+        echo "FORCAD_TLS_CERT_B64 and FORCAD_TLS_KEY_B64 must be set together" >&2
+        exit 1
+    fi
+    mkdir -p /tmp/forcad-tls
+    printf '%s' "$tls_cert" | base64 -d > /tmp/forcad-tls/board.crt
+    printf '%s' "$tls_key" | base64 -d > /tmp/forcad-tls/board.key
+    cat > /tmp/forcad-tls-listen.conf <<'EOF'
+listen 8443 ssl;
+ssl_certificate /tmp/forcad-tls/board.crt;
+ssl_certificate_key /tmp/forcad-tls/board.key;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:forcad_tls:2m;
+ssl_session_timeout 10m;
+EOF
+else
+    : > /tmp/forcad-tls-listen.conf
+fi
+chmod 0644 /tmp/forcad-tls-listen.conf

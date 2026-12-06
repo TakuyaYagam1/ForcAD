@@ -307,6 +307,18 @@ def router():
     net.probe(
         "wan", "vpn", "1.1.1.1", "203.0.113.10", port=56769, udp=True, allowed=False
     )
+    # The public board: only the configured ports reach ForcAD from WAN.
+    for port in (80, 443):
+        net.probe(
+            "wan",
+            "board",
+            "1.1.1.1",
+            "203.0.113.10",
+            port=port,
+            translated_destination="10.183.2.10",
+        )
+    net.probe("wan", "board", "1.1.1.1", "203.0.113.10", port=8080, allowed=False)
+    net.probe("wan", "board", "1.1.1.1", "10.183.2.10", port=443, allowed=False)
     # A tracked timestamp request works in game, but must not pass as a ping
     # after switching to pre-game. This also checks an existing ICMP flow.
     net.probe(
@@ -368,24 +380,30 @@ def router():
         ack=101,
         allowed=False,
     )
-    net.probe("vpn", "a", player, box_a, allowed=False)
+    # Self-pentest: the team's own game ports and ping work, other ports and
+    # other teams' vulnboxes stay closed.
+    net.probe("vpn", "a", player, box_a, translated_source="10.183.101.1")
+    net.probe("vpn", "a", player, box_a, port=9999, allowed=False)
+    net.probe(
+        "vpn", "a", player, box_a, port=9000, udp=True, translated_source="10.183.101.1"
+    )
     net.probe("vpn", "b", player, box_b, port=22, allowed=False)
     net.probe("vpn", "b", player, box_b, port=9000, udp=True, allowed=False)
     net.probe("vpn", "b", player, box_b, icmp_type=13, icmp_id=42000, allowed=False)
     net.probe("vpn", "a", player, box_a, icmp_type=13, allowed=False)
-    for link, box, box_gateway in (("a", box_a, "10.183.101.1"), ("b", box_b, gateway)):
-        ping = net.probe(
-            "vpn", link, player, box, icmp_type=8, translated_source=box_gateway
-        )
-        net.probe(
-            link,
-            "vpn",
-            box,
-            box_gateway,
-            icmp_type=0,
-            icmp_id=ping["icmp_id"],
-            translated_destination=player,
-        )
+    ping = net.probe(
+        "vpn", "a", player, box_a, icmp_type=8, translated_source="10.183.101.1"
+    )
+    net.probe(
+        "a",
+        "vpn",
+        box_a,
+        "10.183.101.1",
+        icmp_type=0,
+        icmp_id=ping["icmp_id"],
+        translated_destination=player,
+    )
+    net.probe("vpn", "b", player, box_b, icmp_type=8, allowed=False)
     net.probe("board", "b", "10.183.2.10", box_b, translated_source=gateway)
     net.probe("vpn", "b", admin, box_b, port=22, translated_source=gateway)
     net.probe("vpn", "a", admin, box_a, port=4444, translated_source="10.183.101.1")
