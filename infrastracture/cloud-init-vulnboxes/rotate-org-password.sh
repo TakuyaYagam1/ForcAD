@@ -1,6 +1,6 @@
 #!/bin/bash
-# Сменить пароль organizator на уже развёрнутых ВМ (после правки ORG_PASSWORD в config.env).
-# Ходит по SSH ключом под organizator, пароль передаётся только в виде хеша через stdin.
+# Change the organizator password on deployed VMs (after editing ORG_PASSWORD in config.env).
+# Connects over SSH as organizator using a key; only the password hash is passed via stdin.
 #   ./rotate-org-password.sh [-i inventory.csv]
 set -euo pipefail
 
@@ -12,10 +12,10 @@ umask 077
 
 INVENTORY="$DIR/inventory.csv"
 [ "${1:-}" = "-i" ] && INVENTORY="$2"
-[ -f "$INVENTORY" ] || { echo "нет $INVENTORY" >&2; exit 1; }
+[ -f "$INVENTORY" ] || { echo "$INVENTORY is missing" >&2; exit 1; }
 [ -n "${ORG_PASSWORD:-}" ] || { echo "set ORG_PASSWORD privately in config.env" >&2; exit 1; }
 
-# Excel: BOM, CRLF и разделитель ';' (или ',' — определяется по заголовку)
+# Excel: BOM, CRLF and ';' or ',' delimiter (detected from the header)
 INV_CLEAN="$(mktemp)"
 sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$INVENTORY" > "$INV_CLEAN"
 if head -n1 "$INV_CLEAN" | grep -q ';'; then CSV_SEP=';'; else CSV_SEP=','; fi

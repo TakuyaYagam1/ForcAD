@@ -1,33 +1,33 @@
 #!/bin/bash
-# Выполняется ВНУТРИ образа: virt-customize --run-command "bash /root/customize-guest.sh"
-# (именно bash: --run запускает через /bin/sh = dash, а тут массивы).
-# Переменные приходят из /root/build.env (кладёт build-template.sh).
+# Runs INSIDE the image: virt-customize --run-command "bash /root/customize-guest.sh"
+# Use bash: --run invokes /bin/sh = dash, but this script uses arrays.
+# Variables come from /root/build.env (placed there by build-template.sh).
 set -euxo pipefail
 
 # shellcheck disable=SC1091
 . /root/build.env
 export DEBIAN_FRONTEND=noninteractive
-# убираем хвостовые / у URL, чтобы не было ".../debian//gpg"
+# Remove trailing slashes from URLs to avoid ".../debian//gpg"
 APT_MIRROR_BUILD="${APT_MIRROR_BUILD%/}"
 APT_SECURITY_MIRROR_BUILD="${APT_SECURITY_MIRROR_BUILD%/}"
 DOCKER_CE_REPO_BUILD="${DOCKER_CE_REPO_BUILD%/}"
 APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 
-# Запрещаем postinst'ам стартовать сервисы внутри appliance
+# Prevent postinst scripts from starting services inside the appliance
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod +x /usr/sbin/policy-rc.d
 
-# --- CA для https-зеркал ---
-# apt умеет https сам (apt-transport-https не нужен), но нужен CA-бандл.
-# Если в образе его нет — временно берём бандл хоста, затем ставим пакет
-# ca-certificates, и он пересоздаёт файл уже своими сертификатами.
+# --- CA for HTTPS mirrors ---
+# apt supports HTTPS itself (apt-transport-https is unnecessary), but needs a CA bundle.
+# If the image lacks one, temporarily use the host bundle, then install
+# ca-certificates, which recreates the file with its own certificates.
 if [ ! -s /etc/ssl/certs/ca-certificates.crt ] && [ -s /root/host-ca.crt ]; then
-    echo "!! в образе нет CA-бандла, использую бандл хоста"
+    echo "!! no CA bundle in the image, using the host bundle"
     install -D -m 0644 /root/host-ca.crt /etc/ssl/certs/ca-certificates.crt
 fi
 rm -f /root/host-ca.crt
 
-# --- Зеркало Debian на время сборки ---
+# --- Debian mirror for the build ---
 rm -f /etc/apt/sources.list
 cat > /etc/apt/sources.list.d/debian.sources <<EOF
 Types: deb
@@ -73,15 +73,15 @@ else
 fi
 
 systemctl enable docker.service containerd.service
-systemctl enable qemu-guest-agent.service 2>/dev/null || true   # static unit — это нормально
+systemctl enable qemu-guest-agent.service 2>/dev/null || true   # A static unit is normal
 systemctl enable auditd.service rsyslog.service
 
-# --- Чистка ---
+# --- Cleanup ---
 apt-get -y autoremove --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 rm -f /usr/sbin/policy-rc.d
-rm -f /etc/ssh/ssh_host_*              # cloud-init сгенерирует уникальные на каждой ВМ
+rm -f /etc/ssh/ssh_host_*              # cloud-init generates unique keys on each VM
 cloud-init clean --logs || true
 truncate -s 0 /etc/machine-id
 rm -f /var/lib/dbus/machine-id

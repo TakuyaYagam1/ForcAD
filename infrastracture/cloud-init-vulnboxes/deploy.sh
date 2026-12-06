@@ -26,7 +26,7 @@ done
 die() { echo "ERROR: $*" >&2; exit 1; }
 run() { if [ "$DRY" -eq 1 ]; then echo "+ $*"; else "$@"; fi; }
 
-[ -f "$INVENTORY" ] || die "нет $INVENTORY"
+[ -f "$INVENTORY" ] || die "$INVENTORY is missing"
 [ -f "$NETWORK" ] || die "--network must point to the rendered vulnboxes/network.csv"
 [ -n "${ORG_PASSWORD:-}" ] || die "set ORG_PASSWORD privately in config.env"
 [ -s "${AUDIT_CA_FILE:-}" ] || die "set AUDIT_CA_FILE to the router CA PEM"
@@ -36,33 +36,33 @@ run() { if [ "$DRY" -eq 1 ]; then echo "+ $*"; else "$@"; fi; }
 command -v python3 >/dev/null || die "python3 required to validate rendered networks"
 python3 "$DIR/lib/validate-network.py" "$INVENTORY" "$NETWORK" "$AUDIT_CLIENT_CERT_DIR" || die "inventory does not match rendered networks or credentials"
 
-# Excel: BOM, CRLF и разделитель ';' (или ',' — определяется по заголовку)
+# Excel: BOM, CRLF and ';' or ',' delimiter (detected from the header)
 INV_CLEAN="$(mktemp)"
 sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$INVENTORY" > "$INV_CLEAN"
 if head -n1 "$INV_CLEAN" | grep -q ';'; then CSV_SEP=';'; else CSV_SEP=','; fi
-[ -s "$ORG_SSH_KEYS_FILE" ] || die "нет ключей organizator в $ORG_SSH_KEYS_FILE"
-command -v openssl >/dev/null || die "нет openssl"
+[ -s "$ORG_SSH_KEYS_FILE" ] || die "no organizator keys in $ORG_SSH_KEYS_FILE"
+command -v openssl >/dev/null || die "openssl is missing"
 if [ "$DRY" -eq 0 ]; then
-    [ "$(id -u)" -eq 0 ] || die "нужен root"
-    qm config "$TEMPLATE_ID" | grep -q '^template: 1' || die "VMID $TEMPLATE_ID не шаблон"
+    [ "$(id -u)" -eq 0 ] || die "root is required"
+    qm config "$TEMPLATE_ID" | grep -q '^template: 1' || die "VMID $TEMPLATE_ID is not a template"
     pvesm status --content snippets | awk 'NR>1{print $1}' | grep -qx "$SNIPPET_STORAGE" \
-        || die "на $SNIPPET_STORAGE не включён snippets: pvesm set $SNIPPET_STORAGE --content <текущее>,snippets"
+        || die "snippets are not enabled on $SNIPPET_STORAGE: pvesm set $SNIPPET_STORAGE --content <current>,snippets"
 fi
 
-# --- Ключи organizator -> YAML-список ---
+# --- Convert organizator keys to a YAML list ---
 ORG_KEYS_YAML=""
 while IFS= read -r k; do
     [[ -z "$k" || "$k" == \#* ]] && continue
-    [[ "$k" == *"'"* ]] && die "ключ с одинарной кавычкой: $k"
-    [[ "$k" =~ ^(ssh-|ecdsa-|sk-) ]] || die "не похоже на публичный ключ: $k"
+    [[ "$k" == *"'"* ]] && die "key contains a single quote: $k"
+    [[ "$k" =~ ^(ssh-|ecdsa-|sk-) ]] || die "not a valid-looking public key: $k"
     ORG_KEYS_YAML+="      - '$k'"$'\n'
 done < "$ORG_SSH_KEYS_FILE"
-[ -n "$ORG_KEYS_YAML" ] || die "в $ORG_SSH_KEYS_FILE нет ключей"
+[ -n "$ORG_KEYS_YAML" ] || die "no keys in $ORG_SSH_KEYS_FILE"
 
 if [ "$DRY" -eq 0 ]; then ORG_HASH="$(openssl passwd -6 -stdin <<<"$ORG_PASSWORD")"; else ORG_HASH='!'; fi
 
 gen_pass() {
-    # без похожих символов (0O1lI), только буквы/цифры — удобно диктовать командам
+    # Letters and digits without ambiguous characters (0O1lI), easy to dictate to teams
     local p=""
     while [ "${#p}" -lt "$USER_PASS_LEN" ]; do
         p+="$(openssl rand -base64 48 | tr -dc 'A-HJ-NP-Za-km-z2-9')"
@@ -83,9 +83,9 @@ trap 'rm -rf "$SNIP_TMP" "$INV_CLEAN"' EXIT
 while IFS="$CSV_SEP" read -r -u 3 vmid name ip_cidr gw bridge vlan cores memory apt_mirror docker_mirror disk; do
     vmid="${vmid//[[:space:]]/}"
     [[ -z "$vmid" || "$vmid" == \#* || "$vmid" == vmid ]] && continue
-    [[ "$vmid" =~ ^[0-9]+$ ]] || die "плохой vmid: $vmid"
-    [[ "$ip_cidr" =~ ^[0-9.]+/[0-9]+$ ]] || die "$name: ip_cidr должен быть вида 10.0.1.10/24"
-    [[ "$gw" =~ ^[0-9.]+$ ]] || die "$name: плохой gateway '$gw'"
+    [[ "$vmid" =~ ^[0-9]+$ ]] || die "invalid vmid: $vmid"
+    [[ "$ip_cidr" =~ ^[0-9.]+/[0-9]+$ ]] || die "$name: ip_cidr must look like 10.0.1.10/24"
+    [[ "$gw" =~ ^[0-9.]+$ ]] || die "$name: invalid gateway '$gw'"
     ip="${ip_cidr%/*}"
     cert="$AUDIT_CLIENT_CERT_DIR/$name/client.crt"
     key="$AUDIT_CLIENT_CERT_DIR/$name/client.key"
@@ -114,7 +114,7 @@ while IFS="$CSV_SEP" read -r -u 3 vmid name ip_cidr gw bridge vlan cores memory 
     dock_repo="$(subst "$DOCKER_APT_REPO" "$gw" "$ip" "$name")"
 
     if [ "$DRY" -eq 0 ] && qm status "$vmid" >/dev/null 2>&1; then
-        echo "!! VMID $vmid уже существует — пропускаю $name"; continue
+        echo "!! VMID $vmid already exists — skipping $name"; continue
     fi
     echo ">> $vmid $name $ip_cidr gw=$gw bridge=$bridge${vlan:+ vlan=$vlan}"
 
@@ -135,7 +135,7 @@ while IFS="$CSV_SEP" read -r -u 3 vmid name ip_cidr gw bridge vlan cores memory 
         daemon_json='{"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}}'
     fi
 
-    # репозиторий docker-ce внутри ВМ: переписать на зеркало или убрать
+    # docker-ce repository inside the VM: replace with a mirror or remove
     docker_repo_files=""; docker_repo_cmd=""
     if [ -n "$dock_repo" ]; then
         docker_repo_files="  - path: /etc/apt/sources.list.d/docker.sources
@@ -282,11 +282,11 @@ EOF
         --nameserver "${DNS1} ${DNS2}" \
         "${sd_args[@]}"
     if [ -n "${disk//[[:space:]]/}" ]; then
-        [[ "$disk" =~ ^[0-9]+G$ ]] || die "$name: disk должен быть вида 30G"
+        [[ "$disk" =~ ^[0-9]+G$ ]] || die "$name: disk must look like 30G"
         if [ "${disk%G}" -gt "${DISK_SIZE%G}" ]; then
             run qm disk resize "$vmid" scsi0 "$disk"
         else
-            echo "   disk $disk <= $DISK_SIZE шаблона, пропускаю (уменьшать нельзя)"
+            echo "   disk $disk <= template size $DISK_SIZE, skipping (cannot shrink)"
         fi
     fi
     run qm cloudinit update "$vmid"

@@ -1,19 +1,19 @@
 #!/bin/bash
-# Разложить файл на все ВМ из inventory.csv по SSH (organizator + ключ, sudo на месте).
+# Distribute a file to every VM in inventory.csv over SSH (organizator + key, with sudo).
 #
-#   ./push-file.sh [опции] LOCAL_FILE REMOTE_PATH
+#   ./push-file.sh [options] LOCAL_FILE REMOTE_PATH
 #
-#   REMOTE_PATH, оканчивающийся на /, считается каталогом (имя берётся из LOCAL_FILE).
-#   В LOCAL_FILE и REMOTE_PATH можно использовать {NAME} {VMID} {IP} —
-#   так каждой команде уходит свой файл: ./push-file.sh flags/{NAME}.txt /root/flag.txt
+#   A REMOTE_PATH ending in / is treated as a directory (the name comes from LOCAL_FILE).
+#   Use {NAME}, {VMID}, or {IP} in LOCAL_FILE and REMOTE_PATH to send
+#   a different file to each team: ./push-file.sh flags/{NAME}.txt /root/flag.txt
 #
-# Опции:
-#   -i FILE      inventory (по умолчанию ./inventory.csv)
-#   -o U:G       владелец на ВМ (по умолчанию root:root)
-#   -m MODE      права (по умолчанию 0644)
-#   -j N         параллельно N хостов (по умолчанию 10)
-#   -f REGEX     только ВМ, чьё имя подходит под REGEX (grep -E)
-#   -n           dry-run: показать, что куда пойдёт, ничего не копировать
+# Options:
+#   -i FILE      inventory (default: ./inventory.csv)
+#   -o U:G       owner on the VM (default: root:root)
+#   -m MODE      permissions (default: 0644)
+#   -j N         process N hosts in parallel (default: 10)
+#   -f REGEX     only VMs whose names match REGEX (grep -E)
+#   -n           dry run: show what goes where without copying anything
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -34,18 +34,18 @@ shift $((OPTIND - 1))
 LOCAL_TPL="$1"; REMOTE_TPL="$2"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
-[ -f "$INVENTORY" ] || die "нет $INVENTORY"
-[[ "$MODE" =~ ^[0-7]{3,4}$ ]] || die "плохой режим: $MODE"
-[[ "$OWNER" =~ ^[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]*$ ]] || die "владелец должен быть вида user:group"
-[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "плохое -j: $JOBS"
-[[ "$REMOTE_TPL" == /* ]] || die "REMOTE_PATH должен быть абсолютным"
+[ -f "$INVENTORY" ] || die "$INVENTORY is missing"
+[[ "$MODE" =~ ^[0-7]{3,4}$ ]] || die "invalid mode: $MODE"
+[[ "$OWNER" =~ ^[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]*$ ]] || die "owner must look like user:group"
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "invalid -j: $JOBS"
+[[ "$REMOTE_TPL" == /* ]] || die "REMOTE_PATH must be absolute"
 
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new)
 [ -n "${ORG_SSH_PRIVATE_KEY:-}" ] && SSH_OPTS+=(-i "$ORG_SSH_PRIVATE_KEY")
 
 subst() { local s="$1"; s="${s//\{NAME\}/$2}"; s="${s//\{VMID\}/$3}"; s="${s//\{IP\}/$4}"; printf '%s' "$s"; }
 
-# Inventory: BOM, CRLF, разделитель ; или ,
+# Inventory: BOM, CRLF, ';' or ',' delimiter
 INV_CLEAN="$(mktemp)"; LOG_DIR="$(mktemp -d)"
 trap 'rm -rf "$INV_CLEAN" "$LOG_DIR"' EXIT
 sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$INVENTORY" > "$INV_CLEAN"
@@ -54,8 +54,8 @@ if head -n1 "$INV_CLEAN" | grep -q ';'; then SEP=';'; else SEP=','; fi
 push_one() {   # vmid name ip local remote
     local vmid="$1" name="$2" ip="$3" src="$4" dst="$5" sum remote_cmd
     sum="$(sha256sum "$src" | cut -d' ' -f1)"
-    # Удалённая команда (путь/параметры экранированы %q, shell у organizator — bash):
-    # пишем во временный файл рядом, сверяем sha256, ставим владельца/права и атомарно mv.
+    # Remote command (path and parameters escaped with %q; organizator's shell is bash):
+    # Write to a temporary file nearby, verify sha256, set owner/permissions, and move atomically.
     # shellcheck disable=SC2016
     printf -v remote_cmd 'set -e; d=%q; sudo mkdir -p "$(dirname "$d")"; t=$(sudo mktemp "$(dirname "$d")/.push.XXXXXX"); trap '\''sudo rm -f "$t"'\'' EXIT; sudo tee "$t" >/dev/null; [ "$(sudo sha256sum "$t" | cut -d" " -f1)" = %q ] || { echo "checksum mismatch" >&2; exit 3; }; sudo chown %q "$t"; sudo chmod %q "$t"; sudo mv -f "$t" "$d"' \
         "$dst" "$sum" "$OWNER" "$MODE"
@@ -68,7 +68,7 @@ push_one() {   # vmid name ip local remote
     fi
 }
 
-# Собираем задания и заранее проверяем локальные файлы
+# Collect tasks and check local files in advance
 TASKS=()
 while IFS="$SEP" read -r vmid name ip_cidr _; do
     vmid="${vmid//[[:space:]]/}"
@@ -78,10 +78,10 @@ while IFS="$SEP" read -r vmid name ip_cidr _; do
     src="$(subst "$LOCAL_TPL" "$name" "$vmid" "$ip")"
     dst="$(subst "$REMOTE_TPL" "$name" "$vmid" "$ip")"
     [[ "$dst" == */ ]] && dst="${dst}$(basename "$src")"
-    [ -f "$src" ] || die "$name: нет локального файла $src"
+    [ -f "$src" ] || die "$name: local file $src is missing"
     TASKS+=("$vmid|$name|$ip|$src|$dst")
 done < "$INV_CLEAN"
-[ "${#TASKS[@]}" -gt 0 ] || die "ни одной ВМ не выбрано"
+[ "${#TASKS[@]}" -gt 0 ] || die "no VMs selected"
 
 if [ "$DRY" -eq 1 ]; then
     for t in "${TASKS[@]}"; do IFS='|' read -r vmid name ip src dst <<<"$t"
@@ -89,7 +89,7 @@ if [ "$DRY" -eq 1 ]; then
     exit 0
 fi
 
-echo ">> ${#TASKS[@]} ВМ, параллельно $JOBS, $OWNER $MODE"
+echo ">> ${#TASKS[@]} VMs, $JOBS in parallel, $OWNER $MODE"
 fail=0; running=0
 for t in "${TASKS[@]}"; do
     IFS='|' read -r vmid name ip src dst <<<"$t"
@@ -99,5 +99,5 @@ for t in "${TASKS[@]}"; do
 done
 while [ "$running" -gt 0 ]; do wait -n || fail=$((fail + 1)); running=$((running - 1)); done
 
-echo ">> готово: $(( ${#TASKS[@]} - fail )) OK, $fail FAIL"
+echo ">> done: $(( ${#TASKS[@]} - fail )) OK, $fail FAIL"
 [ "$fail" -eq 0 ]
