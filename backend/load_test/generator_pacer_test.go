@@ -397,7 +397,7 @@ func TestRecentPacerPendingTickFitsRecoveryArrivalDensity(t *testing.T) {
 			}
 
 			// Without reserving slot12 at120ms, both120ms and130ms are retained:
-			// pending130.2, catchup130.3/130.4, scheduled140.1/150.1 => five.
+			// pending130.2, catchup130.3/130.4, scheduled140.1/150.1 -> five.
 			unreserved := []time.Duration{pendingArrival, pendingArrival + 100*time.Microsecond,
 				pendingArrival + 200*time.Microsecond, epoch + 140100*time.Microsecond, epoch + 150100*time.Microsecond}
 

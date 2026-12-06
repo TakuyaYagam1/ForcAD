@@ -28,7 +28,6 @@ registry uses plain HTTP: configure Docker's `insecure-registries` for that
 address, or deploy TLS separately before using it. Cache data remains in
 `/var/lib/docker-registry` after removal; remove it manually if no longer needed.
 
-
 ## Exporters
 
 The bundle includes the network exporter; the Router does not need Go.
@@ -60,6 +59,17 @@ Both contain RSA primary-key fingerprint
 [OBS signing-key page](https://build.opensuse.org/projects/security:zeek/signing_keys)
 and [Zeek installation guide](https://docs.zeek.org/en/current/install.html).
 Do not bypass the artifact pin or APT signature checks.
+
+## Optional SSH command audit
+
+The rendered Router bundle includes a separate
+[TLS audit collector](audit-collector/README.md). Its TCP/6514 input is limited
+by the Router firewall to traffic originating from the exact vulnbox addresses
+on team interfaces. The collector binds only the generated team gateways and
+requires client certificates; it is not exposed on the WAN or participant VPN.
+Install it separately after the Router firewall, then provision fresh audited
+vulnboxes using [cloud-init](../cloud-init-vulnboxes/README.md). This collector
+is not removed by `router/uninstall.sh`; follow its own removal instructions.
 
 ## Firewall and removal
 

@@ -4,7 +4,14 @@ For event operators provisioning Debian 12 or 13 hosts: render Router, VPN
 and ForcAD bundles from `settings.toml`, then install them in that order.
 
 [Commands](COMMANDS.md#workstation) | [Router](router/README.md) |
-[VPN](vpn/README.md) | [ForcAD](forcad/README.md)
+[VPN](vpn/README.md) | [ForcAD](forcad/README.md) |
+[Vulnboxes](cloud-init-vulnboxes/README.md)
+
+New team VMs can be provisioned with the separate vulnbox cloud-init workflow.
+A normal render also writes `runtime/vulnboxes/network.csv` for validating its
+inventory and `runtime/router/audit-collector/gateway-ips.txt` for the optional
+[Router audit collector](router/audit-collector/README.md). These files contain
+addresses only; client certificates and private keys are provisioned separately.
 
 Before provisioning, [size the ForcAD host](../docs/OPERATIONS.md#sizing-the-forcad-host).
 Budget Router, VPN and each team's vulnbox separately.

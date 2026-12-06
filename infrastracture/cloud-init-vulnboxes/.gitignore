@@ -1,0 +1,8 @@
+config.env
+!config.example.env
+inventory.csv
+organizator.pub
+out/
+*.key
+*.pem
+clients/

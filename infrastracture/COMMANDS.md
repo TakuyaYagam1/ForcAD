@@ -48,6 +48,30 @@ managing account. Managed files belong to `SUDO_USER`; direct root installs
 remain root-owned. Secret files use mode `0600`; `/etc/wireguard` uses `0700`.
 Keep console access during Router/VPN changes.
 
+## Vulnbox command audit
+
+Normal rendering includes `vulnboxes/network.csv` (name, host address,
+gateway, VLAN) and `router/audit-collector/gateway-ips.txt`. Install the Router
+first, then on its console install the optional TLS collector using the
+generated gateway list and the trusted operator VM inventory:
+
+```sh
+sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt \
+  --identity-map /path/to/private-vm-inventory.csv
+```
+
+See [collector setup](router/audit-collector/README.md) for certificate issuance,
+storage and retention, and [vulnbox provisioning](cloud-init-vulnboxes/README.md)
+for building the template and deploying new VMs. Copy the public CA and one
+distinct private client credential to each VM's deployment inputs; do not copy
+CA private keys into runtime bundles or the repository. The audit collector
+records `execve`/`execveat` events and SSH logins, not terminal input or shell
+built-ins. Router SNAT hides participant VPN addresses from the vulnbox;
+join original VPN TCP tuples in the pcap with Router
+`/var/log/forcad/audit/ssh-flows.jsonl` conntrack records (original and
+translated reply tuple, UTC receipt time), then associate the guest audit event.
+Synchronize clocks on the Router, VPN server and all guests.
+
 ## Router
 
 | Action | Command |

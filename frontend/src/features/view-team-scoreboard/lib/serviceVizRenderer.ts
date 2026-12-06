@@ -168,7 +168,7 @@ function rotProj(
 }
 
 function buildMeshes(): Mesh3D[] {
-  // 0: VAULT — nested cube + inner lock core + orbital ring
+  // 0: VAULT - nested cube + inner lock core + orbital ring
   const vaultV: Vec3[] = [];
   const vaultE: Edge[] = [];
   for (const sx of [-1, 1]) {
@@ -221,7 +221,7 @@ function buildMeshes(): Mesh3D[] {
     vaultE.push([rBase + i, rBase + ((i + 1) % rN), 1]);
   }
 
-  // 1: MARKET / ORACLE — 3D torus wireframe + central octahedron
+  // 1: MARKET / ORACLE - 3D torus wireframe + central octahedron
   const orV: Vec3[] = [];
   const orE: Edge[] = [];
   const segU = 18;
@@ -280,7 +280,7 @@ function buildMeshes(): Mesh3D[] {
     orE.push([ocBase + a, ocBase + b, 1]);
   }
 
-  // 2: NOTES / SKYLINE — cluster of 6 architectural 3D towers
+  // 2: NOTES / SKYLINE - cluster of 6 architectural 3D towers
   const skV: Vec3[] = [];
   const skE: Edge[] = [];
   const towers = [
@@ -352,7 +352,7 @@ function buildMeshes(): Mesh3D[] {
     }
   }
 
-  // 3: CLOUD / BAZAAR — faceted icosahedron + orbiting ring
+  // 3: CLOUD / BAZAAR - faceted icosahedron + orbiting ring
   const bzV: Vec3[] = [];
   const bzE: Edge[] = [];
   const phi = (1 + Math.sqrt(5)) / 2;
@@ -394,7 +394,7 @@ function buildMeshes(): Mesh3D[] {
     bzE.push([brBase + i, brBase + ((i + 1) % brN), 1]);
   }
 
-  // 4: MAIL / NEXUS — intersecting twin geodesic rings + diamond spire
+  // 4: MAIL / NEXUS - intersecting twin geodesic rings + diamond spire
   const nxV: Vec3[] = [];
   const nxE: Edge[] = [];
   const spire: Vec3[] = [

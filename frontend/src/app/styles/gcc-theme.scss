@@ -1150,7 +1150,7 @@ body .teams-page .team-card--has-flag .team-card-bottom {
   letter-spacing: 0.06em;
 }
 
-/* Events Feed — Flat Hairline Stream (No Box-in-Box) */
+/* Events Feed - Flat Hairline Stream (No Box-in-Box) */
 .events-toolbar {
   justify-content: flex-start;
   flex-wrap: wrap;
@@ -1587,7 +1587,7 @@ body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .service-c
   color: var(--gcc-muted);
 }
 
-/* 2 equal columns of services in cards mode (600px–959px, e.g. tablet portrait) */
+/* 2 equal columns of services in cards mode (600px-959px, e.g. tablet portrait) */
 @media (min-width: 600px) and (max-width: 959px) {
   body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .scoreboard-table tbody tr {
     grid-template-columns: 56px minmax(0, 1fr) 48px minmax(0, 1fr) 104px;
@@ -1665,7 +1665,7 @@ body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .service-c
   }
 }
 
-/* ---------- Tablet Portrait Podium Sizing (600px–900px) ---------- */
+/* ---------- Tablet Portrait Podium Sizing (600px-900px) ---------- */
 @media (min-width: 600px) and (max-width: 900px) {
   .teams-page .teams-podium {
     gap: 12px;
@@ -1955,7 +1955,7 @@ body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .service-c
 }
 
 /* ==========================================================================
-   Team Profile — Single-Row Service Status + 3D Orbital Service Carousel
+   Team Profile - Single-Row Service Status + 3D Orbital Service Carousel
    ========================================================================== */
 
 body .team-page .team-content-grid--full {

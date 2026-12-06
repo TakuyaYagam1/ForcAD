@@ -3,7 +3,7 @@
 ## Countries and services
 
 For GCC, put only the public country name in the ForcAD team `name` field.
-Use `teams[].name` in the initial game YAML or pick a country in **Admin → Teams**
+Use `teams[].name` in the initial game YAML or pick a country in **Admin -> Teams**
 after setup. Standings, profiles, events and the public API all use that field.
 Keep internal team names in the organizer's separate roster. Renaming a country
 keeps the team's ID, results, access and checker target.

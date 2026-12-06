@@ -3,7 +3,9 @@
 
 import argparse
 import base64
+import csv
 import hashlib
+import io
 import ipaddress
 import json
 import os
@@ -1390,6 +1392,20 @@ net.ipv6.conf.default.disable_ipv6=1
     return files
 
 
+def vulnbox_network(config):
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, delimiter=";", lineterminator="\n")
+    writer.writerow(("name", "ip_cidr", "gateway", "vlan"))
+    for team in teams(config):
+        writer.writerow((
+            team["name"],
+            f"{team['vulnbox']}/{ipaddress.IPv4Network(team['network']).prefixlen}",
+            team["gateway"],
+            team["vlan"],
+        ))
+    return stream.getvalue()
+
+
 def render(config):
     files = network_reference_files(config)
     for role in ("router", "vpn"):
@@ -1402,6 +1418,20 @@ def render(config):
     files["router/common.nft"] = router_rules(config)
     files["router/registry.yml"] = (ROOT / "router/registry.yml").read_text()
     files["router/first_step_installation.nft"] = router_installation_rules(config)
+    files["router/audit-collector/gateway-ips.txt"] = "".join(
+        f"{team['gateway']}\n" for team in teams(config)
+    )
+    files["router/audit-collector/targets.txt"] = "".join(
+        f"{team['vulnbox']}\n" for team in teams(config) if team["kind"] == "player"
+    )
+    files["vulnboxes/network.csv"] = vulnbox_network(config)
+    for path in sorted((ROOT / "router/audit-collector").glob("*")):
+        if path.is_file():
+            files[f"router/audit-collector/{path.name}"] = path.read_text()
+    flows_unit = "router/audit-collector/forcad-ssh-flows.service"
+    files[flows_unit] = files[flows_unit].replace(
+        "@@PARTICIPANTS@@", str(network_layout(config)["participant_vpn"])
+    )
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
     files["router/pre-game.nft"] = phase_file(config, include, own_management=False)
