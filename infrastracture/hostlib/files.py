@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .common import regular
+from .common import ROUTER_ACTIVE_INCLUDES, regular
 
 
 def atomic_write(path, data, mode, uid, gid):
@@ -478,10 +478,7 @@ class FileOperations:
                     name == "/etc/forcad/router/active.nft"
                     and current["existed"]
                     and path.read_bytes().strip()
-                    in (
-                        b'include "/etc/forcad/router/game.nft"',
-                        b'include "/etc/forcad/router/pre-game.nft"',
-                    )
+                    in ROUTER_ACTIVE_INCLUDES
                 )
                 if (wanted.get("existed") is False and current["existed"]) or (
                     original["existed"]

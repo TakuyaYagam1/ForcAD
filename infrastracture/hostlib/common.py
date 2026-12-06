@@ -6,6 +6,11 @@ import re
 import subprocess
 from pathlib import Path
 
+ROUTER_PHASES = ("pre-game", "npc-attack", "game")
+ROUTER_ACTIVE_INCLUDES = tuple(
+    f'include "/etc/forcad/router/{name}.nft"'.encode() for name in ROUTER_PHASES
+)
+
 
 def run(*args):
     result = subprocess.run(

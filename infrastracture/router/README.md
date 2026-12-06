@@ -63,10 +63,13 @@ Do not bypass the artifact pin or APT signature checks.
 
 ## Firewall and removal
 
-Pre-game permits participant ICMP echo to vulnboxes and blocks other
-participant-to-vulnbox traffic. Game mode permits configured game ports to all
-vulnboxes and configured management ports only from each player team's VPN
-block. Both modes block inter-team VLAN traffic and direct vulnbox relays.
+The firewall starts in `pre-game` (self-pentest): participants reach only their
+own vulnbox, on the configured game ports and ICMP echo. `npc-attack` adds
+management ports on their own vulnbox and the NPC vulnbox's game ports and ICMP
+echo. `game` permits configured game ports to all vulnboxes and configured
+management ports only from each player team's VPN block. All phases block
+inter-team VLAN traffic and direct vulnbox relays. See
+[COMMANDS.md](../COMMANDS.md#router) for switching.
 
 WAN ingress forwards only configured WireGuard UDP ports. Vulnboxes, ForcAD and
 the VPN host may initiate public WAN connections; forwarded traffic to
