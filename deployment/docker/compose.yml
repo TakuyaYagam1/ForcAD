@@ -206,6 +206,7 @@ services:
     ports:
       - "${FORCAD_NGINX_BIND:-0.0.0.0}:8080:8080"
       - "${FORCAD_NGINX_BIND:-0.0.0.0}:80:8080"
+      - "${FORCAD_NGINX_TLS_BIND:-127.0.0.1}:${FORCAD_NGINX_TLS_PORT:-8443}:8443"
     volumes:
       - ../../public/teams:/var/www/front/team-logos:ro
     environment:
@@ -216,6 +217,8 @@ services:
       FORCAD_FLAGS_IP_RPS: "${FORCAD_FLAGS_IP_RPS:-400}"
       FORCAD_FLAGS_TOTAL_RPS: "${FORCAD_FLAGS_TOTAL_RPS:-2000}"
       FORCAD_WS_PER_IP: "${FORCAD_WS_PER_IP:-128}"
+      FORCAD_TLS_CERT_B64: "${FORCAD_TLS_CERT_B64:-}"
+      FORCAD_TLS_KEY_B64: "${FORCAD_TLS_KEY_B64:-}"
     restart: on-failure
     cap_drop:
       - ALL

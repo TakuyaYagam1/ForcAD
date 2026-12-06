@@ -38,6 +38,7 @@ def main():
             config = render.load_config(ROOT / "settings.example.toml")
             small_config(config)
             config["game_udp_ports"] = [9000]
+            config["board_tls"].update(enabled=True, public_ports=[80, 443])
             config["router"].update(
                 wan_interface="eth0",
                 vpn_interface="eth1",

@@ -58,7 +58,7 @@ RUN envsubst '${DNS_RESOLVER}' < /etc/nginx/http.conf.template > /etc/nginx/http
     && chown -R nginx:nginx /tmp/nginx \
     && chmod +x /docker-entrypoint.d/05-forcad-proxy-proto.sh \
     && /docker-entrypoint.d/05-forcad-proxy-proto.sh \
-    && chown nginx:nginx /tmp/forcad-http.conf /tmp/forcad-proxy-proto \
+    && chown nginx:nginx /tmp/forcad-http.conf /tmp/forcad-proxy-proto /tmp/forcad-tls-listen.conf \
         /tmp/forcad-trusted-proxies.conf /tmp/forcad-admin-network.conf /tmp/forcad-admin-deny.conf \
     && nginx -t \
     && rm -f /tmp/nginx/nginx.pid
