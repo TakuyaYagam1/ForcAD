@@ -619,6 +619,46 @@ def nft_set(values, quote=False):
         + " }"
     )
 
+def phase_file(config, include, *, own_management, npc=False):
+    """Restricted participant access applied before the open game rules."""
+    prefix = "add rule inet forcad_router phase_rules "
+    npc_boxes = [team["vulnbox"] for team in teams(config) if team["kind"] == "npc"]
+    lines = []
+    for team in teams(config):
+        if team["kind"] != "player":
+            continue
+        targets = [(team["vulnbox"], own_management)]
+        if npc:
+            targets += [(box, False) for box in npc_boxes]
+        for box, management in targets:
+            source = (
+                f"{prefix}ct original ip saddr {team['vpn_cidr']} "
+                f"ct original ip daddr {box} "
+            )
+            if management:
+                ports = nft_set(config["management_tcp_ports"])
+                lines.append(
+                    f"{source}meta l4proto tcp ct original proto-dst {ports} "
+                    "jump allowed_flow"
+                )
+            for protocol in ("tcp", "udp"):
+                ports = config[f"game_{protocol}_ports"]
+                if ports:
+                    lines.append(
+                        f"{source}meta l4proto {protocol} "
+                        f"ct original proto-dst {nft_set(ports)} jump allowed_flow"
+                    )
+            lines.append(
+                f"{source}meta l4proto icmp "
+                "icmp type { echo-request, echo-reply } jump allowed_flow"
+            )
+    lines.append(
+        f"{prefix}ct original ip saddr $attack_net "
+        "ct original ip daddr $vulnboxes counter drop"
+    )
+    return "#!/usr/sbin/nft -f\n" + include + "\n" + "\n".join(lines) + "\n"
+
+
 def network_inventory(team_list):
     return {
         "teams": [
@@ -1239,16 +1279,9 @@ def render(config):
     files["router/first_step_installation.nft"] = router_installation_rules(config)
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
-    files["router/pre-game.nft"] = (
-        "#!/usr/sbin/nft -f\n"
-        + include
-        + "\n"
-        + (
-            "add rule inet forcad_router phase_rules ct original ip saddr $attack_net "
-            "ct original ip daddr $vulnboxes ct original protocol != icmp counter drop\n"
-            "add rule inet forcad_router phase_rules ct original ip saddr $attack_net "
-            "ct original ip daddr $vulnboxes icmp type != { echo-request, echo-reply } counter drop\n"
-        )
+    files["router/pre-game.nft"] = phase_file(config, include, own_management=False)
+    files["router/npc-attack.nft"] = phase_file(
+        config, include, own_management=True, npc=True
     )
     files["router/active.nft"] = 'include "/etc/forcad/router/pre-game.nft"\n'
     files["vpn/firewall.nft"] = vpn_rules(config)

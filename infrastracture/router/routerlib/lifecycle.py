@@ -7,7 +7,7 @@ import os
 from contextlib import contextmanager
 from copy import deepcopy
 
-from hostlib.common import regular
+from hostlib.common import ROUTER_ACTIVE_INCLUDES, regular
 from hostlib.files import atomic_write, rollback_files
 
 from .network import Network
@@ -130,10 +130,7 @@ class Lifecycle:
         record = next(item for item in installed["files"] if item["path"] == name)
         return (
             data.strip()
-            in (
-                b'include "/etc/forcad/router/game.nft"',
-                b'include "/etc/forcad/router/pre-game.nft"',
-            )
+            in ROUTER_ACTIVE_INCLUDES
             and hashlib.sha256(data).hexdigest() != record["sha256"]
         )
 

@@ -67,21 +67,25 @@ Keep console access during Router/VPN changes.
 services; it does not reapply base networking, keys, game phase or base
 firewall/NAT. Reinstalling without flags retains selected exporters.
 
-Pre-game permits participant ICMP echo only; game mode adds configured game
-ports and each team's own management access. Both modes block inter-VLAN
-traffic and direct vulnbox relays. Admin VPN has general Router forwarding;
+The Router has three firewall phases. All of them block inter-VLAN traffic and
+direct vulnbox relays; admin VPN keeps general Router forwarding and
 participants have no general WAN egress. WAN forwards only configured
 WireGuard UDP ports; non-public forwarded ranges are blocked.
 
-To switch to game mode:
+| Phase file | Participants may reach |
+| --- | --- |
+| `pre-game.nft` (self-pentest, initial) | Their own vulnbox only: configured game ports (service web UIs) and ICMP echo. No SSH. |
+| `npc-attack.nft` | Their own vulnbox (management ports such as SSH, game ports, ICMP echo) and the NPC vulnbox (game ports, ICMP echo). Other teams stay closed. |
+| `game.nft` | Configured game ports on every vulnbox, and management ports only on their own vulnbox. |
+
+To switch phase, validate the file, change the active include and reload the
+firewall (replace `game` with `pre-game` or `npc-attack`):
 
 ```sh
 sudo nft -c -f /etc/forcad/router/game.nft
 printf 'include "/etc/forcad/router/game.nft"\n' | sudo tee /etc/forcad/router/active.nft >/dev/null
 sudo systemctl reload forcad-router-firewall.service
 ```
-
-Use `pre-game.nft` in the same steps to switch back.
 
 ### Temporary internet for VPN and ForcAD installation
 

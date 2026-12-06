@@ -8,7 +8,7 @@ from routerlib.lifecycle import Lifecycle
 
 from hostlib.base import BundleBase
 from hostlib.cli import main as run_cli
-from hostlib.common import run
+from hostlib.common import ROUTER_ACTIVE_INCLUDES, ROUTER_PHASES, run
 
 
 class Bundle(BundleBase):
@@ -57,16 +57,13 @@ class Bundle(BundleBase):
             "/etc/systemd/system/networking.service.d/forcad.conf",
             0o644,
         )
-        for name in ("common.nft", "game.nft", "pre-game.nft"):
+        for name in ("common.nft", *(f"{phase}.nft" for phase in ROUTER_PHASES)):
             self.copy(name, f"{base}/{name}")
         self.copy("registry.yml", "/etc/docker/registry/config.yml", 0o644)
         active = self.path(f"{base}/active.nft")
         if active.exists():
             content = self.path(f"{base}/active.nft").read_bytes()
-            if content.strip() not in (
-                b'include "/etc/forcad/router/game.nft"',
-                b'include "/etc/forcad/router/pre-game.nft"',
-            ):
+            if content.strip() not in ROUTER_ACTIVE_INCLUDES:
                 raise ValueError(
                     "Existing active.nft contains custom rules; preserve and review them first"
                 )

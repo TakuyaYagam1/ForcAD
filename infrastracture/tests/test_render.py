@@ -507,6 +507,67 @@ class RenderTests(unittest.TestCase):
         )
         self.assertNotIn("10.183.", files["router/network.json"])
 
+    def test_router_phases_limit_participants_to_own_box_then_npc(self):
+        entries = [
+            {"name": f"team-{number}", "logo": None, "highlighted": False}
+            for number in range(1, 3)
+        ]
+        entries.append(
+            {"name": "npc", "logo": None, "highlighted": False, "kind": "npc"}
+        )
+        self.config["teams"]["entries"] = entries
+        self.config["game_tcp_ports"] = [8081, 8082]
+        files = render.render(self.config)
+        first, second, npc = render.teams(self.config)
+        prefix = "add rule inet forcad_router phase_rules "
+
+        def own(team, box, ports):
+            return (
+                f"{prefix}ct original ip saddr {team['vpn_cidr']} "
+                f"ct original ip daddr {box} meta l4proto tcp "
+                f"ct original proto-dst {ports} jump allowed_flow"
+            )
+
+        def echo(team, box):
+            return (
+                f"{prefix}ct original ip saddr {team['vpn_cidr']} "
+                f"ct original ip daddr {box} meta l4proto icmp "
+                "icmp type { echo-request, echo-reply } jump allowed_flow"
+            )
+
+        closing = (
+            f"{prefix}ct original ip saddr $attack_net "
+            "ct original ip daddr $vulnboxes counter drop"
+        )
+        pre_game = files["router/pre-game.nft"]
+        for team in (first, second):
+            self.assertIn(own(team, team["vulnbox"], "{ 8081, 8082 }"), pre_game)
+            self.assertIn(echo(team, team["vulnbox"]), pre_game)
+            self.assertNotIn(own(team, team["vulnbox"], "{ 22 }"), pre_game)
+            self.assertNotIn(echo(team, npc["vulnbox"]), pre_game)
+        self.assertNotIn(echo(first, second["vulnbox"]), pre_game)
+        self.assertTrue(pre_game.rstrip().endswith(closing))
+
+        npc_attack = files["router/npc-attack.nft"]
+        for team in (first, second):
+            self.assertIn(own(team, team["vulnbox"], "{ 22 }"), npc_attack)
+            self.assertIn(own(team, team["vulnbox"], "{ 8081, 8082 }"), npc_attack)
+            self.assertIn(echo(team, team["vulnbox"]), npc_attack)
+            self.assertIn(own(team, npc["vulnbox"], "{ 8081, 8082 }"), npc_attack)
+            self.assertIn(echo(team, npc["vulnbox"]), npc_attack)
+            self.assertNotIn(own(team, npc["vulnbox"], "{ 22 }"), npc_attack)
+        self.assertNotIn(own(first, second["vulnbox"], "{ 8081, 8082 }"), npc_attack)
+        self.assertNotIn(echo(first, second["vulnbox"]), npc_attack)
+        self.assertTrue(npc_attack.rstrip().endswith(closing))
+
+        self.assertEqual(
+            files["router/game.nft"],
+            '#!/usr/sbin/nft -f\ninclude "/etc/forcad/router/common.nft"\n',
+        )
+        self.assertEqual(
+            files["router/active.nft"], 'include "/etc/forcad/router/pre-game.nft"\n'
+        )
+
     def test_first_step_uses_only_configured_installation_peers(self):
         self.config["router"].update(
             wan_interface="wan0", vpn_interface="vpn0", forcad_interface="board0"

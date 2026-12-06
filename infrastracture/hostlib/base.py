@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .checks import http
-from .common import read_yaml, regular, run
+from .common import ROUTER_ACTIVE_INCLUDES, read_yaml, regular, run
 from .files import FileOperations
 
 
@@ -207,8 +207,7 @@ class BundleBase(FileOperations):
             active = item[
                 "path"
             ] == "/etc/forcad/router/active.nft" and data.strip() in (
-                b'include "/etc/forcad/router/game.nft"',
-                b'include "/etc/forcad/router/pre-game.nft"',
+                ROUTER_ACTIVE_INCLUDES
             )
             if not active and hashlib.sha256(data).hexdigest() != item["sha256"]:
                 raise ValueError(f"Installed file differs: {path}")
