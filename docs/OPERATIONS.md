@@ -141,9 +141,12 @@ service and expand a round to see who submitted its flags. `−FP` is what
 opponents earned, not necessarily what the team lost. **Events** shows the
 recent feed for all teams or for the selected team as attacker or victim.
 
-The **Game** scoreboard opens the same completed-round history when you
-select a service cell. In **Teams** and **Services**, scroll the history
-to load older rounds without moving the filters.
+On the **Game** scoreboard, select a service cell to see the current round's
+CHECK, PUT and GET verdicts, including completion times and public messages.
+The panel refreshes while it is open. It shows results after the worker saves
+them; actions in the same worker job can appear together. The completed-round
+history below it still uses published snapshots. In **Teams** and **Services**,
+scroll the history to load older rounds without moving the filters.
 
 The checker log shows net FP and flag/check count changes between published
 round snapshots, not cumulative totals. Unpublished rounds and missing
