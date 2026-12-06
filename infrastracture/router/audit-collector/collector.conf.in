@@ -9,19 +9,21 @@ template(name="forcadAuditPath" type="list") {
 }
 
 template(name="forcadAuditEvent" type="list") {
-    constant(value="{\"received_utc\":")
+    constant(value="{\"received_utc\":\"")
     property(name="timegenerated" dateFormat="rfc3339" date.inUTC="on" format="json")
-    constant(value=",\"source_ip\":")
+    constant(value="\",\"source_ip\":\"")
     property(name="fromhost-ip" format="json")
-    constant(value=",\"facility\":")
+    constant(value="\",\"vm_id\":\"")
+    property(name="$!forcad_vm" format="json")
+    constant(value="\",\"facility\":\"")
     property(name="syslogfacility-text" format="json")
-    constant(value=",\"hostname_claim\":")
+    constant(value="\",\"hostname_claim\":\"")
     property(name="hostname" format="json")
-    constant(value=",\"program\":")
+    constant(value="\",\"program\":\"")
     property(name="programname" format="json")
-    constant(value=",\"message\":")
+    constant(value="\",\"message\":\"")
     property(name="msg" format="json")
-    constant(value="}\n")
+    constant(value="\"}\n")
 }
 
 ruleset(name="forcadAuditCollector") {

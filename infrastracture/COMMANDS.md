@@ -53,10 +53,11 @@ Keep console access during Router/VPN changes.
 Normal rendering includes `vulnboxes/network.csv` (name, host address,
 gateway, VLAN) and `router/audit-collector/gateway-ips.txt`. Install the Router
 first, then on its console install the optional TLS collector using the
-generated gateway list:
+generated gateway list and the trusted operator VM inventory:
 
 ```sh
-sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt
+sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt \
+  --identity-map /path/to/private-vm-inventory.csv
 ```
 
 See [collector setup](router/audit-collector/README.md) for certificate issuance,

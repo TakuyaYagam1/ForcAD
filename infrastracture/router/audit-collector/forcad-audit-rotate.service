@@ -1,6 +1,0 @@
-[Unit]
-Description=Rotate ForcAD audit collector events
-
-[Service]
-Type=oneshot
-ExecStart=/usr/sbin/logrotate -s /var/lib/logrotate/forcad-audit.status /etc/forcad/audit-collector/logrotate.conf

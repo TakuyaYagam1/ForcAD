@@ -25,13 +25,34 @@ class CollectorGatewaysTest(unittest.TestCase):
             '# gateways\n', '10.22.1.1\n', '10.21.1.1\n', '10.21.1.1\n'
         ])
         self.assertEqual(gateways, ['10.21.1.1', '10.22.1.1'])
-        inputs = GATEWAYS.render_inputs(gateways, '/etc/forcad/audit-collector')
+        identities = [('team-a', '10.21.1.2', '10.21.1.1'),
+                      ('team-b', '10.22.1.2', '10.22.1.1')]
+        inputs = GATEWAYS.render_inputs(identities, '/etc/forcad/audit-collector')
         self.assertEqual(inputs.count('input(type="imtcp"'), 2)
         self.assertNotIn('address="0.0.0.0"', inputs)
         self.assertIn('address="10.22.1.1" port="6514"', inputs)
         self.assertEqual(inputs.count('streamDriver.authMode="x509/name"'), 2)
         self.assertEqual(inputs.count('streamDriver.mode="1"'), 2)
-        self.assertEqual(inputs.count('permittedPeer="*.audit.forcad"'), 2)
+        self.assertIn('permittedPeer="team-a.audit.forcad"', inputs)
+        self.assertIn('permittedPeer="team-b.audit.forcad"', inputs)
+        self.assertNotIn('permittedPeer="*.audit.forcad"', inputs)
+        self.assertIn('if $fromhost-ip != "10.21.1.2" then stop', inputs)
+        self.assertIn('set $!forcad_vm = "team-a"', inputs)
+
+    def test_inventory_identity_mapping_rejects_ambiguous_or_untrusted_entries(self):
+        header = 'vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk\n'
+        row = '410;team-a;10.21.1.2/24;10.21.1.1;vmbr32;101;;;;;\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'inventory.csv'
+            path.write_text(header + row, encoding='utf-8')
+            self.assertEqual(GATEWAYS.parse_identities(str(path), ['10.21.1.1']),
+                             [('team-a', '10.21.1.2', '10.21.1.1')])
+            for contents in (header + row + row,
+                             header + row.replace('team-a', 'team-*.audit'),
+                             header + row.replace('10.21.1.1', '10.21.1.3')):
+                path.write_text(contents, encoding='utf-8')
+                with self.subTest(contents=contents), self.assertRaises(ValueError):
+                    GATEWAYS.parse_identities(str(path), ['10.21.1.1'])
 
     def test_refuses_bad_gateway_addresses(self):
         for entry in ['1.2.3.4\n10.2.0.1', '127.0.0.1', '0.0.0.0',
@@ -61,7 +82,7 @@ class CollectorHealthTest(unittest.TestCase):
     def test_verifies_audit_and_ssh_facilities_from_written_json_records(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'events.log'
-            path.write_text(''.join(json.dumps(item) + '\n' for item in [
+            path.write_text('legacy malformed event\n' + ''.join(json.dumps(item) + '\n' for item in [
                 {'facility': 'local6', 'message': 'forcad-health-audit-123'},
                 {'facility': 'authpriv', 'message': 'forcad-health-auth-123'},
                 {'facility': 'auth', 'message': 'forcad-health-ssh-auth-123'},

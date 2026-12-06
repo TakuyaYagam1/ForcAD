@@ -8,8 +8,9 @@ addresses, never an unauthenticated or plaintext listener. The operator must
 confirm the firewall rule before invoking this standalone installer.
 
 ```sh
-sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt
-# Alternatively: --gateway-ip 10.1.1.1 --gateway-ip 10.2.1.1 ...
+sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt \
+  --identity-map /root/private-vm-inventory.csv
+# Alternatively: --gateway-ip 10.1.1.1 --gateway-ip 10.2.1.1 ... --identity-map FILE
 sudo bash audit-collector/issue-client.sh vulnbox-01
 ```
 
@@ -32,7 +33,12 @@ sudo python3 audit-collector/health.py check <source_ip> <markers> <no_cert_mark
 
 `gateway-ips.txt` is a newline-delimited public list of **local team gateway
 IPv4 addresses** (maximum 32); one entry per team. Re-run the installer if team
-gateways change. The server certificate is signed by a locally generated CA and
+gateways or VM identities change. `--identity-map` is the operator's trusted
+`inventory.csv` used for VM deployment, copied to the router by an administrator.
+It binds each unique VM name and IP to one configured team gateway; only gateways
+represented in the inventory receive a listener. The inventory must agree with
+the deployed network and firewall. Never allow participants to modify it.
+The server certificate is signed by a locally generated CA and
 contains DNS SAN `router.audit.forcad` plus every gateway IP as IP SAN. The
 private CA key stays root-only at `/etc/forcad/audit-collector/ca.key`.
 Importing an externally supplied CA/server certificate is not supported: the
@@ -60,22 +66,26 @@ with CA chain verification, client SAN `<name>.audit.forcad`, and server
 `PermittedPeer=router.audit.forcad`. The client's TLS target is its team's
 gateway IP, port 6514; client certificate/key and public CA configure rsyslog
 `omfwd` TLS-only, forwarding `local6` audit and `auth` / `authpriv` SSH events.
-The server accepts any `*.audit.forcad` certificate issued by its private CA:
-it does **not** bind certificates to source IPs or specific teams. Firewall source
-scope is separate; a stolen client key can send logs under its own name from any
-permitted team IP. Client certificates must have clientAuth EKU, server certificates
-serverAuth EKU.
+Each gateway listener accepts only the client certificate named for its mapped
+VM and rejects events whose TCP source IP differs from the mapped VM address.
+Client certificates must have clientAuth EKU, server certificates serverAuth EKU.
+The firewall and VM/VLAN isolation must also enforce the rendered source-IP to
+team-interface mapping. Participants must not obtain another VM's private key or
+modify the CA, inventory, router or hypervisor. These checks isolate the reported
+VM identity; they cannot establish that the event contents from a root-controlled
+VM are genuine or complete.
 
 Accepted events are selected by `local6` / `authpriv` / `auth`, timestamped using
 router receive time in UTC, JSON-encoded, and stored under
 `/var/log/forcad/audit/<source-ip>/events.log`; syslog-supplied hostname is
-included as a **claim**, never used for identity or path routing. Source IP
-is the VLAN connection address, so hosts sharing an address share a file.
+included as a **claim**, never used for identity or path routing. The `vm_id`
+field is set by the collector from its trusted inventory after certificate and
+source-IP checks; message contents and the hostname claim are untrusted.
 Local rsyslog and other facilities retain their existing handling. Files are
-synced per write by rsyslog and rotated hourly (also at ~20 MiB/file) with
-7-day retention, maximum 168 archived files per source; this is a retention bound,
-not an exact disk quota against a very high-volume sender within one hour.
-Monitor available disk space and rsyslog failures. `health.py probe` makes an
+synced per write by rsyslog and are not rotated or automatically deleted by
+the collector. They grow without a retention or size limit; existing archives
+are preserved. Monitor available disk space and rsyslog failures: a full disk
+can prevent further events from being recorded. `health.py probe` makes an
 actual mTLS connection from a VLAN host with an issued identity, sends unique
 audit and SSH probes, and tries a no-certificate event. `health.py check` verifies
 the events were actually written and the no-certificate event was not. Run
@@ -90,19 +100,24 @@ Join the VPN pcap's source address, source port, target and destination port to
 the original tuple, then associate the translated tuple and VM audit timestamp.
 Router or conntrack restarts, netlink buffer overflow and downtime can leave
 missing events; inspect `journalctl -u forcad-ssh-flows.service` and save a
-`conntrack -L` snapshot while a disputed flow is live. Logs rotate hourly and
-expire after seven days. The source IP and hostname in syslog are not proof
-of client certificate identity; certificate-to-source binding is not enforced.
+`conntrack -L` snapshot while a disputed flow is live. The flow log also grows
+without rotation or automatic deletion. The source IP and hostname in syslog
+are not proof of client certificate identity; certificate-to-source binding is
+not enforced.
+
+For an existing collector, rerun the updated installer with `--identity-map` to
+enable the identity binding, disable its old `forcad-audit-rotate.timer` and
+stop any running rotation. Events written before the upgrade do not have a
+verified `vm_id`; earlier versions also emitted malformed JSON, which remains
+in the existing files unchanged. Previously deleted events cannot be recovered by this change.
+Check separately for other rotation or cleanup policies affecting these paths.
 
 To stop/removal without deleting logs or credentials:
 
 ```sh
-sudo systemctl disable --now forcad-audit-rotate.timer
 sudo systemctl disable --now forcad-ssh-flows.service
 sudo rm /etc/rsyslog.d/30-forcad-audit-collector.conf
-sudo rm /etc/systemd/system/forcad-audit-rotate.{service,timer}
 sudo rm /etc/systemd/system/forcad-ssh-flows.service
-sudo rm /etc/forcad/audit-collector/logrotate.conf
 sudo systemctl daemon-reload
 sudo systemctl restart rsyslog
 ```

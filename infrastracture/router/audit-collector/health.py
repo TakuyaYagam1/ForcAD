@@ -16,13 +16,17 @@ def wait_for_events(path: Path, markers: set[str], deadline: float) -> None:
     while time.monotonic() < deadline:
         if path.is_file():
             with path.open(encoding='utf-8') as stream:
-                observed = {
-                    event.get('message', '').strip()
-                    for line in stream
-                    if (event := json.loads(line)).get('facility') in ('local6', 'authpriv', 'auth')
-                }
-            if markers <= observed:
-                return
+                remaining = set(markers)
+                for line in stream:
+                    try:
+                        event = json.loads(line)
+                    except json.JSONDecodeError:
+                        # Earlier collector versions wrote malformed JSON lines.
+                        continue
+                    if event.get('facility') in ('local6', 'authpriv', 'auth'):
+                        remaining.discard(event.get('message', '').strip())
+                    if not remaining:
+                        return
         time.sleep(0.1)
     raise RuntimeError(f'No persisted TLS event(s) {markers} in {path}')
 
@@ -70,8 +74,9 @@ def check(args: argparse.Namespace) -> None:
     if not markers or not all(markers):
         raise ValueError('Provide the three probe markers from client output')
     wait_for_events(path, markers, time.monotonic() + 10)
-    if args.no_cert_marker in path.read_text(encoding='utf-8'):
-        raise RuntimeError('Unauthenticated event reached the audit log')
+    with path.open(encoding='utf-8') as stream:
+        if any(args.no_cert_marker in line for line in stream):
+            raise RuntimeError('Unauthenticated event reached the audit log')
     print(f'PASS: authenticated TLS, local6 + authpriv + auth persisted at {path}; no-cert rejected')
 
 

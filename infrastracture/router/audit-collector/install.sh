@@ -11,15 +11,17 @@ if [[ ${ID:-} != debian || ( ${VERSION_ID:-} != 12 && ${VERSION_ID:-} != 13 ) ]]
 fi
 
 usage() {
-    echo 'Usage: install.sh (--gateway-ip IPv4 ... | --gateway-list FILE)' >&2
+    echo 'Usage: install.sh (--gateway-ip IPv4 ... | --gateway-list FILE) --identity-map INVENTORY.csv' >&2
     exit 2
 }
 gateways=()
 gateway_list=
+identity_map=
 while (($#)); do
     case $1 in
         --gateway-ip) (($# >= 2)) || usage; gateways+=("$2"); shift 2 ;;
         --gateway-list) (($# >= 2)) || usage; [[ -z $gateway_list ]] || usage; gateway_list=$2; shift 2 ;;
+        --identity-map) (($# >= 2)) || usage; [[ -z $identity_map ]] || usage; identity_map=$2; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -29,6 +31,7 @@ if [[ -n $gateway_list ]]; then
     mapfile -t gateways < "$gateway_list"
 fi
 ((${#gateways[@]} > 0)) || usage
+[[ -f $identity_map ]] || usage
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 gateway_input=$(mktemp)
 trap 'rm -f -- "$gateway_input"' EXIT
@@ -46,7 +49,7 @@ for file in ca.key ca.pem server.key server.crt gateway-ips.txt; do
     [[ ! -L $base/$file ]] || { echo "Refusing symlink: $file" >&2; exit 1; }
 done
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsyslog rsyslog-gnutls openssl python3 logrotate conntrack
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsyslog rsyslog-gnutls openssl python3 conntrack
 install -d -m 0750 -o root -g syslog "$base"
 install -d -m 0700 -o root -g root "$base/clients"
 install -d -m 0750 -o syslog -g adm /var/log/forcad/audit
@@ -111,7 +114,7 @@ done
 out=$(mktemp /etc/rsyslog.d/.forcad-audit.XXXXXXXX)
 trap 'rm -f -- "$out" "$gateway_input"; [[ -z ${tmp:-} ]] || rm -rf -- "$tmp"' EXIT
 sed '/^# GATEWAY_INPUTS$/d' "$here/collector.conf.in" > "$out"
-python3 "$here/gateways.py" --config "$gateway_input" >> "$out"
+python3 "$here/gateways.py" --config --identity-map "$identity_map" "$gateway_input" >> "$out"
 chmod 0644 "$out"
 # Validate prospective config before replacing the running instance's file.
 if [[ -e $conf ]]; then
@@ -125,16 +128,17 @@ if ! rsyslogd -N1; then
     exit 1
 fi
 [[ -z ${old:-} ]] || rm -f -- "$old"
-install -m 0644 "$here/forcad-audit.logrotate" "$base/logrotate.conf"
-install -m 0644 "$here/forcad-audit-rotate.service" /etc/systemd/system/forcad-audit-rotate.service
-install -m 0644 "$here/forcad-audit-rotate.timer" /etc/systemd/system/forcad-audit-rotate.timer
+# Stop the old retention policy on upgrades; preserve all existing log archives.
+if systemctl list-unit-files --no-legend forcad-audit-rotate.timer | grep -q '^forcad-audit-rotate.timer'; then
+    systemctl disable --now forcad-audit-rotate.timer
+    systemctl stop forcad-audit-rotate.service
+fi
 install -m 0644 "$here/targets.txt" "$base/targets.txt"
 install -m 0644 "$here/ssh-flows.py" "$base/ssh-flows.py"
 participants=$(cat "$here/participants.txt")
 [[ $participants =~ ^[0-9.]+/[0-9]+$ ]] || { echo 'Invalid participant network' >&2; exit 1; }
 sed "s|@@PARTICIPANTS@@|$participants|g" "$here/forcad-ssh-flows.service" > /etc/systemd/system/forcad-ssh-flows.service
 systemctl daemon-reload
-systemctl enable --now forcad-audit-rotate.timer
 systemctl enable --now rsyslog.service
 systemctl enable forcad-ssh-flows.service
 systemctl restart forcad-ssh-flows.service
