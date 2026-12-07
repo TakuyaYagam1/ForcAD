@@ -38,6 +38,8 @@ trap 'rm -f -- "$gateway_input"' EXIT
 printf '%s\n' "${gateways[@]}" > "$gateway_input"
 validated=$(python3 "$here/gateways.py" "$gateway_input") || exit 2
 mapfile -t gateways <<< "$validated"
+client_names=$(python3 "$here/gateways.py" --client-names --identity-map "$identity_map" "$gateway_input") || exit 2
+mapfile -t clients <<< "$client_names"
 for ip in "${gateways[@]}"; do
     ip -4 -o addr show | grep -Fq "inet $ip/" || { echo "Gateway IP is not local: $ip" >&2; exit 2; }
 done
@@ -50,9 +52,9 @@ for file in ca.key ca.pem server.key server.crt gateway-ips.txt; do
 done
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsyslog rsyslog-gnutls openssl python3 conntrack
-install -d -m 0750 -o root -g syslog "$base"
+install -d -m 0750 -o root -g root "$base"
 install -d -m 0700 -o root -g root "$base/clients"
-install -d -m 0750 -o syslog -g adm /var/log/forcad/audit
+install -d -m 0750 -o root -g adm /var/log/forcad/audit
 if [[ ! -e $base/ca.key && ! -e $base/ca.pem ]]; then
     openssl req -new -x509 -newkey rsa:3072 -sha256 -nodes -days 3650 \
         -subj '/CN=ForcAD Audit Collector CA' \
@@ -63,7 +65,7 @@ fi
 [[ -s $base/ca.key && -s $base/ca.pem ]] || { echo 'Missing or incomplete CA pair' >&2; exit 1; }
 chmod 0600 "$base/ca.key"
 chmod 0640 "$base/ca.pem"
-chown root:syslog "$base/ca.pem"
+chown root:root "$base/ca.pem"
 openssl verify -CAfile "$base/ca.pem" "$base/ca.pem" >/dev/null
 [[ $(openssl x509 -in "$base/ca.pem" -noout -ext basicConstraints) == *'CA:TRUE'* ]] || { echo 'Invalid CA certificate' >&2; exit 1; }
 [[ $(openssl pkey -in "$base/ca.key" -pubout | openssl sha256) == "$(openssl x509 -in "$base/ca.pem" -pubkey -noout | openssl sha256)" ]] || { echo 'CA key mismatch' >&2; exit 1; }
@@ -98,17 +100,22 @@ if [[ $new_list != "$old_list" || ! -s $base/server.key || ! -s $base/server.crt
         -keyout "$tmp/server.key" -out "$tmp/server.csr"
     openssl x509 -req -in "$tmp/server.csr" -CA "$base/ca.pem" -CAkey "$base/ca.key" \
         -CAcreateserial -days 825 -sha256 -extfile "$tmp/extensions.cnf" -out "$tmp/server.crt"
-    install -m 0640 -o root -g syslog "$tmp/server.key" "$base/server.key"
-    install -m 0640 -o root -g syslog "$tmp/server.crt" "$base/server.crt"
+    install -m 0640 -o root -g root "$tmp/server.key" "$base/server.key"
+    install -m 0640 -o root -g root "$tmp/server.crt" "$base/server.crt"
     printf '%s\n' "${gateways[@]}" > "$base/gateway-ips.txt"
     chmod 0640 "$base/gateway-ips.txt"
 fi
+chown root:root "$base/server.key" "$base/server.crt"
+chmod 0640 "$base/server.key" "$base/server.crt"
 openssl verify -purpose sslserver -CAfile "$base/ca.pem" "$base/server.crt" >/dev/null
 [[ $(openssl pkey -in "$base/server.key" -pubout | openssl sha256) == "$(openssl x509 -in "$base/server.crt" -pubkey -noout | openssl sha256)" ]] || { echo 'Server key mismatch' >&2; exit 1; }
 openssl x509 -in "$base/server.crt" -checkend 0 -noout >/dev/null
 openssl x509 -in "$base/ca.pem" -checkend 0 -noout >/dev/null
 for ip in "${gateways[@]}"; do
     openssl x509 -in "$base/server.crt" -noout -ext subjectAltName | grep -Fq "IP Address:$ip" || { echo "Missing server IP SAN: $ip" >&2; exit 1; }
+done
+for name in "${clients[@]}"; do
+    bash "$here/issue-client.sh" --ensure "$name"
 done
 
 out=$(mktemp /etc/rsyslog.d/.forcad-audit.XXXXXXXX)
@@ -145,4 +152,4 @@ systemctl restart forcad-ssh-flows.service
 systemctl restart rsyslog.service
 printf 'Collector installed on gateway IPs: %s\nCA for clients: %s\n' "${gateways[*]}" "$base/ca.pem"
 echo 'Firewall prerequisite: allow TCP/6514 only from each team subnet on its team interface.'
-echo 'Issue one client certificate per VM with issue-client.sh NAME; run health.py probe on a team client and health.py check on the router.'
+echo 'Client certificates are in /etc/forcad/audit-collector/clients/; run health.py probe on a team client and health.py check on the router.'

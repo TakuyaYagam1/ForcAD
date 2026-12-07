@@ -30,7 +30,7 @@ ruleset(name="forcadAuditCollector") {
     if $syslogfacility-text == "local6" or $syslogfacility-text == "authpriv" or $syslogfacility-text == "auth" then {
         action(type="omfile" dynaFile="forcadAuditPath" template="forcadAuditEvent"
                createDirs="on" dirCreateMode="0750" fileCreateMode="0640"
-               dirOwner="syslog" dirGroup="adm" fileOwner="syslog" fileGroup="adm"
+               dirOwner="root" dirGroup="adm" fileOwner="root" fileGroup="adm"
                sync="on")
     }
     stop

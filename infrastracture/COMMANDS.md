@@ -50,8 +50,8 @@ Keep console access during Router/VPN changes.
 
 ## Vulnbox command audit
 
-Normal rendering includes `vulnboxes/network.csv` (name, host address,
-gateway, VLAN) and `router/audit-collector/gateway-ips.txt`. Install the Router
+Normal rendering includes `vulnboxes/network.csv` (an inventory template with
+network fields filled in) and `router/audit-collector/gateway-ips.txt`. Install the Router
 first, then on its console install the optional TLS collector using the
 generated gateway list and the trusted operator VM inventory:
 

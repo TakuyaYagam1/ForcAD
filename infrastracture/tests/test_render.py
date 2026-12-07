@@ -52,13 +52,15 @@ class RenderTests(unittest.TestCase):
 
     def test_vulnbox_inventory_and_collector_restrict_source(self):
         self.config["teams"]["entries"][0]["name"] = "red; team"
-        files = render.render(self.config)
+        with mock.patch.object(render, "fresh_forcad_files", return_value={}):
+            files = render.render(self.config)
         rows = list(csv.DictReader(
             io.StringIO(files["vulnboxes/network.csv"]), delimiter=";"
         ))
         self.assertEqual(rows[0], {
-            "name": "red; team", "ip_cidr": "10.183.101.2/24",
-            "gateway": "10.183.101.1", "vlan": "101",
+            "vmid": "", "name": "red-team", "ip_cidr": "10.183.101.2/24",
+            "gateway": "10.183.101.1", "bridge": "", "vlan": "101",
+            "cores": "", "memory": "", "apt_mirror": "", "docker_mirror": "", "disk": "",
         })
         self.assertEqual(
             files["router/audit-collector/gateway-ips.txt"].splitlines(),
@@ -81,6 +83,13 @@ class RenderTests(unittest.TestCase):
             rules,
         )
         self.assertNotIn("iifname $vpn_if ip saddr $attack_net tcp dport 6514", rules)
+
+    def test_inventory_client_names_are_safe_and_unique(self):
+        self.config["teams"]["entries"][0]["name"] = "Team1"
+        self.config["teams"]["entries"][1]["name"] = "team1"
+        rows = list(csv.DictReader(io.StringIO(render.vulnbox_network(self.config)), delimiter=";"))
+        self.assertEqual(rows[0]["name"], "team1")
+        self.assertEqual(rows[1]["name"], "team-102")
 
     def test_router_wan_ssh_is_limited_to_listed_hosts(self):
         self.config["router"]["wan_ssh_sources"] = ["45.135.94.122"]
