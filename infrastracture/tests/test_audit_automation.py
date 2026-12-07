@@ -68,16 +68,35 @@ class AuditAutomationTest(unittest.TestCase):
             (source / 'clients/vm/client.key').write_text('key')
             target.mkdir()
             (target / 'other').write_text('preserve')
+            # Keep the real export checks, but model files issued by root.
+            root_files = {
+                source / 'ca.pem',
+                source / 'clients/vm/client.crt',
+                source / 'clients/vm/client.key',
+                target / 'ca.pem',
+                target / 'clients/vm/client.crt',
+                target / 'clients/vm/client.key',
+            }
+            real_stat = Path.stat
+
+            def root_file_stat(path, *args, **kwargs):
+                info = real_stat(path, *args, **kwargs)
+                if path in root_files:
+                    fields = list(info)
+                    fields[4] = 0
+                    return os.stat_result(fields)
+                return info
+
             # Temporary test directories can have unprivileged or sticky parents.
-            with mock.patch.object(export_module, 'private_directory', side_effect=lambda p: p.mkdir(parents=True, exist_ok=True)), mock.patch.object(export_module.os, 'getuid', return_value=0):
+            with mock.patch.object(export_module, 'private_directory', side_effect=lambda p: p.mkdir(parents=True, exist_ok=True)), \
+                 mock.patch.object(Path, 'stat', root_file_stat):
                 export_module.export(source, str(target), ['vm'])
                 export_module.export(source, str(target), ['vm'])
-            self.assertEqual((target / 'other').read_text(), 'preserve')
-            self.assertEqual((target / 'clients/vm/client.key').read_text(), 'key')
-            self.assertFalse((target / 'ca.key').exists())
-            self.assertEqual((target / 'clients/vm/client.key').stat().st_mode & 0o777, 0o600)
-            (target / 'ca.pem').write_text('different')
-            with mock.patch.object(export_module, 'private_directory', side_effect=lambda p: p.mkdir(parents=True, exist_ok=True)):
+                self.assertEqual((target / 'other').read_text(), 'preserve')
+                self.assertEqual((target / 'clients/vm/client.key').read_text(), 'key')
+                self.assertFalse((target / 'ca.key').exists())
+                self.assertEqual((target / 'clients/vm/client.key').stat().st_mode & 0o777, 0o600)
+                (target / 'ca.pem').write_text('different')
                 with self.assertRaisesRegex(ValueError, 'Export differs'):
                     export_module.export(source, str(target), ['vm'])
 
