@@ -1395,13 +1395,24 @@ net.ipv6.conf.default.disable_ipv6=1
 def vulnbox_network(config):
     stream = io.StringIO(newline="")
     writer = csv.writer(stream, delimiter=";", lineterminator="\n")
-    writer.writerow(("name", "ip_cidr", "gateway", "vlan"))
+    writer.writerow(("vmid", "name", "ip_cidr", "gateway", "bridge", "vlan",
+                     "cores", "memory", "apt_mirror", "docker_mirror", "disk"))
+    used_names = set()
     for team in teams(config):
+        name = re.sub(r"[^a-z0-9]+", "-", team["name"].lower()).strip("-")[:63].rstrip("-")
+        if not name or name in used_names:
+            base = f"team-{team['vlan']}"
+            name, suffix = base, 1
+            while name in used_names:
+                name = f"{base}-{suffix}"
+                suffix += 1
+        used_names.add(name)
         writer.writerow((
-            team["name"],
+            "", name,
             f"{team['vulnbox']}/{ipaddress.IPv4Network(team['network']).prefixlen}",
-            team["gateway"],
+            team["gateway"], "",
             team["vlan"],
+            "", "", "", "", "",
         ))
     return stream.getvalue()
 

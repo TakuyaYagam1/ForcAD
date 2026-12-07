@@ -1,6 +1,6 @@
 #!/bin/bash
 # Deploy Debian 13 VMs from the prepared Proxmox template.
-#   ./deploy.sh [-i inventory.csv] --network /path/to/vulnboxes/network.csv [--start] [--dry-run]
+#   ./deploy.sh [-i inventory.csv] [--start] [--dry-run]
 # Inventory columns: vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk.
 # Use safe hostname/client ID for name; quote-free fields only in operator inventory.
 set -euo pipefail
@@ -9,13 +9,13 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 # shellcheck source=config.env
 umask 077
+[ -r "$DIR/config.env" ] || { echo "ERROR: cannot read $DIR/config.env" >&2; exit 1; }
 . <(sed 's/\r$//' "$DIR/config.env")   # CRLF-safe
 
-INVENTORY="$DIR/inventory.csv"; NETWORK=""; START=0; DRY=0
+INVENTORY="$DIR/inventory.csv"; START=0; DRY=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -i) [ $# -ge 2 ] || { echo '-i needs a file' >&2; exit 1; }; INVENTORY="$2"; shift ;;
-        --network) [ $# -ge 2 ] || { echo '--network needs a file' >&2; exit 1; }; NETWORK="$2"; shift ;;
         --start) START=1 ;;
         --dry-run) DRY=1 ;;
         *) echo "unknown arg: $1" >&2; exit 1 ;;
@@ -27,14 +27,16 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 run() { if [ "$DRY" -eq 1 ]; then echo "+ $*"; else "$@"; fi; }
 
 [ -f "$INVENTORY" ] || die "$INVENTORY is missing"
-[ -f "$NETWORK" ] || die "--network must point to the rendered vulnboxes/network.csv"
 [ -n "${ORG_PASSWORD:-}" ] || die "set ORG_PASSWORD privately in config.env"
-[ -s "${AUDIT_CA_FILE:-}" ] || die "set AUDIT_CA_FILE to the router CA PEM"
+[ -n "${AUDIT_CA_FILE:-}" ] || die "AUDIT_CA_FILE is empty or unset in $DIR/config.env"
+[ -f "$AUDIT_CA_FILE" ] || die "AUDIT_CA_FILE does not exist or is not a regular file: $AUDIT_CA_FILE"
+[ -r "$AUDIT_CA_FILE" ] || die "AUDIT_CA_FILE is not readable: $AUDIT_CA_FILE"
+[ -s "$AUDIT_CA_FILE" ] || die "AUDIT_CA_FILE is empty: $AUDIT_CA_FILE"
 [ -d "${AUDIT_CLIENT_CERT_DIR:-}" ] || die "set AUDIT_CLIENT_CERT_DIR to staged per-VM certificates"
 [[ "${AUDIT_COLLECTOR_PORT:-}" =~ ^[0-9]+$ ]] || die "invalid AUDIT_COLLECTOR_PORT"
 [[ "${AUDIT_COLLECTOR_TLS_NAME:-}" == router.audit.forcad ]] || die "collector peer must be router.audit.forcad"
-command -v python3 >/dev/null || die "python3 required to validate rendered networks"
-python3 "$DIR/lib/validate-network.py" "$INVENTORY" "$NETWORK" "$AUDIT_CLIENT_CERT_DIR" || die "inventory does not match rendered networks or credentials"
+command -v python3 >/dev/null || die "python3 required to validate inventory"
+python3 "$DIR/lib/validate-network.py" "$INVENTORY" "$AUDIT_CLIENT_CERT_DIR" || die "invalid inventory or credentials"
 
 # Excel: BOM, CRLF and ';' or ',' delimiter (detected from the header)
 INV_CLEAN="$(mktemp)"

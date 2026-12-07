@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed before creating any VM when operator inventory disagrees with rendered networks."""
+"""Validate operator inventory before creating any VMs."""
 
 import csv
 import ipaddress
@@ -13,7 +13,6 @@ INVENTORY_COLUMNS = (
     "vmid", "name", "ip_cidr", "gateway", "bridge", "vlan", "cores", "memory",
     "apt_mirror", "docker_mirror", "disk",
 )
-NETWORK_COLUMNS = ("name", "ip_cidr", "gateway", "vlan")
 
 
 def rows(path, columns):
@@ -44,13 +43,7 @@ def network_key(row):
     return str(interface), str(gateway), vlan
 
 
-def validate(inventory, network, clients):
-    rendered = set()
-    for row in rows(network, NETWORK_COLUMNS):
-        key = network_key(row)
-        if key in rendered:
-            raise ValueError(f"{network}: duplicate network {key}")
-        rendered.add(key)
+def validate(inventory, clients):
     seen_names, seen_ids, seen_networks = set(), set(), set()
     count = 0
     for row in rows(inventory, INVENTORY_COLUMNS):
@@ -65,8 +58,6 @@ def validate(inventory, network, clients):
         if key in seen_networks:
             raise ValueError(f"duplicate VM network: {key}")
         seen_networks.add(key)
-        if key not in rendered:
-            raise ValueError(f"{name}: {key} missing in rendered network.csv")
         for field in ("bridge", "cores", "memory", "disk"):
             if not re.fullmatch(r"[a-zA-Z0-9_.-]*", row[field]):
                 raise ValueError(f"{name}: unsafe {field}")

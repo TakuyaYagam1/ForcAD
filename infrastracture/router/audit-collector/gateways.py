@@ -85,19 +85,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('file', help='newline-delimited IP list')
     parser.add_argument('--config', action='store_true', help='output rsyslog TLS inputs instead')
+    parser.add_argument('--client-names', action='store_true', help='validate inventory and output client names')
     parser.add_argument('--identity-map', help='trusted operator VM inventory CSV')
     args = parser.parse_args()
     try:
         with open(args.file, encoding='ascii') as stream:
             addresses = parse_gateways(stream.readlines())
-        if args.config:
+        if args.config or args.client_names:
             if not args.identity_map:
-                raise ValueError('--config requires --identity-map')
+                raise ValueError('--config and --client-names require --identity-map')
             identities = parse_identities(args.identity_map, addresses)
     except (OSError, UnicodeError, ValueError, csv.Error) as error:
         parser.error(str(error))
     if args.config:
         sys.stdout.write(render_inputs(identities, '/etc/forcad/audit-collector'))
+    elif args.client_names:
+        print('\n'.join(name for name, _, _ in identities))
     else:
         print('\n'.join(addresses))
 

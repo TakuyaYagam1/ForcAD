@@ -45,7 +45,7 @@ class CollectorTLSIdentityTest(unittest.TestCase):
                 port = reservation.getsockname()[1]
             config = (ROOT / 'collector.conf.in').read_text()
             config = config.replace('/var/log/forcad/audit/', f'{root}/logs/')
-            config = config.replace('               dirOwner="syslog" dirGroup="adm" fileOwner="syslog" fileGroup="adm"\n', '')
+            config = config.replace('               dirOwner="root" dirGroup="adm" fileOwner="root" fileGroup="adm"\n', '')
             inputs = gateways.render_inputs([
                 ('team-a', '127.0.0.3', '127.0.0.1'),
                 ('team-b', '127.0.0.4', '127.0.0.2'),

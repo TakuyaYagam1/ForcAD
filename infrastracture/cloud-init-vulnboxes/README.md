@@ -4,11 +4,15 @@ Build the Debian 13 genericcloud template on a Proxmox node, then clone VMs from
 
 ## Prepare the Proxmox node
 
+Shell scripts must use LF line endings. If a copy transferred from Windows has
+CRLF endings, run `sed -i 's/\r$//' ./*.sh lib/*.sh` in this directory before
+building the template. The repository enforces LF for future Git checkouts.
+
 ```sh
 apt install -y libguestfs-tools python3 openssl
 # Enable snippets on the configured SNIPPET_STORAGE without removing existing content types.
 cp config.example.env config.env
-cp inventory.example.csv inventory.csv
+# Copy runtime/vulnboxes/network.csv to inventory.csv, then complete VMIDs and bridges.
 # Edit config.env privately: storage/bridges, DNS/mirrors, strong ORG_PASSWORD,
 # AUDIT_CA_FILE and AUDIT_CLIENT_CERT_DIR. Edit inventory.csv with real VMIDs,
 # safe unique VM hostnames/client IDs, addresses, bridges and VLANs.
@@ -20,13 +24,13 @@ cp inventory.example.csv inventory.csv
 
 ## Router certificates and deploy
 
-The router audit collector listens on each team gateway TCP 6514, presents a server certificate signed by its CA containing `router.audit.forcad` DNS SAN (and team-gateway IP SANs), and requires a distinct client cert per VM. On the router, issue each ID with `issue-client.sh <name>`. Stage **only** the public CA `/etc/forcad/audit-collector/ca.pem` and that VM's `/etc/forcad/audit-collector/clients/<name>/client.crt` and `client.key` securely onto the Proxmox node outside the checkout. Point `AUDIT_CA_FILE` to the CA PEM and `AUDIT_CLIENT_CERT_DIR` to the parent of `<name>/client.crt` + `<name>/client.key`. Preserve access limited to root. The deployer checks the certificate CA, SSL-client purpose, `<name>.audit.forcad` certificate identity, and matching private key; it pins the router TLS peer to `router.audit.forcad`. `AUDIT_COLLECTOR_HOST` defaults to each inventory gateway; override only to a collector address reachable from every VM, with the same certified router peer. No private CA key is needed on Proxmox.
+The router audit collector listens on each team gateway TCP 6514, presents a server certificate signed by its CA containing `router.audit.forcad` DNS SAN (and team-gateway IP SANs), and requires a distinct client cert per VM. Its installer issues missing identities from the inventory. Stage **only** the public CA `/etc/forcad/audit-collector/ca.pem` and that VM's `/etc/forcad/audit-collector/clients/<name>/client.crt` and `client.key` securely onto the Proxmox node outside the checkout. Point `AUDIT_CA_FILE` to the CA PEM and `AUDIT_CLIENT_CERT_DIR` to the parent of `<name>/client.crt` + `<name>/client.key`. Preserve access limited to root. The deployer checks the certificate CA, SSL-client purpose, `<name>.audit.forcad` certificate identity, and matching private key; it pins the router TLS peer to `router.audit.forcad`. `AUDIT_COLLECTOR_HOST` defaults to each inventory gateway; override only to a collector address reachable from every VM, with the same certified router peer. No private CA key is needed on Proxmox.
 
-The infrastructure renderer emits `vulnboxes/network.csv` (columns `name;ip_cidr;gateway;vlan`). Copy that file from the runtime output to the node. Its display name can contain punctuation; the operator inventory `name` must instead be a unique DNS-safe lowercase client ID (`[a-z0-9]+(-[a-z0-9]+)*`) and **need not equal** the display name. Each operator inventory row must exactly match a rendered `(ip_cidr, gateway, vlan)` tuple. An inventory subset is allowed. All CSV columns and headings must follow `inventory.example.csv`; operator fields are simple unquoted values. VMIDs are allocated by the operator, not by the renderer. The VM's `<name>` must match the certificate issued for it. Copy the trusted operator inventory to the router and pass it to the collector installer as `--identity-map`; rerun the installer when VM identities change.
+The renderer emits `vulnboxes/network.csv` with the full `inventory.example.csv` header, lowercase DNS-safe client IDs and network fields. Copy it to `inventory.csv` and fill in unique Proxmox VMIDs and bridges; other empty fields use `config.env` defaults. Review network settings and generated names before issuing certificates: punctuation is replaced with dashes, and collisions receive a VLAN-based name. Deployment validates the inventory itself; it does not compare it with a separate rendered network file. The VM's `<name>` must match its certificate and staging directory. Copy the same trusted inventory to the router and pass it to the collector installer as `--identity-map`; rerun when VM identities change.
 
 ```sh
-./deploy.sh --network /path/to/runtime/vulnboxes/network.csv --dry-run
-./deploy.sh --network /path/to/runtime/vulnboxes/network.csv --start
+./deploy.sh --dry-run
+./deploy.sh --start
 # Optionally: -i /root/private-vm-inventory.csv for a different operator inventory
 ```
 

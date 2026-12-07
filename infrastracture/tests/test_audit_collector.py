@@ -17,9 +17,27 @@ def load(name):
 GATEWAYS = load('gateways')
 HEALTH = load('health')
 FLOWS = load('ssh-flows')
+spec = importlib.util.spec_from_file_location(
+    'validate_network', ROOT.parents[1] / 'cloud-init-vulnboxes' / 'lib' / 'validate-network.py'
+)
+NETWORK = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(NETWORK)
 
 
 class CollectorGatewaysTest(unittest.TestCase):
+    def test_inventory_validation_accepts_generated_header(self):
+        header = 'vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk\n'
+        entry = '410;team1;10.21.1.2/24;10.21.1.1;vmbr42;101;;;;;\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inventory = root / 'inventory.csv'
+            inventory.write_text(header + entry)
+            client = root / 'clients' / 'team1'
+            client.mkdir(parents=True)
+            (client / 'client.crt').touch()
+            (client / 'client.key').touch()
+            NETWORK.validate(inventory, root / 'clients')
+
     def test_inventory_normalizes_deduplicates_and_scopes_tls_inputs(self):
         gateways = GATEWAYS.parse_gateways([
             '# gateways\n', '10.22.1.1\n', '10.21.1.1\n', '10.21.1.1\n'

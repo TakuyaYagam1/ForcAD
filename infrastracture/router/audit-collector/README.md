@@ -6,13 +6,35 @@ its corresponding team interface; do not allow WAN, participant/admin VPN, or
 other team interfaces. The collector binds only the listed team-gateway IPv4
 addresses, never an unauthenticated or plaintext listener. The operator must
 confirm the firewall rule before invoking this standalone installer.
+The collector expects the Debian default rsyslog service to run as root. Its
+configuration and TLS files are root-owned; audit logs are owned by root:adm.
+Custom rsyslog privilege-dropping configurations require separate adjustment.
 
 ```sh
 sudo bash audit-collector/install.sh --gateway-list audit-collector/gateway-ips.txt \
   --identity-map /root/private-vm-inventory.csv
 # Alternatively: --gateway-ip 10.1.1.1 --gateway-ip 10.2.1.1 ... --identity-map FILE
-sudo bash audit-collector/issue-client.sh vulnbox-01
 ```
+
+The installer issues a client certificate for every inventory row. On reruns it
+validates and preserves existing identities; an incomplete, expired, mismatched,
+or untrusted pair stops the installation and requires operator intervention.
+It never overwrites or automatically rotates a client key.
+
+`private-vm-inventory.csv` is a semicolon-separated file with this exact header:
+
+```csv
+vmid;name;ip_cidr;gateway;bridge;vlan;cores;memory;apt_mirror;docker_mirror;disk
+410;team1;10.183.101.2/24;10.183.101.1;vmbr42;101;;;;;
+411;team2;10.183.102.2/24;10.183.102.1;vmbr42;102;;;;;
+```
+
+`render.py` generates `vulnboxes/network.csv` in this format, with lowercase
+client IDs and network fields filled in. Copy it to a private inventory file,
+then fill in the unique Proxmox `vmid` and `bridge` for every VM. The remaining
+empty fields use the Proxmox deployer's defaults. Review names and network values
+before issuing certificates; use the same inventory on the router and Proxmox.
+Keep the generated network file separately for deploy-time network validation.
 
 For health checks, copy `health.py` (not any router private key) onto a vulnbox
 or other host on the **team VLAN**. Run with that host's issued mTLS identity:
@@ -50,7 +72,7 @@ threat model; compromise lets attackers issue accepted client certificates.
 
 Copy **only** the public `/etc/forcad/audit-collector/ca.pem` securely to the
 Proxmox provisioning machine and set `AUDIT_CA_FILE` to that local path. For
-each VM, run `issue-client.sh <name>` once; stage
+each VM, the installer creates its identity; stage
 `/etc/forcad/audit-collector/clients/<name>/client.crt` and `client.key` under
 `AUDIT_CLIENT_CERT_DIR/<name>/client.crt` and `client.key` on the provisioning
 machine. These files are **secrets** (especially `.key`); never put them into
