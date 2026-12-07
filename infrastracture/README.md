@@ -13,6 +13,15 @@ inventory and `runtime/router/audit-collector/gateway-ips.txt` for the optional
 [Router audit collector](router/audit-collector/README.md). These files contain
 addresses only; client certificates and private keys are provisioned separately.
 
+Set `[audit_collector] enabled = true` and `export_dir` to a root-controlled
+absolute directory on the router to install the collector after the router
+network and firewall. The router bundle includes the generated `network.csv`
+used for client identities. Copy the exported `ca.pem` and `clients/` securely
+to the Proxmox provisioning host, and set `AUDIT_CA_FILE` and
+`AUDIT_CLIENT_CERT_DIR` in its cloud-init `config.env`. The generated names and
+addresses must match the final Proxmox inventory. `--files-only` never installs
+the collector. Installation errors leave the already applied router in place.
+
 Before provisioning, [size the ForcAD host](../docs/OPERATIONS.md#sizing-the-forcad-host).
 Budget Router, VPN and each team's vulnbox separately.
 

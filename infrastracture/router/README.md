@@ -68,7 +68,8 @@ The rendered Router bundle includes a separate
 by the Router firewall to traffic originating from the exact vulnbox addresses
 on team interfaces. The collector binds only the generated team gateways and
 requires client certificates; it is not exposed on the WAN or participant VPN.
-Install it separately after the Router firewall, then provision fresh audited
+Enable `[audit_collector]` in settings.toml to install it automatically after the
+Router firewall, or install it separately, then provision fresh audited
 vulnboxes using [cloud-init](../cloud-init-vulnboxes/README.md). This collector
 is not removed by `router/uninstall.sh`; follow its own removal instructions.
 

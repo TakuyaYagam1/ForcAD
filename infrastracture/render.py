@@ -202,8 +202,21 @@ def load_config(path, *, require_assets=True):
         "forcad",
         "network",
     }
-    if set(config) != required:
+    if set(config) - {"audit_collector"} != required:
         raise ValueError("settings: unexpected or missing top-level keys")
+    audit = config.setdefault("audit_collector", {"enabled": False, "export_dir": ""})
+    exact_keys(audit, ("enabled", "export_dir"), "audit_collector")
+    if not isinstance(audit["enabled"], bool) or not isinstance(audit["export_dir"], str):
+        raise ValueError("audit_collector: invalid enabled or export_dir")
+    export = audit["export_dir"]
+    if audit["enabled"] and (not export.startswith("/") or "\\" in export
+            or any(part in {"", ".", ".."} for part in export[1:].split("/"))
+            or len(export[1:].split("/")) < 2 or any(ord(c) < 32 for c in export)):
+        raise ValueError("audit_collector.export_dir must be a safe absolute directory path")
+    base = "/etc/forcad/audit-collector"
+    if audit["enabled"] and (export == base or export.startswith(base + "/")
+                             or base.startswith(export + "/")):
+        raise ValueError("audit_collector.export_dir must be separate from collector credentials")
     if isinstance(config["router"], dict):
         config["router"].setdefault("wan_ssh_sources", [])
         config["router"].setdefault("wan_ssh_public", False)
@@ -984,6 +997,7 @@ def host_bundle(config):
         result[f"{bundle_root}COMMANDS.md"] = (ROOT / "COMMANDS.md").read_text()
         host = {"role": role, "teams": inventory}
         if role == "router":
+            host["audit_collector"] = config.get("audit_collector", {"enabled": False, "export_dir": ""})
             host["devices"] = [
                 router[key]
                 for key in (
@@ -1274,6 +1288,7 @@ def render(config):
         f"{network_layout(config)['participant_vpn']}\n"
     )
     files["vulnboxes/network.csv"] = vulnbox_network(config)
+    files["router/audit-collector/network.csv"] = files["vulnboxes/network.csv"]
     for path in sorted((ROOT / "router/audit-collector").glob("*")):
         if path.is_file():
             files[f"router/audit-collector/{path.name}"] = path.read_text()
