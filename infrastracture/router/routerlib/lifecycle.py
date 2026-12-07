@@ -250,7 +250,9 @@ class Lifecycle:
             previous = self.load()
             if previous is None or not previous["options"].get("router_live"):
                 raise ValueError("Monitoring requires a live router installation")
-            if previous["config"] != bundle.config:
+            old_config = {k: v for k, v in previous["config"].items() if k != "audit_collector"}
+            new_config = {k: v for k, v in bundle.config.items() if k != "audit_collector"}
+            if old_config != new_config:
                 raise ValueError(
                     "Monitoring requires the same installed router configuration"
                 )

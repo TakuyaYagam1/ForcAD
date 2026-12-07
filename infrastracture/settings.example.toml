@@ -40,6 +40,11 @@ wan_ssh_sources = []
 # Explicitly open only Router TCP/22 on WAN to any client (requires SSH hardening).
 wan_ssh_public = false
 
+# Optional collector and local export directory on the router.
+[audit_collector]
+enabled = false
+export_dir = "/root/forcad-audit-export"
+
 # Endpoint must be the public DNS name or IP forwarded by the router to the VPN
 # host; do not add a port. The two ports below are UDP server listen ports.
 [vpn]

@@ -21,6 +21,15 @@ validates and preserves existing identities; an incomplete, expired, mismatched,
 or untrusted pair stops the installation and requires operator intervention.
 It never overwrites or automatically rotates a client key.
 
+The normal router installer can do this automatically when `[audit_collector]`
+is enabled. It uses `audit-collector/network.csv` from the rendered bundle and
+exports `ca.pem` plus `clients/<name>/client.crt` and `client.key` to the
+configured router-local `export_dir`. The export is root-only; copy it securely
+to Proxmox and configure `AUDIT_CA_FILE` and `AUDIT_CLIENT_CERT_DIR` there.
+Existing differing exported files cause an error and must be inspected manually.
+Export does not contain the CA private key or the server key. Old client files
+in the export directory are retained for the operator to manage.
+
 `private-vm-inventory.csv` is a semicolon-separated file with this exact header:
 
 ```csv
@@ -148,3 +157,9 @@ Also remove the router's collector TCP/6514 nft input exception during router
 firewall update. Preserve `/etc/forcad/audit-collector/` and
 `/var/log/forcad/audit/` by default; remove these manually **only after**
 exporting or intentionally destroying sensitive credentials and event history.
+
+To explicitly destroy the router's collector credentials after stopping the
+collector and removing its rsyslog configuration, run
+`sudo bash audit-collector/purge-credentials.sh --purge-credentials`.
+This invalidates existing VM credentials on the next CA creation; it does not
+remove audit logs or exported copies. Ordinary router uninstall preserves them.

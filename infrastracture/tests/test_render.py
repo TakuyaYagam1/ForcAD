@@ -77,6 +77,7 @@ class RenderTests(unittest.TestCase):
         )
         self.assertIn("router/audit-collector/install.sh", files)
         self.assertIn("router/audit-collector/collector.conf.in", files)
+        self.assertEqual(files["router/audit-collector/network.csv"], files["vulnboxes/network.csv"])
         rules = files["router/common.nft"]
         self.assertIn(
             "iifname $team_ifs ip saddr $vulnboxes tcp dport 6514 counter accept",
@@ -90,6 +91,21 @@ class RenderTests(unittest.TestCase):
         rows = list(csv.DictReader(io.StringIO(render.vulnbox_network(self.config)), delimiter=";"))
         self.assertEqual(rows[0]["name"], "team1")
         self.assertEqual(rows[1]["name"], "team-102")
+
+    def test_audit_settings_defaults_validation_and_bundle(self):
+        source = (ROOT / "settings.example.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(source.replace('[audit_collector]\nenabled = false\nexport_dir = "/root/forcad-audit-export"\n', ''))
+            config = render.load_config(path)
+            self.assertEqual(config['audit_collector'], {'enabled': False, 'export_dir': ''})
+            path.write_text(source.replace('enabled = false\nexport_dir = "/root/forcad-audit-export"', 'enabled = true\nexport_dir = "relative"', 1))
+            with self.assertRaisesRegex(ValueError, 'audit_collector.export_dir'):
+                render.load_config(path)
+            path.write_text(source.replace('enabled = false\nexport_dir = "/root/forcad-audit-export"', 'enabled = true\nexport_dir = "/root/audit-export"', 1))
+            config = render.load_config(path)
+            host = json.loads(render.host_bundle(config)['router/host.json'])
+            self.assertEqual(host['audit_collector'], {'enabled': True, 'export_dir': '/root/audit-export'})
 
     def test_router_wan_ssh_is_limited_to_listed_hosts(self):
         self.config["router"]["wan_ssh_sources"] = ["45.135.94.122"]

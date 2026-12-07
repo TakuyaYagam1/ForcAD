@@ -11,17 +11,19 @@ if [[ ${ID:-} != debian || ( ${VERSION_ID:-} != 12 && ${VERSION_ID:-} != 13 ) ]]
 fi
 
 usage() {
-    echo 'Usage: install.sh (--gateway-ip IPv4 ... | --gateway-list FILE) --identity-map INVENTORY.csv' >&2
+    echo 'Usage: install.sh (--gateway-ip IPv4 ... | --gateway-list FILE) --identity-map INVENTORY.csv [--export-dir DIR]' >&2
     exit 2
 }
 gateways=()
 gateway_list=
 identity_map=
+export_dir=
 while (($#)); do
     case $1 in
         --gateway-ip) (($# >= 2)) || usage; gateways+=("$2"); shift 2 ;;
         --gateway-list) (($# >= 2)) || usage; [[ -z $gateway_list ]] || usage; gateway_list=$2; shift 2 ;;
         --identity-map) (($# >= 2)) || usage; [[ -z $identity_map ]] || usage; identity_map=$2; shift 2 ;;
+        --export-dir) (($# >= 2)) || usage; [[ -z $export_dir ]] || usage; export_dir=$2; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -152,4 +154,7 @@ systemctl restart forcad-ssh-flows.service
 systemctl restart rsyslog.service
 printf 'Collector installed on gateway IPs: %s\nCA for clients: %s\n' "${gateways[*]}" "$base/ca.pem"
 echo 'Firewall prerequisite: allow TCP/6514 only from each team subnet on its team interface.'
+if [[ -n $export_dir ]]; then
+    python3 "$here/export-credentials.py" "$export_dir" "${clients[@]}"
+fi
 echo 'Client certificates are in /etc/forcad/audit-collector/clients/; run health.py probe on a team client and health.py check on the router.'
