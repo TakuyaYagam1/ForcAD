@@ -71,10 +71,11 @@ class RenderTests(unittest.TestCase):
             [team["vulnbox"] for team in render.teams(self.config)
              if team["kind"] == "player"],
         )
-        self.assertEqual(
-            files["router/audit-collector/participants.txt"].strip(),
-            self.config["network"]["participant_vpn"],
+        self.assertIn(
+            f"--participants {self.config['network']['participant_vpn']} ",
+            files["router/audit-collector/forcad-ssh-flows.service"],
         )
+        self.assertNotIn("router/audit-collector/participants.txt", files)
         self.assertIn("router/audit-collector/install.sh", files)
         self.assertIn("router/audit-collector/collector.conf.in", files)
         self.assertEqual(files["router/audit-collector/network.csv"], files["vulnboxes/network.csv"])

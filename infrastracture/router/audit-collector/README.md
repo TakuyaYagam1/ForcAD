@@ -141,8 +141,9 @@ historical records with a warning and does not edit the underlying log.
 The installer also starts `forcad-ssh-flows.service`. It records conntrack
 `NEW`/`DESTROY` events for participant→vulnbox TCP/22 into root-only
 `/var/log/forcad/audit/ssh-flows.jsonl`, including both the original VPN tuple
-and translated reply tuple with UTC receipt time. The rendered
-`participants.txt` and `targets.txt` restrict collection to participant SSH.
+and translated reply tuple with UTC receipt time. The rendered unit's
+`--participants` network and `targets.txt` restrict
+collection to participant SSH.
 Join the VPN pcap's source address, source port, target and destination port to
 the original tuple, then associate the translated tuple and VM audit timestamp.
 Router or conntrack restarts, netlink buffer overflow and downtime can leave

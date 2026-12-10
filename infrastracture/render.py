@@ -1284,14 +1284,15 @@ def render(config):
     files["router/audit-collector/targets.txt"] = "".join(
         f"{team['vulnbox']}\n" for team in teams(config) if team["kind"] == "player"
     )
-    files["router/audit-collector/participants.txt"] = (
-        f"{network_layout(config)['participant_vpn']}\n"
-    )
     files["vulnboxes/network.csv"] = vulnbox_network(config)
     files["router/audit-collector/network.csv"] = files["vulnboxes/network.csv"]
     for path in sorted((ROOT / "router/audit-collector").glob("*")):
         if path.is_file():
             files[f"router/audit-collector/{path.name}"] = path.read_text()
+    flows_unit = "router/audit-collector/forcad-ssh-flows.service"
+    files[flows_unit] = files[flows_unit].replace(
+        "@@PARTICIPANTS@@", str(network_layout(config)["participant_vpn"])
+    )
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
     files["router/pre-game.nft"] = (

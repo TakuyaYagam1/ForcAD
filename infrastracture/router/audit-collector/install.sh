@@ -145,9 +145,9 @@ fi
 install -m 0644 "$here/targets.txt" "$base/targets.txt"
 install -m 0644 "$here/ssh-flows.py" "$base/ssh-flows.py"
 install -m 0644 "$here/view-events.py" "$base/view-events.py"
-participants=$(cat "$here/participants.txt")
-[[ $participants =~ ^[0-9.]+/[0-9]+$ ]] || { echo 'Invalid participant network' >&2; exit 1; }
-sed "s|@@PARTICIPANTS@@|$participants|g" "$here/forcad-ssh-flows.service" > /etc/systemd/system/forcad-ssh-flows.service
+grep -Eq -- '--participants [0-9.]+/[0-9]+ ' "$here/forcad-ssh-flows.service" \
+    || { echo 'Invalid participant network; run install.sh from the render.py bundle' >&2; exit 1; }
+install -m 0644 "$here/forcad-ssh-flows.service" /etc/systemd/system/forcad-ssh-flows.service
 systemctl daemon-reload
 systemctl enable --now rsyslog.service
 systemctl enable forcad-ssh-flows.service
