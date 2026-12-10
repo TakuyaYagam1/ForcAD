@@ -53,7 +53,7 @@ for file in ca.key ca.pem server.key server.crt gateway-ips.txt; do
     [[ ! -L $base/$file ]] || { echo "Refusing symlink: $file" >&2; exit 1; }
 done
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsyslog rsyslog-gnutls openssl python3 conntrack
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsyslog rsyslog-gnutls openssl python3 conntrack gzip
 install -d -m 0750 -o root -g root "$base"
 install -d -m 0700 -o root -g root "$base/clients"
 install -d -m 0750 -o root -g adm /var/log/forcad/audit
@@ -144,6 +144,7 @@ if systemctl list-unit-files --no-legend forcad-audit-rotate.timer | grep -q '^f
 fi
 install -m 0644 "$here/targets.txt" "$base/targets.txt"
 install -m 0644 "$here/ssh-flows.py" "$base/ssh-flows.py"
+install -m 0644 "$here/view-events.py" "$base/view-events.py"
 grep -Eq -- '--participants [0-9.]+/[0-9]+ ' "$here/forcad-ssh-flows.service" \
     || { echo 'Invalid participant network; run install.sh from the render.py bundle' >&2; exit 1; }
 install -m 0644 "$here/forcad-ssh-flows.service" /etc/systemd/system/forcad-ssh-flows.service
@@ -152,6 +153,15 @@ systemctl enable --now rsyslog.service
 systemctl enable forcad-ssh-flows.service
 systemctl restart forcad-ssh-flows.service
 systemctl restart rsyslog.service
+# The restarted collector writes only events.jsonl.gz. Compress legacy plain
+# files after it has closed them; gzip refuses to overwrite an existing .gz.
+while IFS= read -r -d '' event_log; do
+    if [[ -e $event_log.gz ]]; then
+        echo "Leaving legacy log uncompressed because archive exists: $event_log.gz" >&2
+        continue
+    fi
+    gzip -n -- "$event_log"
+done < <(find /var/log/forcad/audit -mindepth 2 -maxdepth 2 -type f -name events.log -print0)
 printf 'Collector installed on gateway IPs: %s\nCA for clients: %s\n' "${gateways[*]}" "$base/ca.pem"
 echo 'Firewall prerequisite: allow TCP/6514 only from each team subnet on its team interface.'
 if [[ -n $export_dir ]]; then

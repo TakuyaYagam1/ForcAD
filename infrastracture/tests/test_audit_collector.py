@@ -1,4 +1,6 @@
+import gzip
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -17,6 +19,7 @@ def load(name):
 GATEWAYS = load('gateways')
 HEALTH = load('health')
 FLOWS = load('ssh-flows')
+VIEW = load('view-events')
 spec = importlib.util.spec_from_file_location(
     'validate_network', ROOT.parents[1] / 'cloud-init-vulnboxes' / 'lib' / 'validate-network.py'
 )
@@ -97,6 +100,13 @@ class SSHFlowTests(unittest.TestCase):
 
 
 class CollectorHealthTest(unittest.TestCase):
+    def test_reads_compressed_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'events.jsonl.gz'
+            with gzip.open(path, 'wt', encoding='utf-8') as stream:
+                stream.write(json.dumps({'facility': 'local6', 'message': 'probe'}) + '\n')
+            HEALTH.wait_for_events(path, {'probe'}, HEALTH.time.monotonic() + 1)
+
     def test_verifies_audit_and_ssh_facilities_from_written_json_records(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'events.log'
@@ -117,6 +127,37 @@ class CollectorHealthTest(unittest.TestCase):
                             encoding='utf-8')
             with self.assertRaises(RuntimeError):
                 HEALTH.wait_for_events(path, {'probe'}, HEALTH.time.monotonic())
+
+
+class EventViewerTest(unittest.TestCase):
+    def test_reads_compressed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'events.jsonl.gz'
+            with gzip.open(path, 'wt', encoding='utf-8') as stream:
+                stream.write(json.dumps({'message': 'probe'}) + '\n')
+            with gzip.open(path, 'rt', encoding='utf-8') as stream:
+                output, errors = io.StringIO(), io.StringIO()
+                VIEW.show_events(stream, output, errors)
+            self.assertIn('probe', output.getvalue())
+            self.assertEqual(errors.getvalue(), '')
+
+    def test_source_metadata_is_shown_once_until_it_changes(self):
+        base = {'source_ip': '10.183.103.2', 'vm_id': 'team3',
+                'hostname_claim': 'team3', 'received_utc': '2026-12-08T04:31:01Z',
+                'facility': 'local6', 'program': 'audispd'}
+        rows = [dict(base, message='type=SYSCALL'),
+                dict(base, message='type=EXECVE'),
+                dict(base, hostname_claim='renamed', message='type=EOE')]
+        output, errors = io.StringIO(), io.StringIO()
+        VIEW.show_events([json.dumps(row) + '\n' for row in rows] + ['bad json\n'],
+                         output, errors)
+        lines = output.getvalue().splitlines()
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(lines[0], 'source_ip=10.183.103.2 vm_id=team3 hostname_claim=team3')
+        self.assertIn('local6/audispd: type=SYSCALL', lines[1])
+        self.assertIn('local6/audispd: type=EXECVE', lines[2])
+        self.assertEqual(lines[3], 'source_ip=10.183.103.2 vm_id=team3 hostname_claim=renamed')
+        self.assertIn('line 4', errors.getvalue())
 
 
 if __name__ == '__main__':
