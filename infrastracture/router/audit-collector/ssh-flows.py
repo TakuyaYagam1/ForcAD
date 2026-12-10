@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 TUPLE = re.compile(r"\b(src|dst|sport|dport)=([^\s]+)")
+NETLINK_BUFFER_BYTES = 8 * 1024 * 1024
 
 
 def matching_event(line, participant_network, targets):
@@ -44,7 +45,8 @@ def main():
     with (
         args.output.open("a", encoding="utf-8", buffering=1) as output,
         subprocess.Popen(
-            ["conntrack", "-E", "-e", "NEW,DESTROY", "-p", "tcp",
+            ["conntrack", "-E", "--buffer-size", str(NETLINK_BUFFER_BYTES),
+             "-e", "NEW,DESTROY", "-p", "tcp",
              "--dport", "22", "-o", "timestamp,extended"],
             stdout=subprocess.PIPE, text=True, bufsize=1,
         ) as process,

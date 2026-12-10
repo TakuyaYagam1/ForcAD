@@ -2,6 +2,7 @@
 """Probe mTLS on a team client, then check persisted events on the router."""
 
 import argparse
+import gzip
 import ipaddress
 import json
 import socket
@@ -12,21 +13,31 @@ import uuid
 from pathlib import Path
 
 
+def open_event_log(path: Path):
+    if path.suffix == '.gz':
+        return gzip.open(path, 'rt', encoding='utf-8')
+    return path.open(encoding='utf-8')
+
+
 def wait_for_events(path: Path, markers: set[str], deadline: float) -> None:
     while time.monotonic() < deadline:
         if path.is_file():
-            with path.open(encoding='utf-8') as stream:
-                remaining = set(markers)
-                for line in stream:
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        # Earlier collector versions wrote malformed JSON lines.
-                        continue
-                    if event.get('facility') in ('local6', 'authpriv', 'auth'):
-                        remaining.discard(event.get('message', '').strip())
-                    if not remaining:
-                        return
+            try:
+                with open_event_log(path) as stream:
+                    remaining = set(markers)
+                    for line in stream:
+                        try:
+                            event = json.loads(line)
+                        except json.JSONDecodeError:
+                            # Earlier collector versions wrote malformed JSON lines.
+                            continue
+                        if event.get('facility') in ('local6', 'authpriv', 'auth'):
+                            remaining.discard(event.get('message', '').strip())
+                        if not remaining:
+                            return
+            except (EOFError, gzip.BadGzipFile):
+                # The writer may still be finishing a gzip member.
+                pass
         time.sleep(0.1)
     raise RuntimeError(f'No persisted TLS event(s) {markers} in {path}')
 
@@ -69,14 +80,24 @@ def probe(args: argparse.Namespace) -> None:
 
 def check(args: argparse.Namespace) -> None:
     source = str(args.source_ip)
-    path = Path(args.logs) / source / 'events.log'
+    path = Path(args.logs) / source / 'events.jsonl.gz'
     markers = set(args.markers.split(','))
     if not markers or not all(markers):
         raise ValueError('Provide the three probe markers from client output')
     wait_for_events(path, markers, time.monotonic() + 10)
-    with path.open(encoding='utf-8') as stream:
-        if any(args.no_cert_marker in line for line in stream):
-            raise RuntimeError('Unauthenticated event reached the audit log')
+    # Allow the timed compressor flush to include any rejected-connection probe.
+    time.sleep(2)
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            with open_event_log(path) as stream:
+                if any(args.no_cert_marker in line for line in stream):
+                    raise RuntimeError('Unauthenticated event reached the audit log')
+            break
+        except (EOFError, gzip.BadGzipFile) as error:
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f'Compressed audit log is not readable: {error}') from error
+            time.sleep(0.1)
     print(f'PASS: authenticated TLS, local6 + authpriv + auth persisted at {path}; no-cert rejected')
 
 

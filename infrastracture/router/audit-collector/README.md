@@ -108,19 +108,35 @@ VM are genuine or complete.
 
 Accepted events are selected by `local6` / `authpriv` / `auth`, timestamped using
 router receive time in UTC, JSON-encoded, and stored under
-`/var/log/forcad/audit/<source-ip>/events.log`; syslog-supplied hostname is
+`/var/log/forcad/audit/<source-ip>/events.jsonl.gz`; syslog-supplied hostname is
 included as a **claim**, never used for identity or path routing. The `vm_id`
 field is set by the collector from its trusted inventory after certificate and
 source-IP checks; message contents and the hostname claim are untrusted.
-Local rsyslog and other facilities retain their existing handling. Files are
-synced per write by rsyslog and are not rotated or automatically deleted by
-the collector. They grow without a retention or size limit; existing archives
-are preserved. Monitor available disk space and rsyslog failures: a full disk
+Local rsyslog and other facilities retain their existing handling. The collector
+uses rsyslog gzip compression (level 6) with crash-recovery headers and flushes
+buffered data every second. A crash can lose data still in memory. Files are
+not rotated or automatically deleted by the collector. They grow without a
+retention or size limit, even when compressed. Monitor available disk space and
+rsyslog failures: a full disk
 can prevent further events from being recorded. `health.py probe` makes an
 actual mTLS connection from a VLAN host with an issued identity, sends unique
 audit and SSH probes, and tries a no-certificate event. `health.py check` verifies
 the events were actually written and the no-certificate event was not. Run
 against every gateway IP using an appropriately issued client identity.
+
+Each JSON line carries its own source metadata. Repeated keys and values
+compress well together. To read the compressed file without repeating the source
+fields on screen, use the installed viewer:
+
+```sh
+sudo python3 /etc/forcad/audit-collector/view-events.py \
+  /var/log/forcad/audit/10.183.103.2/events.jsonl.gz
+```
+
+The viewer also reads legacy `events.log` and `events.log.gz`. On upgrade, the
+installer compresses existing plain `events.log` files after restarting rsyslog;
+it never overwrites an existing `events.log.gz`. The viewer skips malformed
+historical records with a warning and does not edit the underlying log.
 
 The installer also starts `forcad-ssh-flows.service`. It records conntrack
 `NEW`/`DESTROY` events for participant→vulnbox TCP/22 into root-only
@@ -132,9 +148,14 @@ the original tuple, then associate the translated tuple and VM audit timestamp.
 Router or conntrack restarts, netlink buffer overflow and downtime can leave
 missing events; inspect `journalctl -u forcad-ssh-flows.service` and save a
 `conntrack -L` snapshot while a disputed flow is live. The flow log also grows
-without rotation or automatic deletion. The source IP and hostname in syslog
-are not proof of client certificate identity; certificate-to-source binding is
-not enforced.
+without rotation or automatic deletion. The listener binds each accepted client
+certificate to its expected source IP; the syslog hostname remains an untrusted
+claim and does not establish that the message contents are genuine.
+
+The SSH flow collector requests an 8 MiB netlink receive buffer to reduce
+`ENOBUFS` event loss during bursts. This does not recover events already lost
+or guarantee loss-free capture. If warnings continue after reinstalling the
+collector, check the service journal and the router's conntrack event rate.
 
 For an existing collector, rerun the updated installer with `--identity-map` to
 enable the identity binding, disable its old `forcad-audit-rotate.timer` and

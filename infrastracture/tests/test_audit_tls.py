@@ -1,5 +1,6 @@
 """Integration test for collector TLS identity binding (opt-in on Linux)."""
 
+import gzip
 import importlib.util
 import json
 import os
@@ -78,13 +79,26 @@ class CollectorTLSIdentityTest(unittest.TestCase):
                 send('team-a', '127.0.0.4', '127.0.0.2', 'wrong-cert')
                 send('team-b', '127.0.0.3', '127.0.0.1', 'wrong-cert-reverse')
                 send('team-a', '127.0.0.4', '127.0.0.1', 'wrong-source')
-                paths = [root / 'logs/127.0.0.3/events.log', root / 'logs/127.0.0.4/events.log']
+                paths = [root / 'logs/127.0.0.3/events.jsonl.gz',
+                         root / 'logs/127.0.0.4/events.jsonl.gz']
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline and not all(path.exists() for path in paths):
                     time.sleep(0.1)
                 self.assertTrue(all(path.exists() for path in paths), 'legitimate logs were not written')
-                time.sleep(0.5)
-                records = [[json.loads(line) for line in path.read_text().splitlines()] for path in paths]
+                deadline = time.monotonic() + 5
+                while True:
+                    try:
+                        records = []
+                        for path in paths:
+                            with gzip.open(path, 'rt', encoding='utf-8') as stream:
+                                records.append([json.loads(line) for line in stream])
+                        if all(records):
+                            break
+                    except (EOFError, gzip.BadGzipFile):
+                        pass
+                    if time.monotonic() >= deadline:
+                        self.fail('compressed logs were not readable after flush')
+                    time.sleep(0.1)
                 for entries, name, marker in zip(records, ('team-a', 'team-b'), ('valid-a', 'valid-b')):
                     self.assertEqual(len(entries), 1, entries)
                     self.assertEqual(entries[0]['vm_id'], name)

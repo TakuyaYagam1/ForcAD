@@ -5,7 +5,7 @@ module(load="imtcp")
 template(name="forcadAuditPath" type="list") {
     constant(value="/var/log/forcad/audit/")
     property(name="fromhost-ip" securePath="replace")
-    constant(value="/events.log")
+    constant(value="/events.jsonl.gz")
 }
 
 template(name="forcadAuditEvent" type="list") {
@@ -31,6 +31,8 @@ ruleset(name="forcadAuditCollector") {
         action(type="omfile" dynaFile="forcadAuditPath" template="forcadAuditEvent"
                createDirs="on" dirCreateMode="0750" fileCreateMode="0640"
                dirOwner="root" dirGroup="adm" fileOwner="root" fileGroup="adm"
+               zipLevel="6" veryRobustZip="on" ioBufferSize="64k"
+               flushOnTXEnd="off" asyncWriting="on" flushInterval="1"
                sync="on")
     }
     stop
