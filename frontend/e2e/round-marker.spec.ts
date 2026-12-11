@@ -171,6 +171,33 @@ test("the round marker follows time from entry and reload", async ({ page }) => 
   }).click();
   await expect(page.locator(".header-progress .round-head")).toHaveCount(0);
 });
+test("the marker catches up to the clock after its animation is throttled", async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({
+    reducedMotion: "no-preference",
+  });
+  await page.goto("/?demo=1");
+  const fill = page.locator(".header-progress .round-track-progress");
+  const time = page.locator(".header-progress .round-timer strong");
+  await expect(fill).toBeVisible();
+  await fill.evaluate((element) => {
+    element.getAnimations()[0]?.pause();
+  });
+
+  await page.clock.fastForward(56_000);
+  await expect.poll(async () => {
+    const [minutes, seconds] = (await time.innerText()).split(":").map(Number);
+    const trackBox = await page.locator(".header-progress .round-track").boundingBox();
+    const markerBox = await fill.locator(".round-head").boundingBox();
+    if (!trackBox || !markerBox) {
+      return Infinity;
+    }
+
+    const progress = (markerBox.x + markerBox.width / 2 - trackBox.x) / trackBox.width;
+    return Math.abs(progress - Math.min((minutes * 60 + seconds) / 120, 1));
+  }).toBeLessThan(0.03);
+});
+
 
 test("the marker resets at a round boundary and pauses, resumes, and reduces motion", async ({ page }) => {
   await page.emulateMedia({

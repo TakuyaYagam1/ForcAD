@@ -76,15 +76,12 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
                 )}
               </span>
             </Link>
-            {showPublicNavigation && (
-              <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
-            )}
             {headerProgress && <div className="header-progress">{headerProgress}</div>}
           </div>
 
           {navigation}
 
-          <div className={`header-tools${navigation ? "" : " header-tools--admin"}`}>
+          <div className="header-tools">
             <div className="header-status">
               {teams && !error && round > 0 && (
                 <span className="header-round" aria-live="polite" aria-atomic="true">
@@ -102,6 +99,9 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
                     : t("connecting")}
               </span>
             </div>
+            {showPublicNavigation && (
+              <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
+            )}
             {headerActions}
           </div>
         </div>

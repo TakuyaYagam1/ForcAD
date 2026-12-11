@@ -49,11 +49,11 @@ export function StatusesBar() {
     return Date.now()
   });
   const progressRef = useRef<HTMLSpanElement>(null);
-  const tickReducedMotion = useRef<(() => void) | null>(null);
+  const tickProgress = useRef<(() => void) | null>(null);
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
-      tickReducedMotion.current?.();
+      tickProgress.current?.();
     }, 1000);
     return () => {
       window.clearInterval(timer);
@@ -115,7 +115,8 @@ export function StatusesBar() {
     const durationMs = roundTime * 1000;
     const timing: KeyframeAnimationOptions = {
       duration: durationMs,
-      iterations: Infinity,
+      iterations: 1,
+      fill: "forwards",
       easing: "linear",
     };
     const animation = progressElement.animate([{
@@ -127,26 +128,24 @@ export function StatusesBar() {
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const synchronize = () => {
       const atMs = phase === "paused" && pausedAt ? pausedAt * 1000 : Date.now();
-      const cyclePositionMs =
+      const positionMs = Math.min(
         activeRoundElapsedMilliseconds(
           atMs,
           startMs,
           roundTime,
           currentRoundStart,
           pausedSeconds,
-        ) % durationMs;
-      animation.currentTime = cyclePositionMs;
-      if (phase === "paused" || motionPreference.matches) {
+        ),
+        durationMs,
+      );
+      animation.currentTime = positionMs;
+      if (phase === "paused" || motionPreference.matches || positionMs >= durationMs) {
         animation.pause();
       } else {
         animation.play();
       }
     };
-    tickReducedMotion.current = () => {
-      if (phase === "running" && motionPreference.matches) {
-        synchronize();
-      }
-    };
+    tickProgress.current = synchronize;
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         synchronize();
@@ -160,7 +159,7 @@ export function StatusesBar() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionPreference.removeEventListener("change", synchronize);
       animation.cancel();
-      tickReducedMotion.current = null;
+      tickProgress.current = null;
     };
   }, [
     currentRoundStart,

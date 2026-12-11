@@ -100,6 +100,7 @@ export function TeamsPage() {
   const leadersRef = useRef<HTMLElement>(null);
   const { teams } = useScoreboardStandings();
   const generation = useScoreboardStore((state) => state.generation);
+  const npcTeams = useScoreboardStore((state) => state.npcTeams);
   const ranked = (teams ?? []).map((team, index) => {
     return {
       team,
@@ -114,6 +115,27 @@ export function TeamsPage() {
   return (
     <TeamRankMotion teams={teams} generation={generation}>
       <h1 className="sr-only">{t("teams.leaders")}</h1>
+      {npcTeams.length > 0 && (
+        <section className="teams-test-target" aria-label={t("teams.testTarget")}>
+          <div className="section-heading">
+            <h2>{t("teams.testTarget")}</h2>
+            <p>{t("teams.testTargetDescription")}</p>
+          </div>
+          <div className="teams-grid">
+            {npcTeams.map((team) => (
+              <article className="team-card" key={team.id}>
+                <div className="team-card-top">
+                  <TeamAvatar name={team.name} src={team.logo_path} />
+                  <div>
+                    <h2>{team.name}</h2>
+                    <span className="team-ip">{team.ip}</span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       {ranked.length ? (
         <>
           {leaders.length > 0 && (

@@ -48,6 +48,33 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("forcad-language", "en");
   });
 });
+test("public Rules link stays right of the game status at desktop and mobile widths", async ({ page }) => {
+  await page.goto("/teams?demo=1");
+  const status = page.locator(".site-header .header-status");
+  const rules = page.getByRole("banner").getByRole("link", {
+    name: "Rules",
+    exact: true,
+  });
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({
+      width,
+      height: 900,
+    });
+    await expect(rules).toBeVisible();
+    const statusBox = await status.boundingBox();
+    const rulesBox = await rules.boundingBox();
+    expect(statusBox).not.toBeNull();
+    expect(rulesBox).not.toBeNull();
+    expect(rulesBox!.x).toBeGreaterThanOrEqual(statusBox!.x + statusBox!.width - 1);
+    expect(rulesBox!.y).toBeLessThan(statusBox!.y + statusBox!.height + 1);
+  }
+});
+
+test("demo NPC appears above the ranked teams without requiring lifecycle controls", async ({ page }) => {
+  await page.goto("/teams?demo=1");
+  await expectDemoTeams(page);
+});
 
 test("demo teams keep the NPC test target outside the rankings before start and after reset", async ({ page }) => {
   await page.goto("/teams?demo=1");
