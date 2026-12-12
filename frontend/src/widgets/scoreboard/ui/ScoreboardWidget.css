@@ -395,39 +395,39 @@
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .team-name {
-    font-size: clamp(12px, calc(var(--scoreboard-row-height) * 0.38), 16px);
-    line-height: 1.05;
+    font-size: clamp(11px, calc(var(--scoreboard-row-height) * 0.38), 16px);
+    line-height: 1.04;
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .team-ip {
-    font-size: clamp(9px, calc(var(--scoreboard-row-height) * 0.28), 12px);
+    font-size: clamp(8.5px, calc(var(--scoreboard-row-height) * 0.27), 12px);
     line-height: 1;
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .team-identity .team-avatar {
-    width: clamp(20px, calc(var(--scoreboard-row-height) - 6px), 30px);
-    height: clamp(20px, calc(var(--scoreboard-row-height) - 6px), 30px);
+    width: clamp(18px, calc(var(--scoreboard-row-height) - 6px), 30px);
+    height: clamp(18px, calc(var(--scoreboard-row-height) - 6px), 30px);
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .scoreboard-table .rank-number.rank-badge {
-    height: clamp(20px, calc(var(--scoreboard-row-height) - 4px), 32px);
-    font-size: clamp(15px, calc(var(--scoreboard-row-height) * 0.5), 20px);
+    height: clamp(18px, calc(var(--scoreboard-row-height) - 4px), 32px);
+    font-size: clamp(13px, calc(var(--scoreboard-row-height) * 0.5), 20px);
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .score-value {
-    font-size: clamp(14px, calc(var(--scoreboard-row-height) * 0.45), 20px);
+    font-size: clamp(13px, calc(var(--scoreboard-row-height) * 0.45), 20px);
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-cell {
     position: relative;
     min-height: calc(var(--scoreboard-row-height, 32px) - 3px);
     height: auto;
-    padding: 2px 5px;
+    padding: 1px 5px;
     gap: 0;
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metrics {
-    grid-template-columns: minmax(0, 0.72fr) minmax(max-content, 1.44fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.95fr) minmax(max-content, 1.15fr) minmax(0, 1fr);
     gap: 3px;
   }
 
@@ -440,32 +440,42 @@
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metric > span {
-    font-size: clamp(9px, calc(var(--scoreboard-row-height) * 0.27), 12px);
+    font-size: clamp(8.5px, calc(var(--scoreboard-row-height) * 0.26), 12px);
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .service-metric strong {
     min-width: 0;
     font-family: var(--font-mono);
-    font-size: clamp(11px, calc(var(--scoreboard-row-height, 32px) * 0.32), 15px);
+    font-size: clamp(10.5px, calc(var(--scoreboard-row-height, 32px) * 0.32), 15px);
     font-variant-numeric: tabular-nums;
   }
 }
 
-.scoreboard-page--compact .service-cell:has(.service-first-blood) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 3px;
-}
-
-.scoreboard-page--compact .service-cell:has(.service-first-blood) .service-metrics {
-  grid-area: 1 / 1;
+.scoreboard-page--compact .service-cell {
+  position: relative;
 }
 
 .scoreboard-page--compact .service-cell .service-first-blood {
-  --first-blood-size: clamp(10px, calc(var(--scoreboard-row-height, 32px) * 0.28), 16px);
-  position: static;
-  grid-area: 1 / 2;
+  --first-blood-size: clamp(10px, calc(var(--scoreboard-row-height, 32px) * 0.25), 14px);
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  pointer-events: none;
+}
+
+@media (min-width: 901px) and (max-width: 2000px) {
+  .scoreboard-page--compact:not(.scoreboard-page--dense) .service-cell .service-first-blood {
+    top: 5px;
+    right: var(--first-blood-center);
+  }
+}
+
+@media (min-width: 901px) {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
+    --first-blood-size: clamp(10px, 1.05vw, 16px);
+    top: 2px;
+    right: 4px;
+  }
 }
 
 .scoreboard-page--compact .service-metric strong {
@@ -487,12 +497,16 @@
 }
 
 @container (max-width: 220px) {
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell--wide-values .service-metrics {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell[data-wide-flags] .service-first-blood {
+    right: var(--first-blood-center);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell[data-wide-flags] .service-metrics {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
 
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell--wide-values .service-metric {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell[data-wide-flags] .service-metric {
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
@@ -574,9 +588,116 @@
   font-size: 12px;
 }
 
+.scoreboard-page--compact.scoreboard-page--cards .service-cell .service-metric > span {
+  font-size: 12px;
+}
+
+.scoreboard-page--compact.scoreboard-page--cards .service-cell .service-metric strong {
+  font-size: 16px;
+}
+
 .scoreboard-page--compact.scoreboard-page--cards .service-cell {
   height: auto;
   min-width: 0;
   min-height: 82px;
   padding: 7px 10px;
+}
+
+@media (min-width: 2200px) {
+  .brand-app:has(.scoreboard-page--compact) {
+    --scoreboard-label-size: clamp(0.95rem, 0.55vw, 1.5rem);
+    --scoreboard-text-size: clamp(1.1rem, 0.72vw, 1.85rem);
+    --scoreboard-team-size: clamp(1.35rem, 0.95vw, 2.35rem);
+    --scoreboard-value-size: clamp(1.5rem, 1.05vw, 2.6rem);
+    --scoreboard-place-width: clamp(5rem, 4.2vw, 8.5rem);
+  }
+
+  .brand-app:has(.scoreboard-page--compact) .site-main {
+    padding: 0 clamp(24px, 1.4vw, 52px) 10px;
+  }
+
+  .scoreboard-page--compact .scoreboard-toolbar {
+    padding: clamp(6px, 0.35vw, 14px) 0;
+  }
+
+  .scoreboard-page--compact .status-legend {
+    gap: clamp(8px, 0.45vw, 16px);
+  }
+
+  .scoreboard-page--compact .status-legend span {
+    min-width: clamp(92px, 4.4vw, 164px);
+    min-height: clamp(24px, 1.25vw, 40px);
+    font-size: clamp(13px, 0.62vw, 22px);
+  }
+
+  .scoreboard-page--compact .scoreboard-table th {
+    font-size: clamp(14px, 0.68vw, 24px);
+    padding: clamp(8px, 0.4vw, 16px) 10px;
+  }
+
+  .scoreboard-page--compact .team-column {
+    width: clamp(220px, 14.5vw, 440px);
+  }
+
+  .scoreboard-page--compact .total-column {
+    width: clamp(120px, 6.8vw, 260px);
+  }
+
+  .scoreboard-page--compact .team-identity {
+    gap: clamp(10px, 0.55vw, 18px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .scoreboard-table td {
+    height: var(--scoreboard-row-height, 64px);
+    padding: 1px clamp(6px, 0.3vw, 12px);
+    box-sizing: border-box;
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .team-name {
+    font-size: clamp(15px, calc(var(--scoreboard-row-height, 64px) * 0.32), 30px);
+    line-height: 1.06;
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .team-ip {
+    font-size: clamp(11px, calc(var(--scoreboard-row-height, 64px) * 0.2), 18px);
+    line-height: 1.06;
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .team-identity .team-avatar {
+    width: clamp(30px, calc(var(--scoreboard-row-height, 64px) * 0.58), 58px);
+    height: clamp(30px, calc(var(--scoreboard-row-height, 64px) * 0.58), 58px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .scoreboard-table .rank-number.rank-badge {
+    width: calc(var(--scoreboard-place-width) - 1.25rem);
+    height: clamp(30px, calc(var(--scoreboard-row-height, 64px) * 0.52), 52px);
+    font-size: clamp(18px, calc(var(--scoreboard-row-height, 64px) * 0.35), 32px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .score-value {
+    font-size: clamp(18px, calc(var(--scoreboard-row-height, 64px) * 0.35), 32px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell {
+    min-height: calc(var(--scoreboard-row-height, 64px) - 5px);
+    padding: 2px clamp(8px, 0.55vw, 22px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-metrics {
+    gap: clamp(6px, 0.45vw, 18px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-metric > span {
+    font-size: clamp(11px, calc(var(--scoreboard-row-height, 64px) * 0.18), 18px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-metric strong {
+    font-size: clamp(15px, calc(var(--scoreboard-row-height, 64px) * 0.27), 26px);
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
+    --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 64px) * 0.23), 22px);
+    top: 4px;
+    right: 6px;
+  }
 }

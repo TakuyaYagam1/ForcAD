@@ -5,6 +5,7 @@ export const shellEn = {
   scoreboard: "Scoreboard",
   events: "Events",
   teams: "Teams",
+  liveScreen: "Open live broadcast",
   rules: "Rules",
   language: "Interface language",
   round: "Round {{round}}",

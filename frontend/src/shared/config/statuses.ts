@@ -44,14 +44,14 @@ const statusDefinitions: StatusDefinition[] = [
     code: 103,
     label: "MUMBLE",
     color: "#697EF6",
-    foreground: "#FFFFFF",
+    foreground: "#0D0A33",
     badgeClassName: "bg-[#697EF6]/25 text-[#C7D2FF] border-[#697EF6]/50",
   },
   {
     code: 104,
     label: "DOWN",
     color: "#FF3355",
-    foreground: "#FFFFFF",
+    foreground: "#0D0A33",
     badgeClassName: "bg-[#FF3355]/20 text-[#FF8CA0] border-[#FF3355]/45",
   },
   {

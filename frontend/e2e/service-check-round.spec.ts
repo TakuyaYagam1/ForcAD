@@ -162,7 +162,7 @@ test("a demo event updates every service and records both sides of each capture"
   });
   await page.goto("/?demo=1");
   const cells = page.locator(".scoreboard-table tbody .service-cell");
-  await expect(cells).toHaveCount(20 * 5);
+  await expect(cells).toHaveCount(22 * 5);
   const counter = page.locator(".header-round");
   const initialCounter = await counter.innerText();
   const [round] = initialCounter.split("/");
@@ -179,10 +179,10 @@ test("a demo event updates every service and records both sides of each capture"
     });
   };
   const before = new Map(await readCells());
-  expect(before.size).toBe(20 * 5);
+  expect(before.size).toBe(22 * 5);
   await page
     .getByRole("button", {
-      name: "Новое событие",
+      name: "New event",
       exact: true,
     })
     .click();
@@ -197,7 +197,7 @@ test("a demo event updates every service and records both sides of each capture"
   }
   await page
     .getByRole("button", {
-      name: /Byteforge · Vault/,
+      name: /Saudi Arabia, Vault/,
     })
     .click();
   const row = page.getByRole("dialog").getByRole("row").nth(1);
@@ -210,7 +210,7 @@ test("a demo event updates every service and records both sides of each capture"
   await page.keyboard.press("Escape");
   await page
     .getByRole("button", {
-      name: /Northstar · Vault/,
+      name: /United Arab Emirates, Vault/,
     })
     .click();
   await expect(row.getByRole("rowheader")).toHaveText(round);
@@ -222,17 +222,17 @@ test("a demo event updates every service and records both sides of each capture"
     exact: true,
   });
   const breakdown = page.getByRole("region", {
-    name: "Команды, укравшие ваши флаги",
+    name: "Teams that stole your flags",
   });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(
-    breakdown.getByText("Byteforge", {
+    breakdown.getByText("Saudi Arabia", {
       exact: true,
     }),
   ).toBeVisible();
-  await expect(breakdown.getByText("Флаги: 1")).toBeVisible();
+  await expect(breakdown.getByText("Flags: 1")).toBeVisible();
   await expect(breakdown.getByText(`FP: ${earned}`)).toBeVisible();
   await toggle.click();
   await expect(breakdown).toHaveCount(0);
@@ -247,10 +247,10 @@ test("the checker message column stays aligned across service statuses", async (
   await page.goto("/?demo=1");
   const dialog = page.getByRole("dialog");
   const offsets: number[] = [];
-  for (const team of ["Northstar", "Stackline", "Null Route", "Kernel Club"]) {
+  for (const team of ["United Arab Emirates", "Kuwait", "Oman", "Japan"]) {
     await page
       .getByRole("button", {
-        name: new RegExp(`${team} · Market`),
+        name: new RegExp(`${team}, Market`),
       })
       .click();
     const message = dialog.locator(".checker-round-list")
@@ -280,7 +280,7 @@ test("desktop capture headers fit on one line and align with their values", asyn
   await page.goto("/?demo=1");
   await page
     .getByRole("button", {
-      name: /Kernel Club · Market/,
+      name: /Japan, Market/,
     })
     .click();
   const dialog = page.getByRole("dialog");
@@ -359,7 +359,7 @@ for (const [width, language] of [
   [320, "ru"],
   [390, "en"],
 ] as const) {
-  test(`each round fits across a ${width}px phone in ${language} without sideways scrolling`, async ({
+  test(`each round fits across a ${width}px phone with ${language} stored without sideways scrolling`, async ({
     page,
   }) => {
     await page.setViewportSize({
@@ -372,7 +372,7 @@ for (const [width, language] of [
     await page.goto("/?demo=1");
     await page
       .getByRole("button", {
-        name: /Kernel Club · Market/,
+        name: /Japan, Market/,
       })
       .click();
     const dialog = page.getByRole("dialog");
@@ -385,7 +385,7 @@ for (const [width, language] of [
       })
       .first();
     await expect(card.getByRole("rowheader")).toContainText(
-      language === "ru" ? "Раунд" : "Round",
+      "Round",
     );
     await expect(
       card.getByText("The checker could not complete the check"),
@@ -400,12 +400,12 @@ for (const [width, language] of [
     }
     await list
       .getByRole("button", {
-        name: language === "ru" ? "Раунд 127" : "Round 127",
+        name: "Round 127",
         exact: true,
       })
       .click();
     await expect(
-      list.getByText("Null Route", {
+      list.getByText("Oman", {
         exact: true,
       }),
     ).toBeVisible();

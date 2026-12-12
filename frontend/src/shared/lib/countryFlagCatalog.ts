@@ -2,7 +2,7 @@
 // remain aliases so that changing browsers does not change an existing flag.
 export const countryFlagCatalog: readonly (readonly [string, string | null, ...string[]])[] = [
   ["ad","Andorra"],
-  ["ae","United Arab Emirates"],
+  ["ae","United Arab Emirates","United Arab Emirates (UAE)","UAE"],
   ["af","Afghanistan"],
   ["ag","Antigua and Barbuda","Antigua & Barbuda"],
   ["ai","Anguilla"],

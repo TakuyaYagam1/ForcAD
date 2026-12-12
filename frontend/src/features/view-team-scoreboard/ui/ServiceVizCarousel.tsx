@@ -1,3 +1,7 @@
+import { assets } from "../lib/serviceMedia";
+import { DEMO_MODE } from "@/app/demo/mode";
+import { serviceClipKey } from "../lib/serviceClips";
+import { CheckerFailed, ServiceScene } from "./ServiceScene";
 import type { TeamTask } from "@/entities/team-task/model/types";
 import {
   renderServiceVizFrame,
@@ -109,6 +113,11 @@ export function ServiceVizCarousel({
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
   const fsCanvasRef = useRef<HTMLCanvasElement>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const fsHost = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [reduced, setReduced] = useState(prefersReducedMotion);
+
   const targetPosRef = useRef(0);
   const displayPosRef = useRef(0);
   const targetExpandRef = useRef(0);
@@ -126,6 +135,7 @@ export function ServiceVizCarousel({
     return tasks.map((task, idx) => {
       const value = values.find((item) => item.taskId === task.id);
       const statusStyle = resolveVizStatus(value?.status);
+      const clip = serviceClipKey(task.name, statusStyle.key, DEMO_MODE);
 
       return {
         task,
@@ -133,6 +143,8 @@ export function ServiceVizCarousel({
         idx,
         value,
         statusStyle,
+        src: clip ? assets[`../media/${clip}.mp4`] : undefined,
+        poster: clip ? assets[`../media/${clip}.webp`] : undefined,
       };
     });
   }, [tasks, values]);
@@ -143,6 +155,49 @@ export function ServiceVizCarousel({
   const fullscreenIndex = fsItem?.idx ?? null;
   const isFullscreen = fsItem !== null;
   const safeActiveIndex = fullscreenIndex ?? normalizeIndex(activeIndex, count);
+
+  const activeItem = items[safeActiveIndex];
+  const hasVideo = Boolean(activeItem?.src);
+  const hasNoise = activeItem?.statusStyle.key === "CHECK_FAILED";
+  const playing = visible && !reduced;
+
+  useEffect(() => {
+    const screen = isFullscreen ? fsHost.current ?? fsCanvasRef.current
+      : cardRefs.current[safeActiveIndex]?.querySelector(".service-viz-screen");
+    if (!screen) {
+      return;
+    }
+
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.intersectionRatio >= 0.35;
+      update();
+    }, {
+      threshold: [0, 0.35]
+    });
+    observer.observe(screen);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [safeActiveIndex, activeItem?.key, activeItem?.src, hasNoise, isFullscreen]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(prefersReducedMotion());
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-motion"]
+    });
+    media.addEventListener("change", update);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", update);
+    };
+  }, []);
 
   if (fullscreenTaskKey !== null && !fsItem) {
     setFullscreenTaskKey(null);
@@ -165,6 +220,13 @@ export function ServiceVizCarousel({
     if (countChanged || (fsItem && previous?.idx !== fsItem.idx)) {
       targetPosRef.current = safeActiveIndex;
       displayPosRef.current = safeActiveIndex;
+    }
+
+    const focused = document.activeElement;
+    if (!fsItem && focused?.matches('.service-viz-card[tabindex="-1"]') && stageRef.current?.contains(focused)) {
+      cardRefs.current[safeActiveIndex]?.focus({
+        preventScroll: true,
+      });
     }
   }, [items, fsItem, safeActiveIndex]);
 
@@ -478,15 +540,33 @@ export function ServiceVizCarousel({
   );
 
   useLayoutEffect(() => {
-    if (!isFullscreen) {
+    const dialog = dialogRef.current;
+    const current = fullscreenItemRef.current;
+    if (!isFullscreen || !dialog || !current) {
       return;
     }
 
+    const opener = cardRefs.current[current.idx];
+    const stage = stageRef.current;
+    dialog.querySelector("button")?.focus({
+      preventScroll: true
+    });
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const handleGlobalKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Tab") {
+        const buttons = dialog.querySelectorAll("button");
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        const focused = document.activeElement;
+        if (!dialog.contains(focused) || focused === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus({
+            preventScroll: true
+          });
+        }
+      } else if (event.key === "Escape") {
         event.preventDefault();
         closeFullscreen();
       } else if (event.key === "ArrowLeft") {
@@ -503,6 +583,12 @@ export function ServiceVizCarousel({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleGlobalKey);
+      const target = opener?.isConnected && opener.tabIndex >= 0
+        ? opener
+        : stage?.querySelector<HTMLElement>(".service-viz-card.is-front");
+      target?.focus({
+        preventScroll: true
+      });
     };
   }, [isFullscreen, closeFullscreen, stepFullscreen]);
 
@@ -576,6 +662,7 @@ export function ServiceVizCarousel({
     count,
     safeActiveIndex,
     fullscreenIndex,
+    reduced,
     items,
     computeTargetExpand,
     applyStageExpansion,
@@ -591,12 +678,14 @@ export function ServiceVizCarousel({
     let rafId = 0;
     let lastTime = performance.now();
     let frameCounter = 0;
+    let layoutDirty = true;
 
     if (startTimeRef.current === null) {
       startTimeRef.current = lastTime;
     }
 
     const updateScrollTarget = () => {
+      layoutDirty = true;
       targetExpandRef.current = computeTargetExpand();
 
       if (prefersReducedMotion()) {
@@ -622,7 +711,8 @@ export function ServiceVizCarousel({
         return;
       }
 
-      if (count > 1 && fullscreenItemRef.current === null) {
+      // A playable clip advances exclusively on ended, including during buffering.
+      if (playing && !hasVideo && count > 1 && fullscreenItemRef.current === null) {
         autoElapsedRef.current += dtMs;
 
         if (autoElapsedRef.current >= nextAutoDelayRef.current) {
@@ -642,7 +732,6 @@ export function ServiceVizCarousel({
         displayPosRef.current += posDiff * posLerp;
       }
 
-      targetExpandRef.current = computeTargetExpand();
       const expDiff = targetExpandRef.current - displayExpandRef.current;
 
       if (Math.abs(expDiff) < 0.008) {
@@ -652,10 +741,16 @@ export function ServiceVizCarousel({
         displayExpandRef.current += expDiff * expLerp;
       }
 
-      applyStageExpansion(displayExpandRef.current);
-      layoutCards(displayPosRef.current, displayExpandRef.current);
+      if (layoutDirty || posDiff || expDiff) {
+        applyStageExpansion(displayExpandRef.current);
+        layoutCards(displayPosRef.current, displayExpandRef.current);
+        layoutDirty = false;
+      }
+
       const elapsedSec = (now - (startTimeRef.current ?? now)) / 1000;
-      drawCanvases(elapsedSec, frameCounter, frameCounter <= 2);
+      if (visible && frameCounter % 2 === 0) {
+        drawCanvases(elapsedSec, frameCounter / 2, false);
+      }
 
       rafId = window.requestAnimationFrame(tick);
     };
@@ -684,6 +779,12 @@ export function ServiceVizCarousel({
     };
   }, [
     count,
+    playing,
+    visible,
+    reduced,
+    hasVideo,
+    safeActiveIndex,
+    fullscreenIndex,
     computeTargetExpand,
     applyStageExpansion,
     layoutCards,
@@ -751,15 +852,12 @@ export function ServiceVizCarousel({
     return null;
   }
 
-  const activeItem = items[safeActiveIndex] ?? items[0];
-
   return (
     <section
       className="service-viz-carousel"
       aria-label={t("teamScoreboard.serviceVizTitle")}
-      onKeyDown={handleKeyDown}
     >
-      <div className="service-viz-runway">
+      <div className="service-viz-runway" onKeyDown={handleKeyDown}>
         <div ref={anchorRef} className="service-viz-anchor">
           <div
             ref={stageRef}
@@ -801,6 +899,8 @@ export function ServiceVizCarousel({
             <div className="service-viz-track">
               {items.map((entry, idx) => {
                 const isFront = idx === safeActiveIndex;
+                const distance = Math.abs(shortestDelta(safeActiveIndex, idx, count));
+                const hiddenBehind = count > 2 && distance >= Math.min(count / 2, 2.5);
                 const slaText =
                   entry.value && entry.value.sla !== null
                     ? `${formatScore(entry.value.sla)}%`
@@ -825,7 +925,7 @@ export function ServiceVizCarousel({
                     className={`service-viz-card service-viz-card--${entry.statusStyle.key.toLowerCase()}${isFront ? " is-front" : ""}`}
                     style={cardStyle}
                     role="button"
-                    tabIndex={0}
+                    tabIndex={hiddenBehind ? -1 : 0}
                     aria-pressed={isFront}
                     aria-label={
                       isFront
@@ -861,14 +961,31 @@ export function ServiceVizCarousel({
                   >
                     <div className="service-viz-monitor">
                       <div className="service-viz-screen">
-                        <canvas
-                          ref={(el) => {
-                            canvasRefs.current[idx] = el;
-                          }}
-                          width={CANVAS_W}
-                          height={CANVAS_H}
-                          className="service-viz-canvas"
-                        />
+                        {entry.statusStyle.key === "CHECK_FAILED" ? (
+                          <CheckerFailed playing={isFront && !isFullscreen && playing} />
+                        ) : entry.src && entry.poster ? (
+                          isFront ? (
+                            <ServiceScene
+                              key={entry.src}
+                              src={entry.src}
+                              poster={entry.poster}
+                              playing={playing}
+                              loop={isFullscreen || count === 1}
+                              fullscreen={isFullscreen}
+                              fullscreenHost={fsHost}
+                              onEnded={() => stepBy(1)}
+                            />
+                          ) : <img loading="lazy" src={entry.poster} alt="" draggable={false} />
+                        ) : (
+                          <canvas
+                            ref={(el) => {
+                              canvasRefs.current[idx] = el;
+                            }}
+                            width={CANVAS_W}
+                            height={CANVAS_H}
+                            className="service-viz-canvas"
+                          />
+                        )}
                       </div>
 
                       <div className="service-viz-footer">
@@ -926,6 +1043,7 @@ export function ServiceVizCarousel({
 
       {fsItem && (
         <div
+          ref={dialogRef}
           className={`service-viz-fullscreen service-viz-fullscreen--${fsItem.statusStyle.key.toLowerCase()}`}
           data-controls-idle={controlsIdle ? "true" : "false"}
           role="dialog"
@@ -943,10 +1061,13 @@ export function ServiceVizCarousel({
             fsDragStartXRef.current = null;
           }}
         >
-          <canvas
-            ref={fsCanvasRef}
-            className="service-viz-fs-canvas"
-          />
+          {fsItem.src || fsItem.statusStyle.key === "CHECK_FAILED" ? (
+            <div className="service-viz-fs-slot" ref={fsHost}>
+              {fsItem.statusStyle.key === "CHECK_FAILED" && <CheckerFailed playing={playing} />}
+            </div>
+          ) : (
+            <canvas ref={fsCanvasRef} className="service-viz-fs-canvas" />
+          )}
 
           {teamName && (
             <div className="service-viz-team-banner service-viz-team-banner--fs">

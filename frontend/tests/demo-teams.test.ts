@@ -31,8 +31,8 @@ test("demo roster is synthetic and lets the generic avatar fallback render", () 
     return kind === "npc";
   });
 
-  assert.equal(teams.length, 21);
-  assert.equal(players.length, 20);
+  assert.equal(teams.length, 23);
+  assert.equal(players.length, 22);
   assert.equal(targets.length, 1);
   assert.equal(targets[0]?.name, "Demo Test Target");
   assert.equal(targets[0]?.id, demoUuid(900_001));
@@ -101,7 +101,7 @@ test("demo NPC checker cells have no score or captures", () => {
     return score === 0 && stolen === 0 && lost === 0;
   }), true);
   assert.equal(targetCells[1]?.checks, 100);
-  assert.equal(targetCells[1]?.status, 102);
+  assert.equal(targetCells[1]?.status, 103);
 });
 
 test("demo history includes every completed round with its seed captures", () => {

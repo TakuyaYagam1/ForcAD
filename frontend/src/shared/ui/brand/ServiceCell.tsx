@@ -145,10 +145,8 @@ export function ServiceCell({
     })).then(stopWatching);
     return stop;
   }, [motionEpoch, color, slaPoints, stolen, lost, mutedStatus]);
-  const wideValues =
-    (value?.score ?? 0) >= 10000 ||
-    (value?.stolen ?? 0) >= 1000 ||
-    (value?.lost ?? 0) >= 1000;
+  const wideFlags = (value?.stolen ?? 0) >= 1000 || (value?.lost ?? 0) >= 1000;
+  const wideValues = (value?.score ?? 0) >= 10000 || wideFlags;
   const cellLabel = t("service.ariaLabel", {
     name: teamName ? `${teamName}, ${name}` : name,
     description: meta?.description ?? t("service.waitingData"),
@@ -159,6 +157,7 @@ export function ServiceCell({
       type="button"
       ref={cellRef}
       data-status={meta?.code}
+      data-wide-flags={wideFlags || undefined}
       className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}`}
       style={meta && (mutedStatus ? {
         "--service-status-color": meta.color,

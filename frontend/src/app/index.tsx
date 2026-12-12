@@ -20,12 +20,17 @@ async function mountApp() {
   await i18nReady;
   applyBrandConfig();
   i18n.on("languageChanged", applyBrandMetadata);
+  let demoControls: React.ReactNode;
   if (DEMO_MODE) {
     const { installDemoData } = await import("./demo/install");
+    const { DemoControls } = await import("./demo/DemoControls");
     installDemoData();
+    demoControls = <DemoControls onDataChange={() => {
+      void queryClient.invalidateQueries();
+    }} />;
   }
 
-  const content = <App />;
+  const content = <App demoControls={demoControls} />;
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>

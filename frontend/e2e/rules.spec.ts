@@ -114,7 +114,7 @@ test("public rules stay available across phases and refresh live settings", asyn
 
   await page.clock.install();
   await page.addInitScript(() => {
-    localStorage.setItem("forcad-language", "en");
+    localStorage.setItem("forcad-language", "ru");
   });
   await page.route("**/api/v1/rules**", async (route) => {
     await route.fulfill({
@@ -128,7 +128,7 @@ test("public rules stay available across phases and refresh live settings", asyn
     name: "Game rules",
     exact: true,
   })).toBeVisible();
-  await expect(page.locator(".header-brand").getByRole("link", {
+  await expect(page.locator(".site-header").getByRole("link", {
     name: "Rules",
     exact: true,
   })).toHaveAttribute("aria-current", "page");
@@ -242,30 +242,20 @@ test("public rules stay available across phases and refresh live settings", asyn
   })).toBeVisible();
   await expect(page.getByText(/10 points without inflation or 70\.71 with inflation/)).toBeVisible();
 
-  await page.getByRole("button", {
-    name: "Русский",
-    exact: true,
-  }).click();
-  await expect(page.getByRole("heading", {
-    name: "Правила игры",
-    exact: true,
-  })).toBeVisible();
-  await expect(page.getByRole("region", {
-    name: "Лимиты API",
-  }).getByText(/150 запросов\/с, всплеск до 60/)).toBeVisible();
-  await expect(page.getByText("gain = price", {
-    exact: true,
-  })).toBeVisible();
-  await expect(page.getByText(/10 очков без инфляции или 70,71 с инфляцией/)).toBeVisible();
-
   await page.setViewportSize({
     width: 390,
     height: 844,
   });
-  await expect(page.getByRole("button", {
-    name: "Русский",
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", {
+    name: "Game rules",
     exact: true,
   })).toBeInViewport();
+  await expect(limits.getByText(/150 requests\/s, burst 60/)).toBeVisible();
+  await expect(page.getByText("gain = price", {
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByText(/10 points without inflation or 70\.71 with inflation/)).toBeVisible();
   expect(await page.evaluate(() => {
     return document.documentElement.scrollWidth <= window.innerWidth;
   })).toBe(true);

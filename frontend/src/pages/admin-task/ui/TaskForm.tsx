@@ -145,7 +145,7 @@ export function TaskForm({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3 md:col-span-2">
+          <div className="grid grid-cols-1 items-end gap-3 min-[360px]:grid-cols-3 md:col-span-2">
             <TaskNumberField
               field="gets"
               label={t("task.getChecks")}
@@ -208,7 +208,7 @@ export function TaskForm({
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 md:col-span-2">
+          <div className="grid grid-cols-1 items-end gap-3 min-[360px]:grid-cols-3 md:col-span-2">
             <TaskNumberField
               field="checker_timeout"
               label={t("task.timeout")}

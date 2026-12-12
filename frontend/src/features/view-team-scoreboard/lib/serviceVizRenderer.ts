@@ -20,6 +20,8 @@ const C = {
   slateHi: "#98A4CC",
 } as const;
 
+export const CHECKER_FAILED_LABEL = "CHECKER FAILED";
+
 export type VizStatusKey = "UP" | "CORRUPT" | "MUMBLE" | "DOWN" | "CHECK_FAILED" | "UNKNOWN";
 
 export interface ServiceVizStyle {
@@ -39,7 +41,7 @@ export function resolveVizStatus(code?: number | null): ServiceVizStyle {
       key: "DOWN",
       label: meta?.label ?? "DOWN",
       bg: C.red,
-      fg: "#FFFFFF",
+      fg: C.night,
       accent: C.redHi,
       glow: C.red,
     };
@@ -61,7 +63,7 @@ export function resolveVizStatus(code?: number | null): ServiceVizStyle {
       key: "MUMBLE",
       label: meta?.label ?? "MUMBLE",
       bg: C.peri,
-      fg: "#FFFFFF",
+      fg: C.night,
       accent: "#A5B4FC",
       glow: C.peri,
     };
@@ -70,7 +72,7 @@ export function resolveVizStatus(code?: number | null): ServiceVizStyle {
   if (code === 110) {
     return {
       key: "CHECK_FAILED",
-      label: meta?.label ?? "CHECK FAILED",
+      label: CHECKER_FAILED_LABEL,
       bg: C.slate,
       fg: C.light,
       accent: C.slateHi,
@@ -719,7 +721,7 @@ export function renderServiceVizFrame(
       ctx.restore();
     }
 
-    const stampText = isDown ? "SERVICE DOWN" : "CHECK FAILED";
+    const stampText = isDown ? "SERVICE DOWN" : CHECKER_FAILED_LABEL;
     const bw = 264 * unit;
     const bh = 56 * unit;
     const bx = cx - bw / 2;

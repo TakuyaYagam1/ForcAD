@@ -207,6 +207,14 @@ server {
         return 404;
     }
 
+    # The build fingerprints each scene and poster. Never return the SPA for missing media.
+    location ~ ^/assets/(id|rescue|skills|storm|health)_(ok|mumble|corrupt|down)-[A-Za-z0-9_-]+\.(mp4|webp)$ {
+        root /var/www/front;
+        try_files $uri =404;
+        include /etc/nginx/frontend_security_headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
     location / {
         include /etc/nginx/frontend_security_headers.conf;
         gzip on;

@@ -10,6 +10,32 @@ test("demo pins one first blood for each service", async ({ page }) => {
     height: 980,
   });
   await page.goto("/live?demo=1");
+  const recent = page.getByRole("region", {
+    name: "Recent competition events",
+  });
+  await expect(recent).toBeVisible();
+  await expect(recent.locator(".event-item").filter({
+    hasText: "Bahrain",
+  }).filter({
+    hasText: "Saudi Arabia",
+  }).filter({
+    hasText: "Vault",
+  })).toHaveCount(1);
+  await expect(recent.locator(".event-item").filter({
+    hasText: "Russia",
+  }).filter({
+    hasText: "Germany",
+  }).filter({
+    hasText: "Mail",
+  })).toHaveCount(1);
+
+  await expect(recent.locator(".event-first-blood-icon")).toHaveCount(5);
+  const filter = page.getByRole("button", {
+    name: "First Blood only 5",
+  });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(recent).toHaveCount(0);
   const pinned = page.getByRole("region", {
     name: "First Blood",
   });
@@ -20,48 +46,29 @@ test("demo pins one first blood for each service", async ({ page }) => {
     })).toHaveCount(1);
   }
   const capture = pinned.locator(".event-item").filter({
-    hasText: "Blue Circuit",
+    hasText: "Bahrain",
   }).filter({
-    hasText: "Byteforge",
+    hasText: "Saudi Arabia",
   }).filter({
     hasText: "Vault",
   });
   await expect(capture).toHaveCount(1);
   const mailCapture = pinned.locator(".event-item").filter({
-    hasText: "Data Harbor",
+    hasText: "Russia",
   }).filter({
-    hasText: "Vector Team",
+    hasText: "Germany",
   }).filter({
     hasText: "Mail",
   });
   await expect(mailCapture).toHaveCount(1);
 
   const marketCapture = pinned.locator(".event-item").filter({
-    hasText: "Signal Works Security Research Group",
+    hasText: "Qatar",
   }).filter({
     hasText: "Market",
   });
   await expect(marketCapture).toContainText(/credited in round 127/i);
   await expect(marketCapture).not.toContainText(/credited in round 128/i);
-
-  const recent = page.getByRole("region", {
-    name: "Recent competition events",
-  });
-  await expect(recent).toBeVisible();
-  await expect(recent.locator(".event-item").filter({
-    hasText: "Blue Circuit",
-  }).filter({
-    hasText: "Byteforge",
-  }).filter({
-    hasText: "Vault",
-  })).toHaveCount(0);
-  await expect(recent.locator(".event-item").filter({
-    hasText: "Data Harbor",
-  }).filter({
-    hasText: "Vector Team",
-  }).filter({
-    hasText: "Mail",
-  })).toHaveCount(0);
 
   await page.getByRole("searchbox", {
     name: "Find events by team or service",
@@ -77,7 +84,7 @@ test("demo pins one first blood for each service", async ({ page }) => {
   await expect(marker).toBeVisible();
   await expect(winningService).toHaveAttribute("aria-label", /First Blood/);
   const plainService = page.getByRole("button", {
-    name: /Byteforge · Vault/,
+    name: /Saudi Arabia, Vault/,
   });
   const mailWinningService = page.locator(
     '[data-team-id="0199f7c0-0000-7000-8000-000000000007"] .service-column',

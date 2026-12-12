@@ -427,11 +427,22 @@ test("the public standings leave room for full fractional service scores", async
       overflow: 0,
       lines: 1,
     }));
-    const [metrics, badge] = await Promise.all([
-      firstBloodCell.locator(".service-metrics").boundingBox(),
-      firstBloodCell.locator(".service-first-blood").boundingBox(),
-    ]);
-    expect(metrics!.x + metrics!.width).toBeLessThanOrEqual(badge!.x);
+    const overlaps = await firstBloodCell.evaluate((cell) => {
+      const badge = cell.querySelector(".service-first-blood")?.getBoundingClientRect();
+      if (!badge) {
+        return -1;
+      }
+
+      const items = [...cell.querySelectorAll(".service-metric > span, .service-metric > strong")];
+      return items.filter((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].some(
+          (r) => r.left < badge.right - 1 && r.right > badge.left + 1 && r.top < badge.bottom - 1 && r.bottom > badge.top + 1,
+        );
+      }).length;
+    });
+    expect(overlaps, `First blood overlap at ${width}px`).toBe(0);
     if (width > 390) {
       const countryWidth = (await row.locator(".team-column").boundingBox())!.width;
       expect(countryWidth).toBeLessThanOrEqual(220);

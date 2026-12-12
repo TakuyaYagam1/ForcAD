@@ -220,6 +220,8 @@ const demoTeamNames = [
   "Poland",
   "Sweden",
   "China",
+  "Jordan",
+  "Brazil",
 ];
 
 export function createDemoTeams(): TeamDraft[] {
@@ -286,12 +288,12 @@ export function createDemoTeamTasks(
         task_id: taskId,
         score: isNpc ? 0 : Math.max(
           0,
-          4800 - index * 350 - column * 90 + (captures?.scoreDelta ?? 0),
+          4800 - index * 205 - column * 75 + (captures?.scoreDelta ?? 0),
         ),
-        stolen: isNpc ? 0 : Math.max(0, 16 - index + column + (captures?.stolen ?? 0)),
+        stolen: isNpc ? 0 : Math.max(0, 22 - index + column + (captures?.stolen ?? 0)),
         lost: isNpc ? 0 : index + column + (captures?.lost ?? 0),
         checks: 100,
-        checks_passed: 100 - index - column,
+        checks_passed: Math.max(55, 100 - index - column),
         status,
         message: null,
       }

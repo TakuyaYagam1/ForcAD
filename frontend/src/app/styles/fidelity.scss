@@ -997,8 +997,10 @@ body {
     justify-content: end;
     gap: 2px 5px;
   }
-  .header-round {
+  .header-round-group {
     grid-column: 1 / -1;
+  }
+  .header-round {
     margin: 0;
     font-size: 13px;
     line-height: 1.2;

@@ -14,25 +14,20 @@
 }
 
 .teams-page .teams-test-target {
-  margin: 16px 0 28px;
+  margin: 12px 0 16px;
+  color: var(--gcc-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
-.teams-page .teams-test-target .section-heading {
-  display: block;
-  margin: 0 0 8px;
+.teams-page .teams-test-target h2 {
+  margin: 0 0 2px;
+  color: var(--brand-primary);
+  font: 600 0.875rem/1.4 var(--font-mono);
 }
 
-.teams-page .teams-test-target .section-heading p {
-  margin: 4px 0 0;
-}
-
-.teams-page .teams-test-target .teams-grid {
-  grid-template-columns: minmax(0, 1fr);
-  margin-top: 0;
-}
-
-.teams-page .teams-test-target .team-card {
-  max-width: 420px;
+.teams-page .teams-test-target p {
+  margin: 0;
 }
 
 .teams-page .teams-leaders {

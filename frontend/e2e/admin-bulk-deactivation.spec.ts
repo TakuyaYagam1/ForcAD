@@ -71,8 +71,8 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
     : await readAdminCredentials();
   const postedBatches: string[][] = [];
   const demo = env.FORCAD_E2E_DEMO === "1";
-  const firstName = demo ? "Northstar" : "Batch Alpha";
-  const secondName = demo ? "Byteforge" : "Batch Bravo";
+  const firstName = demo ? "United Arab Emirates" : "Batch Alpha";
+  const secondName = demo ? "Saudi Arabia" : "Batch Bravo";
   const serviceName = demo ? "Vault" : "Batch Service";
   let scoreboardRefreshes = 0;
 
@@ -152,7 +152,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
     }
 
     const selectionControls = page.getByRole("group", {
-      name: "Массовые действия"
+      name: "Batch actions"
     });
     await alphaRow.getByRole("checkbox").click();
     await expect(selectionControls.getByRole("button", {
@@ -165,7 +165,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
     });
     await expect(serviceRow.getByRole("checkbox")).not.toBeChecked();
     await expect(selectionControls.getByRole("button", {
-      name: /^Отключить выбранные/
+      name: /^Disable selected/
     })).toBeDisabled();
 
     await page.goto("/admin/teams");
@@ -177,7 +177,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
       await bravoRow.getByRole("checkbox").click();
     } else {
       await selectionControls.getByRole("checkbox", {
-        name: /^Выбрать активных/
+        name: /^Select active/
       }).click();
     }
 
@@ -203,7 +203,7 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
     }
 
     const notice = page.getByTestId("admin-notification");
-    await expect(notice).toHaveText("Отключено команд: 2.");
+    await expect(notice).toHaveText("Disabled teams: 2.");
     await page.clock.fastForward(5_100);
     await expect(notice).toHaveCount(0);
     await expect(alphaRow.getByRole("checkbox")).not.toBeChecked();
@@ -212,13 +212,13 @@ test("admin explicitly confirms one batch request and keeps disabled teams edita
       name: firstName
     })).toBeVisible();
     await expect(selectionControls.getByRole("button", {
-      name: /^Отключить выбранные/
+      name: /^Disable selected/
     })).toBeDisabled();
     if (demo) {
       await page.goto("/admin/services");
       await serviceRow.getByRole("checkbox").click();
       await selectionControls.getByRole("button", {
-        name: /^Отключить выбранные/
+        name: /^Disable selected/
       }).click();
       await page.getByRole("dialog").getByRole("button", {
         name: /1/

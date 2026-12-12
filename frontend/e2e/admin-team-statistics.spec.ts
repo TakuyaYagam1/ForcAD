@@ -24,11 +24,14 @@ test("team statistics keep the team filter across tabs and use the full panel he
     exact: true
   }).click();
   await page.getByRole("button", {
-    name: /Northstar · Vault/,
+    name: /United Arab Emirates, Vault/,
   }).click();
-  const gameHistory = page.getByRole("dialog", {
-    name: "Northstar · Vault",
-  }).getByRole("table", {
+  const dialog = page.getByRole("dialog", {
+    name: "Vault",
+    exact: true,
+  });
+  await expect(dialog.locator(".service-dialog-team")).toHaveText("United Arab Emirates");
+  const gameHistory = dialog.getByRole("table", {
     name: "Checker history",
   });
   await expect(gameHistory.getByRole("row").nth(1)).toBeVisible();
@@ -61,10 +64,10 @@ test("team statistics keep the team filter across tabs and use the full panel he
   await expect(statistics).toHaveAttribute("aria-selected", "true");
   await expect(team).toHaveValue("");
   await expect(metrics.getByRole("row", {
-    name: /Northstar.*Vault.*%/
+    name: /United Arab Emirates.*Vault.*%/
   })).toBeVisible();
   await expect(metrics.getByRole("row", {
-    name: /Byteforge.*Vault.*%/
+    name: /Saudi Arabia.*Vault.*%/
   })).toBeVisible();
 
   await page.getByRole("tab", {
@@ -74,29 +77,29 @@ test("team statistics keep the team filter across tabs and use the full panel he
   const events = page.getByRole("region", {
     name: "Recent events"
   }).getByRole("listitem");
-  const northstar = page.getByRole("link", {
-    name: "Northstar",
+  const emirates = page.getByRole("link", {
+    name: "United Arab Emirates",
     exact: true
   });
   await expect(events.filter({
-    has: northstar
+    has: emirates
   }).first()).toBeVisible();
   await expect(events.filter({
-    hasNot: northstar
+    hasNot: emirates
   }).first()).toBeVisible();
   await team.selectOption({
-    label: "Northstar"
+    label: "United Arab Emirates"
   });
   await expect(events.filter({
-    has: northstar
+    has: emirates
   }).first()).toBeVisible();
   await expect(events.filter({
-    hasNot: northstar
+    hasNot: emirates
   })).toHaveCount(0);
 
   await statistics.click();
   await expect(metrics.getByRole("row", {
-    name: /Byteforge/
+    name: /Saudi Arabia/
   })).toHaveCount(0);
   const history = page.getByRole("region", {
     name: "Completed rounds"

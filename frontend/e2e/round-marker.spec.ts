@@ -91,7 +91,7 @@ async function markerX(page: Page) {
 }
 
 test("the fill and marker share the same position throughout the round and after resizing", async ({ page }) => {
-  await page.goto("/rules");
+  await page.goto("/rules?demo=1");
   const fill = page.locator(".header-progress .round-track-progress");
   await expect(fill.locator(".round-head")).toBeVisible();
   await expect(page.locator(".header-progress .round-tick")).toHaveCount(0);
@@ -138,7 +138,7 @@ test("the public round timer keeps ticking across sections and team profiles", a
   await expect(page).toHaveURL(/\/team\/[^/]+$/);
   await expect(progress).toBeInViewport();
 
-  for (const name of ["Правила", "События", "Скорборд", "Команды"]) {
+  for (const name of ["Rules", "Events", "Scoreboard", "Teams"]) {
     const link = header.getByRole("link", {
       name,
       exact: true,
@@ -166,7 +166,7 @@ test("the round marker follows time from entry and reload", async ({ page }) => 
   await expect(time).not.toHaveText(await time.innerText());
 
   await page.locator(".demo-panel").getByRole("button", {
-    name: "До старта",
+    name: "Before start",
     exact: true,
   }).click();
   await expect(page.locator(".header-progress .round-head")).toHaveCount(0);
@@ -209,7 +209,7 @@ test("the marker resets at a round boundary and pauses, resumes, and reduces mot
 
   const beforeRound = await markerX(page);
   await page.locator(".demo-panel").getByRole("button", {
-    name: "Новое событие",
+    name: "New event",
     exact: true,
   }).click();
   await expect.poll(() => {
@@ -224,13 +224,13 @@ test("the marker resets at a round boundary and pauses, resumes, and reduces mot
     password: "demo",
   });
   const pause = page.getByRole("button", {
-    name: "Приостановить",
+    name: "Pause",
     exact: true,
   });
   await expect(pause).toBeVisible();
   await pause.click();
   await expect(page.getByRole("button", {
-    name: "Продолжить",
+    name: "Resume",
     exact: true,
   })).toBeVisible();
   const pausedX = await markerX(page);
@@ -238,7 +238,7 @@ test("the marker resets at a round boundary and pauses, resumes, and reduces mot
   expect(await markerX(page)).toBe(pausedX);
 
   await page.getByRole("button", {
-    name: "Продолжить",
+    name: "Resume",
     exact: true,
   }).click();
   const resumedX = await markerX(page);

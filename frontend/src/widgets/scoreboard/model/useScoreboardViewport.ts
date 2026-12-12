@@ -110,13 +110,14 @@ export function useScoreboardViewport(
           scroll.offsetHeight - scroll.clientHeight - verticalChrome(scroll),
         )
         : 0;
-      // Keep twenty rows in the viewport; additional teams scroll in the table.
+      // Keep up to twenty-two rows in the viewport (and scale smoothly when fewer teams attend);
+      // additional teams beyond twenty-two scroll in the table.
       // Very short windows retain scrolling instead of shrinking text further.
       if (rows?.length && teamCount > 0) {
         const rowHeight = `${Math.max(
-          24,
+          22,
           (Math.floor(available) - (head?.offsetHeight ?? 0) - scrollbar) /
-            Math.min(20, Math.max(teamCount, rows.length)),
+            Math.min(22, Math.max(teamCount, rows.length)),
         )}px`;
         if (page.style.getPropertyValue("--scoreboard-row-height") !== rowHeight) {
           page.style.setProperty("--scoreboard-row-height", rowHeight);

@@ -1,21 +1,7 @@
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { useTranslation } from "react-i18next";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { roundTimerSeconds } from "../model/roundTimer";
-
-function activeRoundElapsedMilliseconds(
-  atMs: number,
-  startMs: number,
-  roundTime: number,
-  currentRoundStart: number | null,
-  pausedSeconds: number,
-): number {
-  const legacyRoundOffsetMs = currentRoundStart ? 0 : roundTime * 1000;
-  return Math.max(
-    0,
-    atMs - startMs - legacyRoundOffsetMs - pausedSeconds * 1000,
-  );
-}
+import { useLayoutEffect, useRef, useState } from "react";
+import { roundPosition } from "../model/roundTimer";
 
 export function StatusesBar() {
   const { t } = useTranslation("public");
@@ -49,16 +35,6 @@ export function StatusesBar() {
     return Date.now()
   });
   const progressRef = useRef<HTMLSpanElement>(null);
-  const tickProgress = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      tickProgress.current?.();
-    }, 1000);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
   const startMs = timerStart
     ? timerStart < 10_000_000_000
       ? timerStart * 1000
@@ -70,35 +46,26 @@ export function StatusesBar() {
     phase === "waiting" ||
     phase === "finished" ||
     startMs === null ||
-    roundTime === null ||
+    !roundTime ||
     !displayRound
       ? null
-      : activeRoundElapsedMilliseconds(
+      : roundPosition(
         effectiveNow,
         startMs,
         roundTime,
-        currentRoundStart,
+        currentRoundStart !== null,
         pausedSeconds,
       );
-  const elapsed =
-    elapsedMilliseconds === null
-      ? null
-      : Math.floor(elapsedMilliseconds / 1000);
-  const timerSeconds =
-    elapsed === null || !roundTime
-      ? null
-      : roundTimerSeconds(elapsed, roundTime);
-  const progress =
-    elapsedMilliseconds === null || !roundTime || !displayRound
-      ? 0
-      : (roundTimerSeconds(elapsedMilliseconds / 1000, roundTime) / roundTime) * 100;
+  const timerSeconds = elapsedMilliseconds === null ? null : Math.floor(elapsedMilliseconds / 1000);
+  const progress = elapsedMilliseconds !== null && roundTime
+    ? elapsedMilliseconds / (roundTime * 1000) * 100 : 0;
   const time =
     timerSeconds === null
       ? "-:-"
       : `${String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:${String(timerSeconds % 60).padStart(2, "0")}`;
   const waitingForResults =
     phase === "running" &&
-    (roundWaiting || (elapsed !== null && roundTime !== null && elapsed >= roundTime));
+    (roundWaiting || (timerSeconds !== null && roundTime !== null && timerSeconds >= roundTime));
   useLayoutEffect(() => {
     const progressElement = progressRef.current;
     if (
@@ -126,40 +93,33 @@ export function StatusesBar() {
     }], timing);
 
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
     const synchronize = () => {
+      window.clearTimeout(timer);
       const atMs = phase === "paused" && pausedAt ? pausedAt * 1000 : Date.now();
-      const positionMs = Math.min(
-        activeRoundElapsedMilliseconds(
-          atMs,
-          startMs,
-          roundTime,
-          currentRoundStart,
-          pausedSeconds,
-        ),
-        durationMs,
-      );
+      const positionMs = roundPosition(atMs, startMs, roundTime, currentRoundStart !== null, pausedSeconds);
+      setNow(atMs);
       animation.currentTime = positionMs;
-      if (phase === "paused" || motionPreference.matches || positionMs >= durationMs) {
+      if (phase === "paused" || motionPreference.matches || positionMs >= durationMs || document.hidden) {
         animation.pause();
       } else {
         animation.play();
       }
-    };
-    tickProgress.current = synchronize;
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        synchronize();
+
+      // Tick on the next round second, independent of when this page was opened.
+      if (!document.hidden && phase === "running" && positionMs < durationMs) {
+        timer = window.setTimeout(synchronize, Math.ceil(1000 - positionMs % 1000));
       }
     };
 
     synchronize();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", synchronize);
     motionPreference.addEventListener("change", synchronize);
     return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", synchronize);
       motionPreference.removeEventListener("change", synchronize);
       animation.cancel();
-      tickProgress.current = null;
+      window.clearTimeout(timer);
     };
   }, [
     currentRoundStart,

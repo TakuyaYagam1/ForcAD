@@ -23,6 +23,9 @@ const LiveScoreboardPage = lazy(() => {
       }
     })
 });
+const LiveScreenPage = lazy(() => import("@/pages/live-screen/ui/LiveScreenPage").then(({ LiveScreenPage }) => ({
+  default: LiveScreenPage,
+})));
 const TeamScoreboardPage = lazy(() => {
   return import("@/pages/team-scoreboard/ui/TeamScoreboardPage")
     .then(({ TeamScoreboardPage }) => {
@@ -151,13 +154,14 @@ class RouteErrorBoundary extends Component<
   }
 }
 
-function RouteContent({ standalone = false }: {
+function RouteContent({ standalone = false, preserveSearch = false }: {
   standalone?: boolean;
+  preserveSearch?: boolean;
 }) {
-  const { key } = useLocation();
+  const { key, pathname } = useLocation();
 
   return (
-    <RouteErrorBoundary key={key} standalone={standalone}>
+    <RouteErrorBoundary key={preserveSearch ? pathname : key} standalone={standalone}>
       <Suspense fallback={<RouteFallback standalone={standalone} />}>
         <Outlet />
       </Suspense>
@@ -184,6 +188,9 @@ function AppRoutes({ demoControls }: AppProps) {
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/team/:teamId" element={<TeamScoreboardPage />} />
         <Route path="/rules" element={<RulesPage />} />
+      </Route>
+      <Route element={<RouteContent standalone preserveSearch />}>
+        <Route path="/live/screen/:screenId?" element={<LiveScreenPage />} />
       </Route>
       <Route element={<RouteContent standalone />}>
         <Route path="/admin/login" element={<AdminLoginPage />} />

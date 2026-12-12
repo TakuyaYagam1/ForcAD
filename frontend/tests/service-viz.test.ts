@@ -14,6 +14,7 @@ test("the service visualization distinguishes missing and unsupported statuses f
 
   assert.equal(resolveVizStatus(101).key, "UP");
   assert.equal(resolveVizStatus(110).key, "CHECK_FAILED");
+  assert.equal(resolveVizStatus(110).label, "CHECKER FAILED");
 });
 
 test("the monitor renders the current API service name beyond the built-in mesh count", () => {

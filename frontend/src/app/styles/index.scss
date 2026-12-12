@@ -185,6 +185,36 @@
   transition: color 0.2s;
   font-size: 14px;
 }
+.header-round-group {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 4px;
+}
+.header-round-group:has(.header-live-screen) .header-round {
+  margin: 0;
+}
+.header-live-screen {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: #aeb8c6;
+}
+.header-live-screen svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+.header-live-screen:hover {
+  color: var(--ivory);
+  background: rgb(255 255 255 / 5%);
+}
+.header-live-screen:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
 .main-nav a.main-nav__scoreboard {
   color: var(--ivory);
   font-size: 16px;
@@ -1436,8 +1466,8 @@
   min-width: 7.5rem;
 }
 .checker-round-list thead th:nth-child(2) {
-  width: 10.5rem;
-  min-width: 10.5rem;
+  width: 11rem;
+  min-width: 11rem;
 }
 .checker-round-list .checker-round-metric {
   width: 4.5rem;

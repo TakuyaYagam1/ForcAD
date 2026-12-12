@@ -135,14 +135,14 @@ test("running game saves round duration and limit while other settings stay lock
     await openSettings(page);
     await expect(page.getByTestId("game-settings-rounds")).toBeEnabled();
     await expect(page.getByTestId("game-settings-round-time")).toBeEnabled();
-    await expect(page.getByLabel("Срок жизни флага, раундов")).toBeDisabled();
+    await expect(page.getByLabel("Flag lifetime, rounds")).toBeDisabled();
     await expect(page.getByTestId("game-settings-mode")).toBeDisabled();
     await expect(page.getByTestId("game-settings-start-time")).toBeDisabled();
 
     await page.getByTestId("game-settings-rounds").fill("360");
     await page.getByTestId("game-settings-round-time").fill("90");
     await page.getByTestId("game-settings-submit").click();
-    await expect(page.getByTestId("admin-notification")).toContainText("Настройки сохранены.");
+    await expect(page.getByTestId("admin-notification")).toContainText("Settings saved.");
     if (env.FORCAD_E2E_DEMO === "1") {
       await expect(page.getByTestId("game-settings-rounds")).toHaveValue("360");
       await page.getByTestId("game-settings-cancel").click();
@@ -152,7 +152,7 @@ test("running game saves round duration and limit while other settings stay lock
       await page.getByTestId("game-settings-cancel").click();
       await expect.poll(timerDuration).toBe(120_000);
       await page.locator(".demo-panel").getByRole("button", {
-        name: "Новое событие"
+        name: "New event"
       }).click();
       await expect.poll(timerDuration).toBe(90_000);
     } else {
@@ -198,7 +198,7 @@ test("invalid settings and finished round limits never issue an update", async (
     await loginAsAdmin(page, credentials);
     if (env.FORCAD_E2E_DEMO === "1") {
       await page.locator(".demo-panel").getByRole("button", {
-        name: "До старта"
+        name: "Before start"
       }).click();
     } else {
       await page.route("**/api/v1/admin/game/config/", async (route) => {
@@ -230,16 +230,16 @@ test("invalid settings and finished round limits never issue an update", async (
     await page.getByTestId("game-settings-cancel").click();
     if (env.FORCAD_E2E_DEMO === "1") {
       await page.getByRole("button", {
-        name: "Начать финал"
+        name: "Start final game"
       }).first().click();
       await page.getByRole("dialog").getByRole("button", {
-        name: "Начать финал"
+        name: "Start final game"
       }).click();
       await page.getByRole("button", {
-        name: "Завершить игру"
+        name: "End game"
       }).first().click();
       await page.getByRole("dialog").getByRole("button", {
-        name: "Завершить игру"
+        name: "End game"
       }).click();
     } else {
       settings.runtime.phase = "finished";

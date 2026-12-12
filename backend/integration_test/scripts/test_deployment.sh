@@ -425,7 +425,8 @@ elif (( run_gcc_e2e )); then
         ./node_modules/.bin/playwright test --reporter=line --output=/artifacts/test-results \
         e2e/gcc-configuration.spec.ts e2e/gcc-admin-configuration.spec.ts \
         e2e/i18n.spec.ts e2e/public-pages.spec.ts e2e/route-loading.spec.ts \
-        e2e/event-reconnect.spec.ts e2e/live-scoreboard.spec.ts e2e/service-viz-inventory.spec.ts
+        e2e/event-reconnect.spec.ts e2e/live-scoreboard.spec.ts e2e/live-screens.spec.ts \
+        e2e/service-viz-inventory.spec.ts
 elif (( run_e2e )); then
     "${compose[@]}" --profile e2e run --rm --no-deps e2e
 fi

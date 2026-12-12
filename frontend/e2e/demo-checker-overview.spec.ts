@@ -8,37 +8,37 @@ test("demo checker overview drills down to a published snapshot without inventin
     password: "demo",
   });
   await page.getByRole("navigation", {
-    name: "Разделы админки",
+    name: "Admin sections",
   }).getByRole("link", {
-    name: "Сервисы",
+    name: "Services",
   }).click();
 
   const panel = page.getByRole("region", {
-    name: "Чекеры",
+    name: "Checkers",
   });
   const teamSelect = panel.getByRole("combobox", {
-    name: "Команда / сервер",
+    name: "Team / server",
   });
   await teamSelect.selectOption({
-    label: "Все команды",
+    label: "All teams",
   });
   await panel.getByRole("combobox", {
-    name: "Сервис",
+    name: "Service",
   }).selectOption({
     label: "Vault",
   });
 
-  const northstar = panel.getByRole("row", {
-    name: /Northstar/,
+  const emirates = panel.getByRole("row", {
+    name: /United Arab Emirates/,
   });
-  await northstar.getByRole("button", {
+  await emirates.getByRole("button", {
     name: /128/,
   }).click();
-  await expect(teamSelect.locator("option:checked")).toContainText("Northstar");
+  await expect(teamSelect.locator("option:checked")).toContainText("United Arab Emirates");
   await expect(panel.getByRole("spinbutton", {
-    name: "Раунд для просмотра",
+    name: "Round to inspect",
   })).toHaveValue("128");
-  await expect(panel).toContainText("Данных о запуске чекера нет.");
+  await expect(panel).toContainText("Published round status only. No checker execution data is available.");
   await expect(panel.getByText("101 UP", {
     exact: true,
   })).toBeVisible();

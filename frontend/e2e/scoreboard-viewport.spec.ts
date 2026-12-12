@@ -28,7 +28,7 @@ test("a long team name fits beside score and five services on the public board",
   });
   await page.goto("/?demo=1");
   const row = page.locator(".scoreboard-reveal tbody tr").filter({
-    hasText: "Signal Works Security Research Group",
+    hasText: "United Arab Emirates",
   });
   await expect(row.locator(".service-column")).toHaveCount(5);
   const name = row.locator(".team-name");
@@ -54,7 +54,7 @@ test("scoreboard rows slide into new ranks and respect reduced motion", async ({
   });
   await page.goto("/?demo=1");
   const rows = page.locator(".scoreboard-table tbody tr");
-  await expect(rows).toHaveCount(20);
+  await expect(rows).toHaveCount(22);
   const controls = page.locator(".scoreboard-toolbar .demo-panel");
   const legend = page.locator(".scoreboard-toolbar .status-legend");
   await expect(controls).toBeVisible();
@@ -84,7 +84,7 @@ test("scoreboard rows slide into new ranks and respect reduced motion", async ({
     });
   };
   const shuffle = page.getByRole("button", {
-    name: "Сменить места",
+    name: "Shuffle ranks",
     exact: true,
   });
   const initial = await readRows();
@@ -138,21 +138,22 @@ test("scoreboard rows slide into new ranks and respect reduced motion", async ({
   })).toBe(true);
 
   await page.getByRole("button", {
-    name: /^Northstar · Mail:/,
+    name: /^United Arab Emirates, Mail:/,
   }).click();
   const latest = page.getByRole("dialog").locator(".checker-round-entry").first();
   await expect(latest.getByRole("rowheader")).toHaveText(round);
   await expect(latest.locator(".checker-round-metric")).toHaveText(["0", "0", "0", "0"]);
 });
 
-test("scoreboard shows ten and twenty teams before internal scrolling", async ({ browser }) => {
+test("scoreboard shows ten and twenty-two teams before internal scrolling", async ({ browser }) => {
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   await page.setViewportSize({
     width: 1536,
     height: 880
   });
-  let teamCount = 20;
+  const longTeamName = "Signal Works Security Research Group";
+  let teamCount = 22;
 
   try {
     await page.route("**/api/v1/client/scoreboard/", async (route) => {
@@ -165,7 +166,7 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
         return {
           ...template,
           id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
-          name: `Team ${index + 1}`,
+          name: index === 0 ? longTeamName : `Team ${index + 1}`,
           ip: `10.183.${index + 101}.2`,
         }
       });
@@ -189,11 +190,21 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
     });
     const stream = await observePublicStream(page);
     stream.suppressInits(true);
+    stream.suppressUpdates(true);
     await page.goto("/");
 
     const rows = page.locator(".scoreboard-reveal tbody tr");
     const scroll = page.locator(".scoreboard-reveal .table-scroll");
-    await expect(rows).toHaveCount(20);
+    await expect(rows).toHaveCount(22);
+    await expect(page.locator(".demo-panel")).toHaveCount(0);
+    const longName = rows.getByText(longTeamName, {
+      exact: true,
+    });
+    await expect.poll(() => {
+      return longName.evaluate((label) => {
+        return label.scrollWidth - label.clientWidth
+      })
+    }).toBeLessThanOrEqual(1);
     await expect.poll(async () => {
       return page.locator(".scoreboard-page").evaluate((element) => {
         return (element as HTMLElement).style.getPropertyValue("--scoreboard-row-height")
@@ -288,7 +299,7 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
       height: 980
     });
     const fp = page.locator(".scoreboard-reveal .service-cell--wide-values").first().locator(".service-metric").nth(1).locator("strong");
-    await expect(fp).toHaveText(/112\s500/);
+    await expect(fp).toHaveText("112,500");
     await expect.poll(async () => {
       return fp.evaluate((element) => {
         return element.scrollWidth - element.clientWidth
@@ -306,9 +317,9 @@ test("scoreboard shows ten and twenty teams before internal scrolling", async ({
     expect(inactive).not.toBeNull();
     expect(Math.abs(active!.x - inactive!.x)).toBeLessThanOrEqual(1);
 
-    teamCount = 21;
+    teamCount = 23;
     await page.reload();
-    await expect(rows).toHaveCount(21);
+    await expect(rows).toHaveCount(23);
     expect(await scroll.evaluate((element) => {
       return element.scrollHeight - element.clientHeight
     })).toBeGreaterThan(1);
@@ -321,7 +332,7 @@ test("large flag counts fit inside narrow desktop service cells without an unkno
   const context = await createE2EContext(browser);
   const page = await context.newPage();
   await page.setViewportSize({
-    width: 911,
+    width: 1190,
     height: 980
   });
 
@@ -349,30 +360,38 @@ test("large flag counts fit inside narrow desktop service cells without an unkno
     });
     const stream = await observePublicStream(page);
     stream.suppressInits(true);
+    stream.suppressUpdates(true);
     await page.goto("/");
 
     const cell = page.locator(".scoreboard-reveal .service-cell--wide-values").first();
     await expect(cell.locator(".service-metric strong")).toHaveText([
-      /99[.,]99%/,
-      /12\s500/,
-      /\+1\s000\/-1\s000/,
+      "99.99%",
+      "12,500",
+      "+1,000/-1,000",
     ]);
     await expect(page.locator(".scoreboard-reveal .service-state")).toHaveCount(0);
-    const metrics = await cell.evaluate((element) => {
-      const card = element.getBoundingClientRect();
-      return [...element.querySelectorAll(".service-metric > span, .service-metric strong")].map((metric) => {
-        const rect = metric.getBoundingClientRect();
-        return {
-          overflow: metric.scrollWidth - metric.clientWidth,
-          right: rect.right - card.right,
-          bottom: rect.bottom - card.bottom,
-        };
+    for (const width of [1190, 911]) {
+      await page.setViewportSize({
+        width,
+        height: 980,
       });
-    });
-    for (const metric of metrics) {
-      expect(metric.overflow).toBeLessThanOrEqual(1);
-      expect(metric.right).toBeLessThanOrEqual(1);
-      expect(metric.bottom).toBeLessThanOrEqual(1);
+      await expect(page.locator(".scoreboard-table")).toHaveCSS("display", width === 1190 ? "table" : "block");
+      const metrics = await cell.evaluate((element) => {
+        const card = element.getBoundingClientRect();
+        return [...element.querySelectorAll(".service-metric > span, .service-metric strong")].map((metric) => {
+          const rect = metric.getBoundingClientRect();
+          return {
+            overflow: metric.scrollWidth - metric.clientWidth,
+            right: rect.right - card.right,
+            bottom: rect.bottom - card.bottom,
+          };
+        });
+      });
+      for (const metric of metrics) {
+        expect(metric.overflow).toBeLessThanOrEqual(1);
+        expect(metric.right).toBeLessThanOrEqual(1);
+        expect(metric.bottom).toBeLessThanOrEqual(1);
+      }
     }
   } finally {
     await context.close();
@@ -389,7 +408,7 @@ test("public scoreboard switches layout with available width", async ({ page }) 
   const board = page.locator(".scoreboard-page");
   const table = page.locator(".scoreboard-table");
   const rows = table.locator("tbody tr");
-  await expect(rows).toHaveCount(20);
+  await expect(rows).toHaveCount(22);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
   await expect(rows.first().locator(".service-column")).toHaveCount(5);
   await expect(board).not.toHaveClass(/scoreboard-page--cards/);

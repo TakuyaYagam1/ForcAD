@@ -234,8 +234,42 @@ body {
   background: transparent;
 }
 
+@media (min-width: 901px) {
+  .header-progress {
+    min-width: 120px;
+  }
+}
+
+.header-progress .round-track {
+  margin-inline: 5px;
+}
+
+.header-progress .round-head {
+  border: 0;
+  width: 8px;
+  height: 8px;
+}
+
+.header-progress .round-timer {
+  flex: none;
+  min-width: 5ch;
+  font-family: var(--font-mono);
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+  .header-brand:has(.header-progress) {
+    flex: 1 1 0;
+  }
+  .header-progress {
+    flex: 1 1 150px;
+    max-width: 220px;
+    margin-inline: 8px 16px;
+  }
+}
+
 .round-track::before {
-  background: rgb(105 126 246 / 28%);
+  height: 2px;
+  background: rgb(105 126 246 / 38%);
   box-shadow: none;
 }
 
@@ -634,7 +668,7 @@ body {
 /* ---------- Service Status Cells ---------- */
 .service-cell {
   border-radius: 10px;
-  background: rgb(237 242 246 / 6%);
+  background: #211e45;
   border: 1px solid rgb(105 126 246 / 18%);
   color: var(--gcc-light);
   box-shadow: none;
@@ -660,7 +694,7 @@ body {
   font-family: var(--font-mono);
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: color-mix(in srgb, currentColor 74%, transparent);
+  color: inherit;
 }
 
 .service-cell:not(.service-cell--active) .service-metric > span {
@@ -1284,7 +1318,7 @@ body .teams-page .team-card--has-flag .team-card-bottom {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: fill;
 }
 
 .event-avatars a {
@@ -1422,18 +1456,22 @@ body .teams-page .team-card--has-flag .team-card-bottom {
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .waving-flag-avatar {
-    width: clamp(32px, calc(var(--scoreboard-row-height, 36px) * 1.15), 44px);
-    height: clamp(20px, calc(var(--scoreboard-row-height, 36px) - 8px), 29px);
-    flex-basis: clamp(32px, calc(var(--scoreboard-row-height, 36px) * 1.15), 44px);
+    --board-flag-row: var(--scoreboard-row-height, 36px);
+    --board-flag-width: clamp(28px, min(calc(var(--board-flag-row) * 1.22), 3.5vw), 144px);
+    width: var(--board-flag-width);
+    height: calc(var(--board-flag-row) * 0.88);
+    flex-basis: var(--board-flag-width);
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .waving-flag-pole {
-    height: clamp(22px, calc(var(--scoreboard-row-height, 36px) - 5px), 33px);
+    width: clamp(2px, calc(var(--board-flag-row) * 0.035), 5px);
+    height: 100%;
   }
 
   .scoreboard-page--compact.scoreboard-page--dense .waving-flag-mini {
-    width: clamp(29px, calc(var(--scoreboard-row-height, 36px) * 1.04), 40px);
-    height: clamp(18px, calc(var(--scoreboard-row-height, 36px) - 10px), 26px);
+    flex: 1;
+    min-width: 0;
+    height: 89%;
   }
 }
 
@@ -1761,6 +1799,26 @@ body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .service-c
   }
 }
 
+@media (max-width: 375px) {
+  .site-header .header-brand:has(.header-progress) {
+    flex-basis: 100%;
+  }
+
+  .site-header .header-progress {
+    max-width: none;
+  }
+
+  .site-header .header-inner:has(.header-live-screen) .header-status {
+    display: flex;
+    gap: 7px;
+  }
+
+  .scoreboard-page--compact .status-legend span {
+    font-size: 10px;
+    padding-inline: 7px;
+  }
+}
+
 /* ---------- Mobile Phones (<= 600px) ---------- */
 @media (max-width: 600px) {
   .header-inner {
@@ -1793,9 +1851,17 @@ body .scoreboard-page.scoreboard-page--compact.scoreboard-page--cards .service-c
     gap: 8px;
   }
 
+  .header-brand:has(.header-progress) {
+    flex: 1 1 174px;
+  }
+
+  .header-progress {
+    flex: 1 1 auto;
+    margin-right: 5px;
+  }
+
   .header-progress .round-track {
-    min-width: 44px;
-    width: 44px;
+    min-width: 30px;
   }
 
   .header-progress .round-timer strong {
@@ -2324,6 +2390,7 @@ body .team-page .services-panel .service-card .service-meta {
 }
 
 .service-viz-monitor {
+  container-type: inline-size;
   border-radius: 14px;
   overflow: hidden;
   background: #0b0e2e;
@@ -2334,7 +2401,7 @@ body .team-page .services-panel .service-card .service-meta {
 
 .service-viz-card.is-front .service-viz-monitor {
   border-color: var(--viz-accent, #e4fa48);
-  box-shadow: none;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 26%), 0 0 22px color-mix(in srgb, var(--viz-accent) 13%, transparent);
 }
 
 .service-viz-screen {
@@ -2343,6 +2410,62 @@ body .team-page .services-panel .service-card .service-meta {
   aspect-ratio: 16 / 9;
   background: #0a0a26;
   overflow: hidden;
+}
+
+.service-viz-slot,
+.service-viz-film,
+.service-viz-fs-slot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.service-viz-film video,
+.service-viz-film img,
+.service-viz-screen > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.service-viz-fs-slot {
+  overflow: hidden;
+}
+
+.service-viz-film img,
+.service-viz-film video[data-running="false"],
+.service-viz-screen > img {
+  filter: blur(4px);
+  transform: scale(1.055);
+}
+
+.service-viz-noise {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #101015;
+}
+
+.service-viz-noise canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0.8;
+  image-rendering: pixelated;
+  object-fit: cover;
+}
+
+.service-viz-noise span {
+  position: relative;
+  font: 600 clamp(11px, 5.5cqw, 46px)/1 var(--font-mono);
+  white-space: nowrap;
+  padding: 0.5em 0.65em;
+  letter-spacing: 0.1em;
+  color: white;
+  background: #121217;
 }
 
 .service-viz-canvas {
@@ -2419,6 +2542,66 @@ body .team-page .services-panel .service-card .service-meta {
   font-weight: 600;
   opacity: 0.72;
   margin-right: 3px;
+}
+
+/* Keep the film unobstructed and fit live values even in a narrow monitor. */
+.service-viz-monitor .service-viz-footer {
+  background: var(--gcc-surface);
+  color: var(--gcc-light);
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.service-viz-monitor .service-viz-footer-main {
+  max-width: 100%;
+}
+
+.service-viz-monitor .service-viz-footer-status {
+  background: var(--viz-bg);
+  color: var(--viz-fg);
+}
+
+.service-viz-monitor .service-viz-footer-metrics {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 380px) {
+  .service-viz-monitor .service-viz-footer {
+    padding: 8px 10px;
+  }
+
+  .service-viz-monitor .service-viz-footer-name {
+    font-size: 18px;
+  }
+
+  .service-viz-monitor .service-viz-footer-metrics {
+    width: 100%;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+}
+
+@container (max-width: 250px) {
+  .service-viz-monitor .service-viz-footer-main {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .service-viz-monitor .service-viz-footer-status {
+    padding: 2px 4px;
+    font-size: 9px;
+    letter-spacing: 0.025em;
+  }
+
+  .service-viz-monitor .service-viz-footer-metrics {
+    font-size: 10px;
+    gap: 4px;
+  }
 }
 
 /* --- Single-Service Fullscreen Overlay --- */

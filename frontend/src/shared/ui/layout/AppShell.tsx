@@ -5,6 +5,7 @@ import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { usePageEntrance } from "@/shared/lib/usePageEntrance";
 import { gameStatusLabel } from "@/shared/lib/gameStatus";
 import { brand } from "@/app/config/brand";
+import { LiveBroadcastLink } from "./LiveBroadcastLink";
 
 export function AppShell({ children, headerActions, headerProgress, headerNavigation, showNavigation = true }: {
   children: ReactNode;
@@ -51,6 +52,7 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   const disconnected = Boolean(error) || (!connected && teams !== null);
   const indicatorState = disconnected ? "disconnected" : teams ? phase : "connecting";
   const gameStatus = phase === "finished" && resultsPending ? t("pending") : gameStatusLabel(phase);
+  const showRound = Boolean(teams && !error && round > 0);
 
   return (
     <div className="brand-app">
@@ -83,12 +85,17 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
 
           <div className="header-tools">
             <div className="header-status">
-              {teams && !error && round > 0 && (
-                <span className="header-round" aria-live="polite" aria-atomic="true">
-                  {t("round", {
-                    round: roundLimit === null ? round : `${round}/${roundLimit}`,
-                  })}
-                </span>
+              {(showRound || showPublicNavigation) && (
+                <div className="header-round-group">
+                  {showRound && (
+                    <span className="header-round" aria-live="polite" aria-atomic="true">
+                      {t("round", {
+                        round: roundLimit === null ? round : `${round}/${roundLimit}`,
+                      })}
+                    </span>
+                  )}
+                  {showPublicNavigation && <LiveBroadcastLink />}
+                </div>
               )}
               <span className="connection-dot" data-state={indicatorState} aria-hidden="true" />
               <span role="status">

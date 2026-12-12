@@ -7,12 +7,18 @@ async function expectDemoTeams(page: Page) {
     name: "Test target",
   });
   await expect(target.getByRole("heading", {
-    name: demoTargetName,
+    name: "Test target",
     exact: true,
   })).toBeVisible();
+  await expect(target.locator("p")).toHaveText([
+    "Use the NPC to verify flag submission.",
+    "NPC flags are accepted without points.",
+  ]);
+  await expect(target).not.toContainText("10.10.255.8");
+  await expect(target.locator(".team-card, .team-ip")).toHaveCount(0);
 
   const ranked = page.locator(".teams-leaders .team-card, .teams-roster .team-card");
-  await expect(ranked).toHaveCount(20);
+  await expect(ranked).toHaveCount(22);
   await expect(ranked.filter({
     hasText: demoTargetName,
   })).toHaveCount(0);
@@ -21,7 +27,7 @@ async function expectDemoTeams(page: Page) {
   }).locator(".team-card")).toHaveCount(3);
   await expect(page.getByRole("region", {
     name: "Other teams",
-  }).locator(".team-card")).toHaveCount(17);
+  }).locator(".team-card")).toHaveCount(19);
 
   const ranks = await ranked.evaluateAll((cards) => {
     return cards.map((card) => {
@@ -29,7 +35,7 @@ async function expectDemoTeams(page: Page) {
     });
   });
   expect(ranks).toEqual(Array.from({
-    length: 20,
+    length: 22,
   }, (_, index) => {
     return String(index + 1);
   }));
@@ -84,7 +90,7 @@ test("demo teams keep the NPC test target outside the rankings before start and 
     name: "Scoreboard",
     exact: true,
   }).click();
-  await expect(page.locator(".scoreboard-row")).toHaveCount(20);
+  await expect(page.locator(".scoreboard-row")).toHaveCount(22);
   await expect(page.locator(".service-first-blood")).toHaveCount(5);
 
   await page.getByRole("button", {
@@ -93,7 +99,7 @@ test("demo teams keep the NPC test target outside the rankings before start and 
   }).click();
   await expect(page.locator(".demo-panel [role=status]")).toHaveText("Waiting for the scheduled start");
   await expect(page.locator(".service-first-blood")).toHaveCount(0);
-  await expect(page.locator(".scoreboard-row")).toHaveCount(20);
+  await expect(page.locator(".scoreboard-row")).toHaveCount(22);
 
   await page.getByRole("link", {
     name: "Teams",
@@ -111,7 +117,7 @@ test("demo teams keep the NPC test target outside the rankings before start and 
   }).click();
   await expect(page.locator(".demo-panel [role=status]")).toHaveText("Original data restored");
   await expect(page.locator(".service-first-blood")).toHaveCount(5);
-  await expect(page.locator(".scoreboard-row")).toHaveCount(20);
+  await expect(page.locator(".scoreboard-row")).toHaveCount(22);
 
   await page.getByRole("link", {
     name: "Teams",
@@ -123,13 +129,13 @@ test("demo teams keep the NPC test target outside the rankings before start and 
 test("demo rank shuffles and capture events exclude the NPC", async ({ page }) => {
   await page.goto("/?demo=1");
   const ranked = page.locator(".scoreboard-row");
-  await expect(ranked).toHaveCount(20);
+  await expect(ranked).toHaveCount(22);
 
   await page.getByRole("button", {
     name: "Shuffle ranks",
     exact: true,
   }).click();
-  await expect(ranked).toHaveCount(20);
+  await expect(ranked).toHaveCount(22);
   await expect(ranked.filter({
     hasText: demoTargetName,
   })).toHaveCount(0);
@@ -151,6 +157,6 @@ test("demo rank shuffles and capture events exclude the NPC", async ({ page }) =
     name: "Recent competition events",
   });
   await expect(recent.locator(".event-item").filter({
-    hasText: "Data Harbor",
+    hasText: "United Arab Emirates",
   }).first()).toBeVisible();
 });

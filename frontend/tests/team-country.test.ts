@@ -73,3 +73,42 @@ test("explicit logos are kept across country detection and backup restores", () 
     url: "/brand/flags/hk.svg"
   });
 });
+
+test("all 20 GCC participating countries and UAE aliases resolve to bundled flag assets", () => {
+  const expected: readonly [string, string][] = [
+    ["Bahrain", "bh"],
+    ["Belarus", "by"],
+    ["Brazil", "br"],
+    ["China", "cn"],
+    ["Ecuador", "ec"],
+    ["Egypt", "eg"],
+    ["Jordan", "jo"],
+    ["Kazakhstan", "kz"],
+    ["Kyrgyzstan", "kg"],
+    ["Mauritania", "mr"],
+    ["Mexico", "mx"],
+    ["Morocco", "ma"],
+    ["Oman", "om"],
+    ["Russia", "ru"],
+    ["Saudi Arabia", "sa"],
+    ["South Africa", "za"],
+    ["South Korea", "kr"],
+    ["Tunisia", "tn"],
+    ["United Arab Emirates", "ae"],
+    ["United Arab Emirates (UAE)", "ae"],
+    ["UAE", "ae"],
+    ["Uzbekistan", "uz"],
+  ];
+
+  for (const [name, code] of expected) {
+    assert.deepEqual(resolveTeamFlagInfo({
+      name
+    }, true), {
+      url: `/brand/flags/${code}.svg`
+    }, `Expected ${name} to resolve to ${code}.svg`);
+    assert.ok(
+      existsSync(new URL(`../../public/brand/flags/${code}.svg`, import.meta.url)),
+      `Expected public/brand/flags/${code}.svg to exist`,
+    );
+  }
+});

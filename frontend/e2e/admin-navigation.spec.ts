@@ -15,25 +15,25 @@ test("admin sections lead to team and service editors", async ({ browser }) => {
   try {
     await loginAsAdmin(page, credentials);
     const navigation = page.getByRole("navigation", {
-      name: "Разделы админки"
+      name: "Admin sections"
     });
     const teams = navigation.getByRole("link", {
-      name: "Команды"
+      name: "Teams"
     });
     const game = navigation.getByRole("link", {
-      name: "Игра"
+      name: "Game"
     });
     const services = navigation.getByRole("link", {
-      name: "Сервисы"
+      name: "Services"
     });
 
-    await expect(navigation.getByRole("link")).toHaveText(["Команды", "Игра", "Сервисы"]);
+    await expect(navigation.getByRole("link")).toHaveText(["Teams", "Game", "Services"]);
     await expect(game).toHaveAttribute("aria-current", "page");
 
     await teams.click();
     await expect(page).toHaveURL(/\/admin\/teams$/);
     await expect(page.getByRole("heading", {
-      name: "Все команды"
+      name: "All teams"
     })).toBeVisible();
     await expect(teams).toHaveAttribute("aria-current", "page");
     await page.getByRole("list").getByRole("link").first().click();
@@ -43,7 +43,7 @@ test("admin sections lead to team and service editors", async ({ browser }) => {
     await services.click();
     await expect(page).toHaveURL(/\/admin\/services$/);
     await expect(page.getByRole("heading", {
-      name: "Все сервисы"
+      name: "All services"
     })).toBeVisible();
     await expect(services).toHaveAttribute("aria-current", "page");
     await page.getByRole("list").getByRole("link").first().click();

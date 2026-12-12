@@ -77,8 +77,8 @@ void main() {
   // Smooth anti-aliased rounded silhouette in physical flag aspect space.
   vec2 p = vec2((v_uv.x - 0.5) * FLAG_ASPECT, v_uv.y - 0.5);
   vec2 halfSize = vec2(0.5 * FLAG_ASPECT, 0.5);
-  float dist = sdRoundedRect(p, halfSize, 0.095);
-  float alpha = smoothstep(0.014, -0.014, dist);
+  float dist = sdRoundedRect(p, halfSize, 0.15);
+  float alpha = 1.0 - smoothstep(-0.014, 0.014, dist);
 
   if (alpha <= 0.002) {
     discard;
@@ -511,12 +511,19 @@ class MiniFlagEngine {
         continue;
       }
 
-      const padX = 8;
-      const padY = 18;
-      const drawW = CANVAS_WIDTH - padX * 2;
-      const drawH = CANVAS_HEIGHT - padY * 2;
-      slot.ctx2d.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      slot.ctx2d.drawImage(record.image, padX, padY, drawW, drawH);
+      // Match the resting WebGL cloth and keep the hoist next to the pole.
+      const x = CANVAS_WIDTH * 0.02;
+      const y = CANVAS_HEIGHT * 0.14;
+      const width = CANVAS_WIDTH * 0.94;
+      const height = CANVAS_HEIGHT * 0.72;
+      const context = slot.ctx2d;
+      context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      context.save();
+      context.beginPath();
+      context.roundRect(x, y, width, height, height * 0.15);
+      context.clip();
+      context.drawImage(record.image, x, y, width, height);
+      context.restore();
       slot.dirty = false;
     }
   }
