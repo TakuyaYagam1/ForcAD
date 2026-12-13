@@ -319,6 +319,7 @@ class RenderTests(unittest.TestCase):
     def test_rejects_invalid_and_injectable_config(self):
         example = (ROOT / "settings.example.toml").read_text()
         bad_inputs = [
+            example.replace('source = "example_game_service/checker"', 'source = "../"'),
             example.replace("extra_checks = 0", "extra_checks = -1"),
             example.replace("extra_checks = 0", "extra_checks = 9"),
             example.replace("extra_checks = 0", "extra_checks = true"),
@@ -1355,7 +1356,12 @@ class RenderTests(unittest.TestCase):
         self.assertIn(
             'logo_path: "/team-logos/danosito.jpg"', files["forcad/config.yml"]
         )
-        self.assertIn("forcad/checkers/examples/note/checker.py", files)
+        task = yaml.safe_load(files["forcad/config.yml"])["tasks"][0]
+        self.assertIn("forcad/checkers/" + task["checker"], files)
+        self.assertIn("forcad/checkers/protocol.py", files)
+        self.assertIn("forcad/checkers/client.py", files)
+        self.assertIn("forcad/worker/requirements.txt", files)
+        self.assertFalse(any("example_game_service/service" in key for key in files))
         self.assertIn("forcad/public/teams/danosito.jpg", files)
         self.assertIn("Fresh installation", files["forcad/install.sh"])
         self.assertLess(

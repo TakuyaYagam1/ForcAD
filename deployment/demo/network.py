@@ -1,7 +1,6 @@
 """Configure only this demo container's network namespace, then drop privileges."""
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -90,12 +89,8 @@ def main():
         run("ip", "route", "replace", "10.183.0.0/16", "dev", "wg0")
         unprivileged("sleep", "infinity")
     elif role == "team":
-        run("ip", "route", "replace", "default", "via", os.environ["DEMO_GATEWAY"])
-        os.chown("/data", 10001, 10001)
-        if not Path("/data/note.db").exists() and Path("/app/seed/note.db").is_file():
-            shutil.copyfile("/app/seed/note.db", "/data/note.db")
-            os.chown("/data/note.db", 10001, 10001)
-        unprivileged("python", "service.py")
+        run("ip", "route", "replace", "default", "via", os.environ["DEMO_GATEWAY"], "dev", "eth0")
+        unprivileged("sleep", "infinity")
     elif role == "forcad":
         run(
             "ip",

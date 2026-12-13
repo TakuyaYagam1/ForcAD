@@ -163,7 +163,7 @@ def fault_loop(stop, events, errors):
                 table inet {table} {{
                     chain input {{
                         type filter hook input priority -20; policy accept;
-                        iifname != "lo" tcp dport 8080 reject with tcp reset;
+                        iifname != "lo" tcp dport 8081 reject with tcp reset;
                     }}
                 }}
             """,
@@ -194,6 +194,8 @@ def availability(rounds, faulty, settings):
     events, errors = [], []
     thread = None
     if faulty:
+        if count < 3:
+            raise SystemExit("The fault scenario requires at least three teams")
         existing = json.loads(
             execute("demo-team3", "nft", "-j", "list", "tables").stdout
         )

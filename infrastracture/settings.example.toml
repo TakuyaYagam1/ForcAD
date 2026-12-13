@@ -143,18 +143,18 @@ checkers_path = "/checkers/"
 env_path = "/opt/checkers/bin"
 get_period = 60
 
-# Task entries are added to config.yml. checker is relative to the repository's
-# checkers/ directory; checker assets are copied into the fresh installation.
+# Remove source for a tournament: checker paths then resolve under checkers/.
 [tasks]
+source = "example_game_service/checker"
 # checker_timeout is seconds per action. puts/gets are action counts;
 # places is the number of flag locations. Periods are in seconds.
 [[tasks.entries]]
-name = "example_service"
-checker = "examples/note/checker.py"
-checker_timeout = 10
-checker_type = "hackerdom"
+name = "Skills"
+checker = "checker.py"
+checker_timeout = 20
+checker_type = "pfr"
 puts = 2
-gets = 2
+gets = 1
 places = 2
 default_score = 2500
 env_path = "/opt/checkers/bin"

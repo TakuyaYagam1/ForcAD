@@ -1,7 +1,7 @@
 # Local Docker demo. Addresses and interface names belong to this Compose stack.
 admins = 1
-game_tcp_ports = [8080, 8081, 9001]
-game_udp_ports = [9000]
+game_tcp_ports = [8081]
+game_udp_ports = []
 management_tcp_ports = [22]
 dns_servers = ["1.1.1.1", "8.8.8.8"]
 
@@ -86,56 +86,6 @@ name = "FR13NDS"
 logo = ""
 highlighted = false
 
-[[teams.entries]]
-name = "Northstar"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Byteforge"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Signal Works"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Blue Circuit"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Stackline"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Null Route"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Data Harbor"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Kernel Club"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Vector Team"
-logo = ""
-highlighted = false
-
-[[teams.entries]]
-name = "Packet Garden"
-logo = ""
-highlighted = false
-
 [env]
 public_host = "10.183.2.10"
 public_scheme = "http"
@@ -165,63 +115,16 @@ env_path = "/opt/checkers/bin"
 get_period = 60
 
 [tasks]
+source = "example_game_service/checker"
 
 [[tasks.entries]]
-name = "example_service"
-checker = "examples/note/checker.py"
-checker_timeout = 10
-checker_type = "hackerdom"
+name = "Skills"
+checker = "checker.py"
+checker_timeout = 20
+checker_type = "pfr"
 puts = 2
-gets = 2
+gets = 1
 places = 2
-default_score = 2500
-env_path = "/opt/checkers/bin"
-get_period = 60
-
-[[tasks.entries]]
-name = "corrupt_demo"
-checker = "examples/demo/corrupt.py"
-checker_timeout = 10
-checker_type = "hackerdom"
-puts = 0
-gets = 0
-places = 1
-default_score = 2500
-env_path = "/opt/checkers/bin"
-get_period = 60
-
-[[tasks.entries]]
-name = "check_failed_demo"
-checker = "examples/demo/check_failed.py"
-checker_timeout = 10
-checker_type = "hackerdom"
-puts = 0
-gets = 0
-places = 1
-default_score = 2500
-env_path = "/opt/checkers/bin"
-get_period = 60
-
-[[tasks.entries]]
-name = "mumble_demo"
-checker = "examples/demo/mumble.py"
-checker_timeout = 10
-checker_type = "hackerdom"
-puts = 0
-gets = 0
-places = 1
-default_score = 2500
-env_path = "/opt/checkers/bin"
-get_period = 60
-
-[[tasks.entries]]
-name = "down_demo"
-checker = "examples/demo/down.py"
-checker_timeout = 10
-checker_type = "hackerdom"
-puts = 0
-gets = 0
-places = 1
 default_score = 2500
 env_path = "/opt/checkers/bin"
 get_period = 60

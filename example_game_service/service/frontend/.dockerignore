@@ -1,0 +1,10 @@
+.git
+.gitignore
+.dockerignore
+README.md
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.out
+coverage/

@@ -2,11 +2,11 @@
 
 [Documentation index](../README.md#documentation)
 
-Use this guide to add an executable checker for a service. Put it under `checkers/`, make it executable, declare dependencies in `checkers/requirements.txt`, and set the task's relative `checker` path in [configuration](CONFIGURATION.md). The worker mounts checkers at `/checkers` and Python dependencies at `/opt/checkers/bin`.
+Create a private `checkers/<service>/` directory and make its checker entrypoint executable. Declare additional Python dependencies in `deployment/docker/worker/requirements.txt` before building the worker. Set the task's relative `checker` path in [configuration](CONFIGURATION.md). The worker mounts checkers at `/checkers` and installs Python dependencies at `/opt/checkers/bin`.
 
 The worker uses Python 3.15 on Alpine Linux with musl. Build native checker binaries for musl or link them statically; glibc binaries need a compatible custom worker image. Python extensions are installed in the worker image. Do not copy a host virtual environment into `/opt/checkers`.
 
-Start from the [reference example](../checkers/examples/README.md), which shows ordinary and PFR output, bounded HTTP calls, and tests through the Go runner.
+Start from [Skills](../example_game_service/README.md). This complete service has a standard-library checker, two PFR locations, bounded HTTP calls and a local smoke test.
 
 ## Arguments
 

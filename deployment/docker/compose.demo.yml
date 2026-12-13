@@ -33,11 +33,11 @@ x-network: &network
 x-team:
   <<: *network
   command: [team]
-  cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, DAC_OVERRIDE, CHOWN]
+  cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, DAC_OVERRIDE]
   depends_on:
     demo-router: {condition: service_healthy}
   healthcheck:
-    test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+    test: [CMD-SHELL, "ip route show default | grep -Fq \"via $${DEMO_GATEWAY} dev eth0\""]
     interval: 5s
     timeout: 3s
     retries: 12
@@ -95,6 +95,9 @@ services:
       demo-forcad: {condition: service_healthy}
   worker:
     network_mode: service:demo-forcad
+    volumes:
+      - ../../example_game_service/checker:/checkers:ro
+      - ../../example_game_service/smoke.py:/smoke.py:ro
     deploy:
       replicas: 1
     environment:

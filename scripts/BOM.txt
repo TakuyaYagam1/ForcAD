@@ -1,7 +1,6 @@
 .dockerignore
 .github/workflows
-checkers/requirements.txt
-checkers/examples
+example_game_service
 config/config.yml.example
 control.sh
 frontend/components.json

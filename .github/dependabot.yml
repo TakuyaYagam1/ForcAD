@@ -10,7 +10,9 @@ multi-ecosystem-groups:
 
 updates:
   - package-ecosystem: gomod
-    directory: /backend
+    directories:
+      - /backend
+      - /example_game_service/service/backend
     patterns: ["*"]
     multi-ecosystem-group: dependencies
 
@@ -25,7 +27,7 @@ updates:
     directories:
       - /api/scripts
       - /backend
-      - /checkers
+      - /deployment/docker/worker
     patterns: ["*"]
     multi-ecosystem-group: dependencies
 
@@ -38,6 +40,8 @@ updates:
       - /deployment/docker/postgres
       - /deployment/docker/nats
       - /deployment/docker/zeek
+      - /example_game_service/service/backend
+      - /example_game_service/service/frontend
       - /frontend
       - /infrastracture/tests
     patterns: ["*"]
@@ -47,12 +51,16 @@ updates:
     directories:
       - /backend/load_test
       - /deployment/docker
+      - /example_game_service/service
     ignore:
       # These images are built locally by ForcAD.
       - dependency-name: forcad_postgres
       - dependency-name: forcad_nats
       - dependency-name: forcad-demo
       - dependency-name: forcad-zeek
+      - dependency-name: forcad-skills-backend
+      - dependency-name: forcad-skills-preview
+      - dependency-name: forcad-skills-frontend
     patterns: ["*"]
     multi-ecosystem-group: dependencies
 

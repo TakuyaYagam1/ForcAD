@@ -1,0 +1,133 @@
+# ONE COMMAND PER VULNBOX. NO .env FILE OR PER-TEAM SETUP.
+# docker compose up -d --build
+name: forcad-skills
+
+services:
+  postgres:
+    image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    environment:
+      POSTGRES_USER: skills
+      # Public example credentials. Only the API shares the database network.
+      POSTGRES_PASSWORD: skills
+      POSTGRES_DB: skills
+    networks: [database]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skills -d skills"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    mem_limit: 512m
+    pids_limit: 128
+    restart: unless-stopped
+
+  backend:
+    image: forcad-skills-backend:local
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: backend
+    command: ["serve"]
+    environment:
+      HTTP_ADDR: 0.0.0.0:8081
+      POSTGRES_DSN: postgres://skills:skills@postgres:5432/skills?sslmode=disable
+      PORTFOLIO_ROOT: /var/lib/skills/portfolio
+    networks: [skills, database]
+    volumes:
+      - portfolio-data:/var/lib/skills/portfolio
+    depends_on:
+      postgres:
+        condition: service_healthy
+      preview:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/healthz >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
+    expose:
+      - "8081"
+    restart: unless-stopped
+
+  preview:
+    image: forcad-skills-preview:local
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: preview
+    environment:
+      PORTFOLIO_ROOT: /var/lib/skills/portfolio
+    volumes:
+      - portfolio-data:/var/lib/skills/portfolio
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
+    healthcheck:
+      test: ["CMD-SHELL", "test -S \"$${PORTFOLIO_ROOT}/preview.sock\""]
+      interval: 3s
+      timeout: 1s
+      retries: 20
+      start_period: 3s
+    restart: unless-stopped
+
+  frontend:
+    image: forcad-skills-frontend:local
+    pull_policy: never
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    networks: [skills]
+    ports:
+      - "${SKILLS_PORT:-8081}:8081"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/ >/dev/null && wget -qO- http://127.0.0.1:8081/healthz >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    user: "101:101"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101
+      - /var/run:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101
+    restart: unless-stopped
+
+networks:
+  skills:
+  database:
+    internal: true
+
+volumes:
+  postgres-data:
+  portfolio-data:

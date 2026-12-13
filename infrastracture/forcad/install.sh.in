@@ -247,6 +247,7 @@ if [[ -d "$bundle_dir/public" ]]; then
     find "$target/public" -type d -exec chmod 0755 {} +
     find "$target/public" -type f -exec chmod 0644 {} +
 fi
+install -D -m 0644 "$bundle_dir/worker/requirements.txt" "$target/deployment/docker/worker/requirements.txt"
 if [[ -d "$bundle_dir/checkers" ]]; then
     python3 "$bundle_dir/install_checkers.py" "$target"
 fi

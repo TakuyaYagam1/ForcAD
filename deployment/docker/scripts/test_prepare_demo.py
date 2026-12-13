@@ -27,6 +27,7 @@ class PrepareDemoTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         for relative in (
             "deployment/demo/settings.toml",
+            "example_game_service/service/docker-compose.yml",
             "deployment/docker/compose.demo.yml",
             "deployment/monitoring/prometheus.yml",
         ):
@@ -87,6 +88,29 @@ class PrepareDemoTests(unittest.TestCase):
                 self.assertEqual(binding["host_ip"], "127.0.0.1")
                 ports.add(int(binding["published"]))
         self.assertEqual(ports, {18080, 19090, 13000})
+        for number in (1, 2):
+            team = f"demo-team{number}"
+            frontend = model["services"][team + "-frontend"]
+            self.assertEqual(frontend["network_mode"], "service:" + team)
+            self.assertFalse(frontend.get("ports"))
+            database = team + "-database"
+            self.assertTrue(model["networks"][database]["internal"])
+            members = {
+                name for name, service in model["services"].items()
+                if database in service.get("networks", {})
+            }
+            self.assertEqual(members, {team + "-postgres", team + "-backend"})
+            postgres = model["services"][team + "-postgres"]
+            backend = model["services"][team + "-backend"]
+            self.assertEqual(set(postgres["networks"]), {database})
+            self.assertEqual(set(backend["networks"]), {database, team + "-skills"})
+            self.assertFalse(postgres.get("ports"))
+            self.assertFalse(backend.get("ports"))
+            preview = model["services"][team + "-preview"]
+            self.assertEqual(preview["network_mode"], "none")
+        worker = model["services"]["worker"]
+        checkers = next(m for m in worker["volumes"] if m["target"] == "/checkers")
+        self.assertEqual(Path(checkers["source"]), self.root / "example_game_service/checker")
         mounts = model["services"]["config-loader"]["volumes"]
         config = next(m for m in mounts if m["target"] == "/source/config.yml")
         self.assertEqual(Path(config["source"]), state / "config/runtime/game.yml")
@@ -103,18 +127,15 @@ class PrepareDemoTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "10.183.0.0/16.*wg0"):
             demo_routes.check_routes(nets, routes, own)
 
-    def test_demo_ignores_tournament_and_legacy_state(self):
+    def test_demo_ignores_tournament_state(self):
         production = self.root / "config/config.yml"
         credentials = self.root / "config/runtime/admin.env"
-        legacy = self.root / "config/runtime/demo/settings.toml"
-        legacy.parent.mkdir(parents=True)
+        credentials.parent.mkdir(parents=True)
         production.write_text("tournament configuration sentinel")
         credentials.write_text("tournament credential sentinel")
-        legacy.write_text("legacy demo sentinel")
         self.prepare()
         self.assertEqual(production.read_text(), "tournament configuration sentinel")
         self.assertEqual(credentials.read_text(), "tournament credential sentinel")
-        self.assertEqual(legacy.read_text(), "legacy demo sentinel")
         self.assertTrue(self.config.is_file())
 
     def test_fresh_demo_uses_settings_for_game_and_teams(self):
@@ -129,10 +150,10 @@ class PrepareDemoTests(unittest.TestCase):
         )
         team_count = len(expected["teams"])
         self.assertEqual(len({t["token"] for t in actual["teams"]}), team_count)
-        self.assertEqual(
-            [(task["puts"], task["gets"]) for task in actual["tasks"]],
-            [(2, 2), (0, 0), (0, 0), (0, 0), (0, 0)],
-        )
+        self.assertEqual(team_count, 10)
+        task, = actual["tasks"]
+        self.assertEqual((task["name"], task["checker_type"], task["places"]), ("Skills", "pfr", 2))
+        self.assertTrue((self.output / "forcad/checkers" / task["checker"]).is_file())
         compose = yaml.safe_load((self.output / "compose.yml").read_text())
         sensor = compose["services"]["demo-sensor"]["command"]
         service = (self.output / "router/game-metrics.service").read_text()
@@ -142,16 +163,16 @@ class PrepareDemoTests(unittest.TestCase):
             self.assertEqual(
                 sensor[sensor.index(arg) + 1], router[router.index(arg) + 1]
             )
+        data_volumes = set()
         for number in range(1, team_count + 1):
-            self.assertIn(f"demo-team{number}", compose["networks"])
-            self.assertIn(f"demo-farm{number}", compose["services"])
+            team = f"demo-team{number}"
             self.assertTrue((self.output / f"players/team{number}.conf").is_file())
-        last_farm = compose["services"][f"demo-farm{team_count}"]
-        self.assertIn("demo-team1", last_farm["depends_on"])
-        self.assertIn(
-            f"DEMO_PEER={actual['teams'][0]['ip']}",
-            (self.output / f"team{team_count}.env").read_text(),
-        )
+            self.assertEqual(set(compose["services"][team]["networks"]), {team, team + "-skills"})
+            mounts = [compose["services"][f"{team}-{role}"]["volumes"][0]
+                      for role in ("backend", "preview", "postgres")]
+            self.assertEqual(mounts[0], mounts[1])
+            data_volumes.update(mounts)
+        self.assertEqual(len(data_volumes), team_count * 2)
 
     def test_existing_database_rejects_game_config_drift(self):
         self.prepare()
@@ -202,36 +223,34 @@ class PrepareDemoTests(unittest.TestCase):
             self.prepare()
         self.assertEqual(original, self.config.read_bytes())
 
-    def test_old_inventories_migrate_without_rotating_keys(self):
+    @unittest.skipUnless(shutil.which("docker"), "Docker Compose is not installed")
+    def test_skills_compose_needs_no_env_file_and_keeps_postgres_private(self):
+        directory = self.root / "example_game_service/service"
+        model = json.loads(subprocess.check_output(
+            ["docker", "compose", "config", "--format", "json"],
+            cwd=directory,
+            env={"HOME": str(self.root), "PATH": os.environ["PATH"]},
+        ))
+        services = model["services"]
+        database, = services["postgres"]["networks"]
+        self.assertTrue(model["networks"][database]["internal"])
+        self.assertIn(database, services["backend"]["networks"])
+        self.assertNotIn(database, services["frontend"]["networks"])
+        self.assertEqual({name for name, svc in services.items() if svc.get("ports")}, {"frontend"})
+
+    def test_monitoring_secrets_are_preserved_on_rerun(self):
         self.two_teams()
         self.prepare()
-        document = yaml.safe_load(self.config.read_text())
-        tokens = [t["token"] for t in document["teams"]]
-        for team, address in zip(document["teams"], prepare_demo.OLD_IPS[1]):
-            team["ip"] = address
-        self.config.write_text(yaml.safe_dump(document))
-        wireguard = self.output / "wireguard"
-        for path in [*wireguard.rglob("*.conf"), wireguard / "assignments.csv"]:
-            path.write_text(
-                path.read_text()
-                .replace("10.183.200.", "10.200.0.")
-                .replace("10.183.201.", "10.201.0.")
-            )
-        server = wireguard / "server/wg-attack.conf"
-        original = server.read_bytes()
+        environment = self.root / ".demo/compose.env"
+        original = environment.read_text()
+        keys = {line.partition("=")[0] for line in original.splitlines()}
+        self.assertEqual(keys, {"GRAFANA_ADMIN_PASSWORD", "GRAFANA_CHECKER_DB_PASSWORD"})
         self.prepare()
-        actual = yaml.safe_load(self.config.read_text())["teams"]
-        self.assertEqual([t["token"] for t in actual], tokens)
-        self.assertEqual([t["ip"] for t in actual], ["10.183.101.2", "10.183.102.2"])
-        self.assertEqual(
-            original,
-            (
-                self.output / "wireguard-before-network/server/wg-attack.conf"
-            ).read_bytes(),
-        )
-        self.assertEqual(
-            server.read_bytes(), original.replace(b"10.200.0.", b"10.183.200.")
-        )
+        self.assertTrue(environment.read_text() == original)
+        environment.unlink()
+        with self.assertRaisesRegex(SystemExit, "compose.env"):
+            self.prepare()
+        self.assertFalse(environment.exists())
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ class CheckerPermissionsTests(unittest.TestCase):
             )
             entry = source / "run"
             entry.write_bytes(
-                (ROOT.parent / "checkers/examples/demo/down.py").read_bytes()
+                (ROOT.parent / "example_game_service/checker/checker.py").read_bytes()
             )
             entry.chmod(0o600)
             helper = source / "checker.py"

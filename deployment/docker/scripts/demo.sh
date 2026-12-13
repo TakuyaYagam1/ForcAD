@@ -33,7 +33,7 @@ if [[ "${1:-}" == up ]]; then
     compose config --format json | python3 deployment/docker/scripts/demo_routes.py
     compose build
     # Namespace-sharing services must all be recreated with their new owner.
-    # Keep database, notes, Prometheus and Grafana volumes.
+    # Keep game, Skills and monitoring volumes.
     compose down --timeout 15
     compose up -d --wait --wait-timeout 180 "$@"
     binding="$(compose port demo-forcad 8080)"
@@ -46,18 +46,10 @@ elif [[ "${1:-}" == phase ]]; then
     printf '%s\n' "$2" > "$state/network/phase"
     echo "Demo network phase: $2"
     exit
-elif [[ "${1:-}" == load ]]; then
-    team="${2:-}"
-    if [[ ! "$team" =~ ^[1-9][0-9]*$ ]] || ! compose config --services | grep -x "demo-farm$team" >/dev/null; then
-        echo 'Usage: demo.sh load TEAM_NUMBER [--rps 20 --seconds 45 --ws 5]' >&2; exit 2;
-    fi
-    shift 2
-    compose exec -T "demo-farm$team" python load.py "$@"
-    exit
 elif [[ "${1:-}" == test ]]; then
     exec api/.venv/bin/python deployment/demo/check.py
 elif [[ ! "${1:-}" =~ ^(start|stop|down|ps|logs|exec|port|config|restart)$ ]]; then
-    echo 'Usage: demo.sh up|stop|start|down|ps|logs|test|phase|load [options]' >&2
+    echo 'Usage: demo.sh up|stop|start|down|ps|logs|test|phase [options]' >&2
     exit 2
 fi
 compose "$@"

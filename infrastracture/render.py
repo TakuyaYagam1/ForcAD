@@ -287,7 +287,12 @@ def load_config(path, *, require_assets=True):
         ),
         "game",
     )
-    exact_keys(config["tasks"], ("entries",), "tasks")
+    if isinstance(config["tasks"], dict):
+        config["tasks"].setdefault("source", "checkers")
+    exact_keys(config["tasks"], ("entries", "source"), "tasks")
+    checker_root = config["tasks"]["source"]
+    if checker_root not in ("checkers", "example_game_service/checker"):
+        raise ValueError("tasks.source must be checkers or example_game_service/checker")
     exact_keys(
         config["forcad"],
         ("interface", "repository_url", "revision", "install_path"),
@@ -433,7 +438,7 @@ def load_config(path, *, require_assets=True):
             raise ValueError(f"tasks.entries[{index}].name must be unique and nonempty")
         task_names.add(task["name"])
         checker = task["checker"]
-        validate_asset(checker, "checkers", f"tasks.entries[{index}].checker")
+        validate_asset(checker, checker_root, f"tasks.entries[{index}].checker")
         if (
             not isinstance(task["checker_type"], str)
             or not task["checker_type"].strip()
@@ -1117,23 +1122,23 @@ def forcad_assets(config):
             files[f"forcad/public/teams/{logo}"] = safe_asset(
                 logo, "public/teams", f"team {team['name']} logo"
             ).read_bytes()
+    checker_root = config["tasks"]["source"]
     copied = set()
     for task in config["tasks"]["entries"]:
         checker = safe_asset(
-            task["checker"], "checkers", f"task {task['name']} checker"
+            task["checker"], checker_root, f"task {task['name']} checker"
         )
         folder = checker.parent
         for path in sorted(folder.rglob("*")):
             if not path.is_file() or path.is_symlink():
                 continue
-            relative = path.relative_to(ROOT.parent / "checkers")
-            if relative in copied:
+            relative = path.relative_to(ROOT.parent / checker_root)
+            if "__pycache__" in relative.parts or relative in copied:
                 continue
             copied.add(relative)
             files[f"forcad/checkers/{relative.as_posix()}"] = path.read_bytes()
-    requirements = ROOT.parent / "checkers/requirements.txt"
-    if requirements.is_file():
-        files["forcad/checkers/requirements.txt"] = requirements.read_bytes()
+    requirements = ROOT.parent / "deployment/docker/worker/requirements.txt"
+    files["forcad/worker/requirements.txt"] = requirements.read_bytes()
     return files
 
 

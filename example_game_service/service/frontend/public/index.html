@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Manage qualifications, credentials, and portfolios.">
+    <title>Skills Service</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">Skills</a>
+      <nav id="workspace-nav" class="workspace-nav" aria-label="Workspace" hidden>
+        <button type="button" data-view-target="organizations">Organizations</button>
+        <button type="button" data-view-target="qualifications">Qualifications</button>
+        <button type="button" data-view-target="credentials">Credentials</button>
+        <button type="button" data-view-target="portfolios">Portfolios</button>
+      </nav>
+      <div class="account">
+        <button class="quiet" id="logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="auth-panel" class="panel auth-panel" hidden>
+        <p class="eyebrow">Skills exchange</p>
+        <h1 id="auth-heading">Sign in</h1>
+        <p id="auth-help">Use your account to manage credentials and portfolios.</p>
+        <form id="auth-form" class="form-stack">
+          <label>Username
+            <input id="auth-username" name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" autocomplete="username" required>
+          </label>
+          <label>Password
+            <input id="auth-password" name="password" type="password" minlength="1" maxlength="128" autocomplete="current-password" required>
+          </label>
+          <button id="auth-submit" class="full" type="submit">Sign in</button>
+        </form>
+        <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
+        <button id="auth-toggle" class="auth-toggle" type="button">Create an account</button>
+      </section>
+
+      <section id="workspace" hidden>
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <section class="context-bar">
+          <label>Active organization
+            <select id="org-select">
+              <option value="">Create an organization first</option>
+            </select>
+          </label>
+          <button id="org-reload" class="secondary" type="button">Refresh</button>
+        </section>
+
+        <section class="view-grid organization-grid" data-view="organizations" hidden>
+          <div class="panel-stack">
+            <article class="panel domain-panel">
+              <div class="panel-head"><h2>Organizations</h2><span>MEMBERSHIP</span></div>
+              <form id="org-create-form" class="form-stack">
+                <label>Organization name
+                  <input name="name" maxlength="128" autocomplete="off" required>
+                </label>
+                <button type="submit">Create organization</button>
+              </form>
+              <p id="org-result" class="result" hidden></p>
+            </article>
+
+            <article class="panel domain-panel">
+              <div class="panel-head"><h2>Members</h2><span>ROLES</span></div>
+              <div class="actions">
+                <button id="members-reload" class="secondary" type="button">Refresh members</button>
+              </div>
+              <fieldset data-owner>
+                <form id="member-role-form" class="form-stack">
+                  <label>Member
+                    <select id="member-role-user" name="user_id" required>
+                      <option value="">No members available</option>
+                    </select>
+                  </label>
+                  <label>New role
+                    <select name="role">
+                      <option value="member">Member</option>
+                      <option value="issuer">Issuer</option>
+                    </select>
+                  </label>
+                  <button type="submit">Change role</button>
+                </form>
+              </fieldset>
+              <p id="member-result" class="result" hidden></p>
+            </article>
+          </div>
+
+          <article class="panel domain-panel">
+            <div class="panel-head"><h2>Invitations</h2><span>ACCESS</span></div>
+            <fieldset data-owner>
+              <form id="invite-create-form" class="form-stack">
+                <label>Role
+                  <select name="role">
+                    <option value="member">Member</option>
+                    <option value="issuer">Issuer</option>
+                  </select>
+                </label>
+                <button type="submit">Create invitation</button>
+              </form>
+              <label id="invitation-token-result" hidden>Invitation token
+                <input id="invitation-token-output" readonly>
+              </label>
+            </fieldset>
+            <form id="invite-accept-form" class="form-stack">
+              <label>Invitation token
+                <input name="token" minlength="32" maxlength="256" autocomplete="off" required>
+              </label>
+              <button type="submit">Accept invitation</button>
+            </form>
+          </article>
+        </section>
+
+        <section class="view-stage" data-view="qualifications" hidden>
+          <article class="panel domain-panel">
+            <div class="panel-head"><h2>Qualifications</h2><span>SCHEMAS</span></div>
+            <div class="catalog-row">
+              <label>Qualification
+                <select id="schema-select">
+                  <option value="">No qualifications yet</option>
+                </select>
+              </label>
+              <button id="schemas-reload" class="secondary" type="button">Refresh</button>
+            </div>
+            <fieldset data-issuer>
+              <form id="schema-create-form" class="form-stack">
+                <h3>Create qualification</h3>
+                <label>Name
+                  <input name="name" maxlength="128" autocomplete="off" required>
+                </label>
+                <p class="help">The standard qualification, status, subject, policy, and evidence fields are added automatically.</p>
+                <button type="submit">Create qualification</button>
+              </form>
+            </fieldset>
+            <p id="schema-result" class="result" hidden></p>
+          </article>
+        </section>
+
+        <section class="view-stage" data-view="credentials" hidden>
+          <article class="panel domain-panel">
+            <div class="panel-head"><h2>Credentials</h2><span>ISSUANCE</span></div>
+            <fieldset data-issuer>
+              <form id="credential-create-form" class="form-stack">
+                <h3>Issue credential</h3>
+                <div class="form-grid">
+                  <label>Qualification
+                    <select id="credential-schema" name="schema_id" required>
+                      <option value="">Select qualification</option>
+                    </select>
+                  </label>
+                  <label>Holder
+                    <select id="credential-holder" name="holder_id" required>
+                      <option value="">Select organization member</option>
+                    </select>
+                  </label>
+                  <label>Status
+                    <select name="status">
+                      <option value="active">Active</option>
+                      <option value="verified">Verified</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
+                  </label>
+                  <label>Subject type
+                    <select name="subject_kind">
+                      <option value="person">Person</option>
+                      <option value="organization">Organization</option>
+                    </select>
+                  </label>
+                  <label>Private evidence
+                    <input name="evidence_note" maxlength="4096" autocomplete="off" required>
+                  </label>
+                </div>
+                <button type="submit">Issue credential</button>
+              </form>
+            </fieldset>
+            <p id="credential-result" class="result" hidden></p>
+
+            <div class="subpanel">
+              <h3>Credential access</h3>
+              <div class="catalog-row">
+                <label>Credential
+                  <select id="credential-select">
+                    <option value="">No credentials available</option>
+                  </select>
+                </label>
+                <button id="credentials-reload" class="secondary" type="button">Refresh</button>
+              </div>
+              <div class="actions">
+                <button id="credential-public" class="secondary" type="button">Read public data</button>
+                <button id="credential-evidence" type="button">Read private evidence</button>
+              </div>
+              <p id="credential-access-result" class="result" hidden></p>
+            </div>
+
+            <details class="advanced">
+              <summary>Advanced proof tools</summary>
+              <form id="proof-form" class="form-stack">
+                <label>Credential
+                  <select id="proof-credential" name="credential_id" required></select>
+                </label>
+                <label>Claim
+                  <select name="claim_name">
+                    <option value="qualification">Qualification</option>
+                    <option value="status">Status</option>
+                    <option value="subject_kind">Subject type</option>
+                    <option value="subject_id">Subject identity</option>
+                    <option value="evidence_policy">Evidence policy</option>
+                    <option value="evidence_note">Evidence note</option>
+                  </select>
+                </label>
+                <label>Proof access
+                  <select name="proof_type">
+                    <option value="public">Public</option>
+                    <option value="holder">Holder</option>
+                  </select>
+                </label>
+                <button type="submit">Create proof</button>
+              </form>
+              <p id="proof-result" class="result" hidden></p>
+            </details>
+          </article>
+        </section>
+
+        <section class="view-stage" data-view="portfolios" hidden>
+          <article class="panel domain-panel">
+            <div class="panel-head"><h2>Portfolios</h2><span>HOLDER</span></div>
+            <form id="portfolio-create-form" class="form-stack">
+              <h3>Create portfolio</h3>
+              <label>Name
+                <input name="name" maxlength="128" autocomplete="off" required>
+              </label>
+              <label>Private holder message
+                <textarea name="holder_message" maxlength="4096" required></textarea>
+              </label>
+              <button type="submit">Create portfolio</button>
+            </form>
+            <p id="portfolio-result" class="result" hidden></p>
+            <div class="subpanel">
+              <div class="catalog-row">
+                <label>Portfolio
+                  <select id="portfolio-select">
+                    <option value="">No portfolios yet</option>
+                  </select>
+                </label>
+                <button id="portfolios-reload" class="secondary" type="button">Refresh</button>
+              </div>
+              <div class="actions">
+                <button id="portfolio-private" class="secondary" type="button">Read private message</button>
+                <button id="portfolio-preview" class="secondary" type="button">Preview sample</button>
+              </div>
+              <form id="package-upload-form" class="form-stack">
+                <label>TAR archive containing sample.json, up to 1 MiB
+                  <input name="archive" type="file" accept=".tar,application/x-tar" required>
+                </label>
+                <button type="submit">Upload package</button>
+              </form>
+              <p id="portfolio-access-result" class="result" hidden></p>
+            </div>
+          </article>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

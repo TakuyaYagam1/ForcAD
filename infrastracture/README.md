@@ -42,8 +42,13 @@ Team order assigns consecutive VLANs and one /24 per entry. Player teams get a
 /29 VPN block for up to five members or a /28 for six to thirteen. An NPC gets a
 VLAN and vulnbox address, but no participant VPN block or client identities.
 Size the participant pool for player teams only, separate from the admin VPN.
-Put logos under `public/teams/` or `public/brand/` and checkers under
-`checkers/`; leave a logo value empty when unused.
+Put logos under `public/teams/` or `public/brand/`; leave a logo value empty when unused.
+The example uses [Skills](../example_game_service/README.md) from
+`tasks.source = "example_game_service/checker"`. For your own game remove
+`source` and put each checker in a private `checkers/<service>/` directory.
+Use `<service>/checker.py` as the task path. The bundle includes each selected
+checker directory and `deployment/docker/worker/requirements.txt`, not the
+team service. Deploy the service separately.
 
 Set `[board_tls] enabled = true` to serve the board over HTTPS as well. Choose
 the certificate with `mode` (`self-signed` for the Router WAN IP and the ForcAD

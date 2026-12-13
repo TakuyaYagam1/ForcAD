@@ -33,7 +33,9 @@ find "${RELEASE_DIR}" -type f \( \
   -name '*.env' -o \
   -name '.env' -o \
   \( -name '.env.*' ! -name '.env.example' \) -o \
-  \( -name 'config.yml' ! -path "${RELEASE_DIR}/backend/integration_test/fixtures/config.yml" \) -o \
+  \( -name 'config.yml' \
+    ! -path "${RELEASE_DIR}/backend/integration_test/fixtures/config.yml" \
+    ! -path "${RELEASE_DIR}/example_game_service/checker/config.yml" \) -o \
   -name 'config_backup*.yml' -o \
   -name '*.tsbuildinfo' -o \
   -name '.DS_Store' \

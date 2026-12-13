@@ -1,0 +1,11 @@
+# Copy this task into the organizer's config/config.yml under tasks.
+# The path is relative to game.checkers_path (/checkers/ by default).
+tasks:
+  - name: Skills
+    checker: checker.py
+    checker_timeout: 20
+    checker_type: pfr
+    puts: 2
+    gets: 1
+    places: 2
+    default_score: 2500

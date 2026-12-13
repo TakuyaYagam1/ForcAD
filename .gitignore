@@ -21,14 +21,13 @@ htmlcov/
 docker_volumes
 
 *config.yml
+!/example_game_service/checker/config.yml
 config_backup*.yml
 /forcad-*.tar.gz
 /.forcad-backup-*
 /backend/db/test_data/*.dump
 
-checkers/*
-!checkers/requirements.txt
-!checkers/examples/
+/checkers/
 
 *.env
 /docker-compose-base.yml

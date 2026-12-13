@@ -1,0 +1,11 @@
+parser:
+  infer_types: true
+generator:
+  features:
+    disable_all: true
+    enable:
+      - paths/server
+  initialisms:
+    - inherit
+    - ID
+    - URL

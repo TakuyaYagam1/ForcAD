@@ -82,7 +82,7 @@ FROM checker-base AS checker-build
 RUN apk add --no-cache build-base libffi-dev libpq-dev
 
 COPY --from=uv /uv /uvx /usr/local/bin/
-COPY checkers/requirements.txt /tmp/checker-requirements.txt
+COPY deployment/docker/worker/requirements.txt /tmp/checker-requirements.txt
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy

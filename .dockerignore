@@ -28,8 +28,8 @@
 /config/runtime
 /infrastracture/settings.toml
 /infrastracture/runtime
-/checkers/**
-!/checkers/requirements.txt
+/checkers
+/example_game_service
 /README.md
 /cli
 /docker_volumes

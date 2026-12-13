@@ -19,12 +19,12 @@ game:
   # get_period: 60
 
 tasks:
-  - name: example_service
-    checker: examples/note/checker.py
-    checker_timeout: 10
-    checker_type: hackerdom
+  - name: Skills
+    checker: checker.py
+    checker_timeout: 20
+    checker_type: pfr
     puts: 2
-    gets: 2
+    gets: 1
     places: 2
     default_score: 2500
     # Task-specific CHECK/GET interval in seconds; blitz only.

@@ -54,7 +54,7 @@ def passed(description):
     print(f"PASS {description}", flush=True)
 
 
-def probe(role, host, kind="http", port=8080, allowed=True, peer=None, path="/health"):
+def probe(role, host, kind="http", port=8081, allowed=True, path="/healthz"):
     result = execute(
         role,
         "python",
@@ -70,8 +70,8 @@ def probe(role, host, kind="http", port=8080, allowed=True, peer=None, path="/he
     document = json.loads(result.stdout)
     if allowed:
         assert result.returncode == 0, (role, host, port, result.stdout, result.stderr)
-        if peer is not None:
-            assert document.get("peer") == peer, document
+        if kind == "http":
+            assert document["status"] == 200, document
     else:
         assert result.returncode == 1 and document == {"connected": False}, (
             role,
@@ -80,10 +80,7 @@ def probe(role, host, kind="http", port=8080, allowed=True, peer=None, path="/he
             result.stdout,
             result.stderr,
         )
-    passed(
-        f"{role} -> {host}:{port} {'allowed' if allowed else 'blocked'}"
-        + (f", source {peer}" if peer else "")
-    )
+    passed(f"{role} -> {host}:{port} {'allowed' if allowed else 'blocked'}")
 
 
 def phase(value):
@@ -137,33 +134,16 @@ def main():
     check_routes()
     original = (ROOT / ".demo/network/phase").read_text().strip()
     assert original in {"game", "pre-game"}
-    filtering = False
     try:
         phase("game")
         for index, team in enumerate(teams):
             player = f"demo-player{team['id']}"
             neighbor = teams[(index + 1) % len(teams)]
-            probe(player, team["vulnbox"], "tcp", 22)
-            probe(player, neighbor["vulnbox"], "tcp", 22, allowed=False)
-            probe(player, neighbor["vulnbox"], peer=neighbor["gateway"])
-            probe("demo-forcad", team["vulnbox"], peer=team["gateway"])
-            probe("demo-admin", team["vulnbox"], "tcp", 22)
+            probe(player, team["vulnbox"])
+            probe(player, neighbor["vulnbox"])
+            probe("demo-forcad", team["vulnbox"])
             probe(f"demo-team{team['id']}", neighbor["vulnbox"], allowed=False)
-        for player, target, gateway in (
-            ("demo-player1", "10.183.101.2", "10.183.101.1"),
-            ("demo-player1", "10.183.102.2", "10.183.102.1"),
-            ("demo-player2", "10.183.101.2", "10.183.101.1"),
-            ("demo-admin", "10.183.102.2", "10.183.102.1"),
-            ("demo-forcad", "10.183.102.2", "10.183.102.1"),
-        ):
-            probe(player, target, peer=gateway)
-        probe("demo-player1", "10.183.102.2", "ws", 8081)
-        probe("demo-player1", "10.183.102.2", "tcp", 9001)
-        probe("demo-player1", "10.183.102.2", "udp", 9000)
-        probe("demo-player1", "10.183.101.2", "tcp", 22)
-        probe("demo-player1", "10.183.102.2", "tcp", 22, allowed=False)
-        probe("demo-player2", "10.183.101.2", "tcp", 22, allowed=False)
-        probe("demo-admin", "10.183.102.2", "tcp", 22)
+        probe("demo-admin", teams[0]["vulnbox"])
         probe("demo-player1", "10.183.2.10", port=80, path="/api/v1/client/teams/")
         for host, port in (
             ("10.183.2.10", 9090),
@@ -191,45 +171,18 @@ def main():
         passed("VPN peers from different teams are isolated")
 
         phase("pre-game")
-        for target in (team["vulnbox"] for team in teams):
-            execute("demo-player1", "ping", "-c", "1", "-W", "2", target)
-            passed("pre-game ping " + target)
-            probe("demo-player1", target, allowed=False)
-            probe("demo-player1", target, "tcp", 22, allowed=False)
-        probe("demo-admin", "10.183.102.2", "tcp", 22)
-        probe("demo-forcad", "10.183.102.2", peer="10.183.102.1")
+        for team in teams:
+            probe("demo-player1", team["vulnbox"], allowed=team["id"] == 1)
+        probe("demo-admin", teams[1]["vulnbox"])
+        probe("demo-forcad", teams[1]["vulnbox"])
         probe("demo-player1", "10.183.2.10", port=80, path="/api/v1/client/teams/")
         phase("game")
-
-        existing = execute(
-            "demo-team2",
-            "nft",
-            "list",
-            "table",
-            "inet",
-            "demo_filter_test",
-            check=False,
+        subprocess.run(
+            COMPOSE + ["exec", "-T", "worker", "python", "/smoke.py", teams[0]["vulnbox"]],
+            check=True,
+            timeout=150,
         )
-        assert existing.returncode != 0, (
-            "Refusing to replace an existing guest test table"
-        )
-        execute(
-            "demo-team2",
-            "nft",
-            "-f",
-            "-",
-            input=(
-                "table inet demo_filter_test {\n chain input {\n"
-                "type filter hook input priority -20; policy accept;\n tcp dport 9001 drop\n }\n}\n"
-            ),
-        )
-        filtering = True
-        probe("demo-player1", "10.183.102.2", "tcp", 9001, allowed=False)
-        probe("demo-player1", "10.183.102.2", peer="10.183.102.1")
-        execute("demo-team2", "nft", "delete", "table", "inet", "demo_filter_test")
-        filtering = False
-        probe("demo-player1", "10.183.102.2", "tcp", 9001)
-        passed("vulnbox filtering is controlled independently by the team")
+        passed("Skills checker exercises both locations from the worker")
 
         wait_for(
             "game sensor is healthy",
@@ -248,19 +201,8 @@ def main():
                 for source, target in pairs
             ),
         )
-        wait_for(
-            "all teams have an observed WebSocket",
-            lambda: all(
-                value(
-                    f'forcad_game_websocket_connections{{source_team_ip="{source}",team_ip="{target}"}}'
-                )
-                >= 1
-                for source, target in pairs
-            ),
-        )
-        assert value("sum(forcad_game_udp_flows_total)") > 0
         assert value("sum(forcad_game_tcp_established_total)") > 0
-        passed("TCP and UDP metrics reach Prometheus")
+        passed("Skills TCP connections reach Prometheus")
         dashboard = json.loads(
             (ROOT / "deployment/monitoring/grafana/dashboards/traffic.json").read_text()
         )
@@ -284,6 +226,7 @@ def main():
                     rows = query(expression)
                     if panel["type"] == "timeseries":
                         assert len(rows) <= 1, (panel["title"], rows)
+        probe("demo-player1", teams[1]["vulnbox"])
         wait_for(
             "dashboard queries and VPN source -> team packet attribution",
             lambda: any(
@@ -296,63 +239,7 @@ def main():
             ),
         )
 
-        selector = '{source_team_ip="10.183.101.2",team_ip="10.183.102.2"}'
-        before = value("forcad_game_http_requests_total" + selector)
-        before_ws = value("forcad_game_websocket_connections" + selector)
-        load = subprocess.Popen(
-            COMPOSE
-            + [
-                "exec",
-                "-T",
-                "demo-farm1",
-                "python",
-                "load.py",
-                "--rps",
-                "20",
-                "--seconds",
-                "35",
-                "--ws",
-                "3",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            wait_for(
-                "load adds three observed WebSockets",
-                lambda: (
-                    value("forcad_game_websocket_connections" + selector)
-                    >= before_ws + 3
-                ),
-                seconds=30,
-            )
-            output, error = load.communicate(timeout=45)
-            assert load.returncode == 0, error
-            report = json.loads(output)
-            assert report["requests"] >= 400 and report["failed"] == 0, report
-            wait_for(
-                "game HTTP counter includes the load",
-                lambda: (
-                    value("forcad_game_http_requests_total" + selector) >= before + 400
-                ),
-            )
-            wait_for(
-                "closed load WebSockets are removed",
-                lambda: (
-                    value("forcad_game_websocket_connections" + selector) <= before_ws
-                ),
-            )
-            passed(
-                f"bounded load: {report['requests']} successful HTTP requests; WS open/close counted"
-            )
-        finally:
-            if load.poll() is None:
-                load.terminate()
-                load.communicate(timeout=10)
     finally:
-        if filtering:
-            execute("demo-team2", "nft", "delete", "table", "inet", "demo_filter_test")
         phase(original)
     print(
         f"Demo checks passed: {PASSED}. Network phase restored to {original}.",

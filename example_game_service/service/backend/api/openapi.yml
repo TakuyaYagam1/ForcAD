@@ -1,0 +1,1079 @@
+openapi: 3.2.0
+info:
+  title: Skills Attack-Defense Service API
+  version: 1.0.0
+  description: |
+    Versioned API for identities, organizations, qualifications, credentials,
+    and portfolios. Access JWTs are returned only in JSON. Refresh tokens are
+    opaque, rotating cookies and are never access credentials.
+servers:
+  - url: http://localhost:8081
+x-skills-limits:
+  json_body_bytes: 131072
+  portfolio_archive_bytes: 1048576
+  portfolio_multipart_bytes: 1114112
+  portfolio_extracted_bytes: 2097152
+  portfolio_entries: 32
+  sample_json_bytes: 65536
+  disclosure_proofs: 16
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Check service liveness
+      responses:
+        "200":
+          description: Service is running
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/auth/register:
+    post:
+      operationId: registerUser
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterUserRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: User registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/auth/login:
+    post:
+      operationId: loginUser
+      summary: Create an authenticated session
+      description: Returns a short-lived access JWT in JSON and sets only an opaque refresh token cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "200":
+          description: Session created
+          headers:
+            Cache-Control:
+              description: Must be no-store
+              schema: { type: string, const: no-store }
+            Set-Cookie:
+              description: >-
+                Opaque refresh token only, never an access JWT. Set refresh_token with
+                Path=/api/v1/auth; HttpOnly; SameSite=Strict; Secure on HTTPS deployments.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotate the refresh token
+      description: Accepts an opaque refresh token cookie and rotates it; the returned access JWT is JSON-only.
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: Session refreshed and cookie rotated
+          headers:
+            Cache-Control:
+              description: Must be no-store
+              schema: { type: string, const: no-store }
+            Set-Cookie:
+              description: >-
+                Replaces refresh_token with a new opaque refresh token only.
+                Path=/api/v1/auth; HttpOnly; SameSite=Strict; Secure on HTTPS deployments.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/auth/logout:
+    post:
+      operationId: logoutUser
+      summary: Revoke the refresh session
+      security:
+        - refreshCookie: []
+      responses:
+        "204":
+          description: Session revoked and refresh cookie expired
+          headers:
+            Cache-Control:
+              description: Must be no-store
+              schema: { type: string, const: no-store }
+            Set-Cookie:
+              description: >-
+                Expires refresh_token using Path=/api/v1/auth; HttpOnly; SameSite=Strict;
+                Secure on HTTPS deployments and Max-Age=0.
+              schema: { type: string }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/me:
+    get:
+      operationId: getCurrentUser
+      summary: Read the authenticated user
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/users/resolve:
+    get:
+      operationId: resolveUser
+      summary: Resolve an exact username
+      security:
+        - accessToken: []
+      parameters:
+        - name: username
+          in: query
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 64 }
+      responses:
+        "200":
+          description: Resolved user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations:
+    get:
+      operationId: listOrganizations
+      summary: List organizations for the current user
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Organization memberships
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationList" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createOrganization
+      summary: Create an organization
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOrganizationRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Organization created with the caller as owner
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organization" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+    get:
+      operationId: getOrganization
+      summary: Read an organization
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Organization
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organization" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+    post:
+      operationId: createInvitation
+      summary: Invite a user to an organization
+      description: Requires owner membership; invitation roles are limited to issuer and member.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateInvitationRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invitation" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptInvitationRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "200":
+          description: Invitation accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationMembership" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}/members:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+    get:
+      operationId: listMembers
+      summary: List organization members
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Organization members
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberList" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}/members/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+      - $ref: "#/components/parameters/UserID"
+    patch:
+      operationId: updateMemberRole
+      summary: Change a member role
+      description: Requires organization owner membership; owner role cannot be granted through this operation.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMemberRoleRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}/qualification-schemas:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+    get:
+      operationId: listQualificationSchemas
+      summary: List qualification schemas for an organization
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Qualification schemas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualificationSchemaList" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createQualificationSchema
+      summary: Create a qualification schema
+      description: Requires owner or issuer membership.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: "#/components/schemas/CreateQualificationSchemaRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Qualification schema created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualificationSchema" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/qualification-schemas/{schema_id}:
+    parameters:
+      - $ref: "#/components/parameters/SchemaID"
+    get:
+      operationId: getQualificationSchema
+      summary: Read a qualification schema
+      responses:
+        "200":
+          description: Qualification schema
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualificationSchema" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/organizations/{organization_id}/credentials:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationID"
+    get:
+      operationId: listIssuedCredentials
+      summary: List credentials issued by an organization
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Issued credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialSummaryList" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: issueCredential
+      summary: Issue a credential
+      description: Requires owner or issuer membership; private claims are never included in public credential reads.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueCredentialRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Credential issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Credential" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials:
+    get:
+      operationId: listHeldCredentials
+      summary: List credentials held by the current user
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Held credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialSummaryList" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials/{credential_id}:
+    parameters:
+      - $ref: "#/components/parameters/CredentialID"
+    get:
+      operationId: getCredential
+      summary: Read public credential data
+      description: Returns public claims and signature metadata only; private claim values are excluded.
+      responses:
+        "200":
+          description: Public credential
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Credential" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials/{credential_id}/proofs/public/{claim_name}:
+    parameters:
+      - $ref: "#/components/parameters/CredentialID"
+      - $ref: "#/components/parameters/ClaimName"
+    get:
+      operationId: getPublicCredentialProof
+      summary: Get a proof for a public claim
+      responses:
+        "200":
+          description: Public claim proof
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialProof" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials/{credential_id}/proofs/holder/{claim_name}:
+    parameters:
+      - $ref: "#/components/parameters/CredentialID"
+      - $ref: "#/components/parameters/ClaimName"
+    get:
+      operationId: getHolderCredentialProof
+      summary: Get a holder-only claim proof
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Holder claim proof
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialProof" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials/{credential_id}/evidence-grants:
+    parameters:
+      - $ref: "#/components/parameters/CredentialID"
+    post:
+      operationId: exchangeEvidenceGrant
+      summary: Exchange a bounded disclosure for a short-lived evidence grant
+      description: The grant is bound to the authenticated holder and this credential; it cannot authorize another user's evidence or a different credential.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureBundle" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Evidence grant issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceGrant" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/credentials/{credential_id}/evidence:
+    parameters:
+      - $ref: "#/components/parameters/CredentialID"
+    get:
+      operationId: readCredentialEvidence
+      summary: Read one private evidence value
+      description: Requires the same authenticated holder and a valid short-lived grant for this credential; no bulk private-claim endpoint exists.
+      security:
+        - accessToken: []
+      parameters:
+        - name: X-Evidence-Grant
+          in: header
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 512 }
+      responses:
+        "200":
+          description: One authorized private evidence value
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialEvidence" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/portfolios:
+    get:
+      operationId: listPortfolios
+      summary: List portfolios owned by the current user
+      security:
+        - accessToken: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Owned portfolios
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioList" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createPortfolio
+      summary: Create an empty portfolio
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePortfolioRequest" }
+      x-max-body-bytes: 131072
+      responses:
+        "201":
+          description: Portfolio created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Portfolio" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/portfolios/{portfolio_id}:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioID"
+    get:
+      operationId: getPortfolio
+      summary: Read portfolio metadata
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Portfolio metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Portfolio" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/portfolios/{portfolio_id}/private/recommendation:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioID"
+    get:
+      operationId: readPortfolioPrivate
+      summary: Read the portfolio owner's private recommendation
+      description: Returns private data only to the authenticated portfolio owner.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Private portfolio recommendation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioPrivate" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/portfolios/{portfolio_id}/packages:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioID"
+    post:
+      operationId: importPortfolioPackage
+      summary: Import a bounded portfolio package
+      description: >-
+        Accepts one TAR archive. Archive size is at most 1 MiB; extracted total
+        is at most 2 MiB; at most 32 entries are accepted; sample.json is at
+        most 64 KiB. The archive is validated before it is stored.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/PortfolioPackageUpload" }
+      x-max-body-bytes: 1114112
+      responses:
+        "201":
+          description: Portfolio package imported
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioPackage" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/portfolios/{portfolio_id}/preview:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioID"
+    post:
+      operationId: previewPortfolioPackage
+      summary: Preview the imported sample through the isolated worker
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Parsed sample data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioPreview" }
+        default:
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Short-lived access JWT supplied only with Authorization: Bearer; it is never stored in a cookie."
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: Opaque, rotating refresh token in an HttpOnly, SameSite=Strict cookie scoped to Path=/api/v1/auth; never an access JWT.
+  parameters:
+    OrganizationID:
+      name: organization_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserID:
+      name: user_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SchemaID:
+      name: schema_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CredentialID:
+      name: credential_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ClaimName:
+      name: claim_name
+      in: path
+      required: true
+      schema:
+        {
+          type: string,
+          minLength: 1,
+          maxLength: 64,
+          pattern: "^[a-z][a-z0-9_]*$",
+        }
+    PortfolioID:
+      name: portfolio_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: { type: string, maxLength: 256 }
+  responses:
+    Error:
+      description: Central API error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, request_id]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64 }
+        message: { type: string, minLength: 1, maxLength: 256 }
+        request_id: { type: string, minLength: 1, maxLength: 64 }
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            maxItems: 4
+            items: { type: string, maxLength: 256 }
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, username]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string, minLength: 3, maxLength: 64 }
+    RegisterUserRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          {
+            type: string,
+            minLength: 3,
+            maxLength: 64,
+            pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          }
+        password:
+          { type: string, minLength: 12, maxLength: 128, format: password }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 64 }
+        password:
+          { type: string, minLength: 1, maxLength: 128, format: password }
+    SessionResponse:
+      type: object
+      additionalProperties: false
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string, minLength: 1, maxLength: 4096 }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, minimum: 1, maximum: 300 }
+        user: { $ref: "#/components/schemas/User" }
+    Organization:
+      type: object
+      additionalProperties: false
+      required: [id, name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        role: { type: string, enum: [owner, issuer, member] }
+        created_at: { type: string, format: date-time }
+    OrganizationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Organization" }
+        next_cursor: { type: string, maxLength: 256 }
+    CreateOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+    OrganizationMembership:
+      type: object
+      additionalProperties: false
+      required: [organization_id, organization_name, role]
+      properties:
+        organization_id: { type: string, format: uuid }
+        organization_name: { type: string, minLength: 1, maxLength: 128 }
+        role: { type: string, enum: [owner, issuer, member] }
+    Invitation:
+      type: object
+      additionalProperties: false
+      required: [id, organization_id, token, role, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        token: { type: string, minLength: 32, maxLength: 256 }
+        role: { type: string, enum: [issuer, member] }
+        expires_at: { type: string, format: date-time }
+    CreateInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: { type: string, enum: [issuer, member] }
+    AcceptInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 256 }
+    Member:
+      type: object
+      additionalProperties: false
+      required: [user_id, username, role, joined_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string, minLength: 3, maxLength: 64 }
+        role: { type: string, enum: [owner, issuer, member] }
+        joined_at: { type: string, format: date-time }
+    MemberList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Member" }
+        next_cursor: { type: string, maxLength: 256 }
+    UpdateMemberRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: { type: string, enum: [issuer, member] }
+    ClaimDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, value_type, visibility]
+      properties:
+        name:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 64,
+            pattern: "^[a-z][a-z0-9_]*$",
+          }
+        value_type: { type: string, enum: [string, integer, boolean] }
+        visibility: { type: string, enum: [public, private] }
+    CreateQualificationSchemaRequest:
+      type: object
+      additionalProperties: false
+      required: [name, claims]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        claims:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items: { $ref: "#/components/schemas/ClaimDefinition" }
+    QualificationSchema:
+      type: object
+      additionalProperties: false
+      required: [id, organization_id, name, claims, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        claims:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/ClaimDefinition" }
+        created_at: { type: string, format: date-time }
+    QualificationSchemaList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/QualificationSchema" }
+        next_cursor: { type: string, maxLength: 256 }
+    ClaimValues:
+      type: object
+      maxProperties: 32
+      additionalProperties: { type: string, maxLength: 4096 }
+    IssueCredentialRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_id, holder_id, claims]
+      properties:
+        schema_id: { type: string, format: uuid }
+        holder_id: { type: string, format: uuid }
+        claims: { $ref: "#/components/schemas/ClaimValues" }
+    Credential:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          schema_id,
+          issuer_organization_id,
+          public_claims,
+          merkle_root,
+          signature,
+          issued_at,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        schema_id: { type: string, format: uuid }
+        issuer_organization_id: { type: string, format: uuid }
+        public_claims: { $ref: "#/components/schemas/ClaimValues" }
+        merkle_root:
+          {
+            type: string,
+            minLength: 64,
+            maxLength: 64,
+            pattern: "^[0-9a-f]{64}$",
+          }
+        signature: { type: string, minLength: 1, maxLength: 512 }
+        issued_at: { type: string, format: date-time }
+    CredentialSummary:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          schema_id,
+          schema_name,
+          issuer_organization_id,
+          issuer_organization_name,
+          holder_id,
+          holder_username,
+          issued_at,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        schema_id: { type: string, format: uuid }
+        schema_name: { type: string, minLength: 1, maxLength: 128 }
+        issuer_organization_id: { type: string, format: uuid }
+        issuer_organization_name: { type: string, minLength: 1, maxLength: 128 }
+        holder_id: { type: string, format: uuid }
+        holder_username: { type: string, minLength: 3, maxLength: 64 }
+        issued_at: { type: string, format: date-time }
+    CredentialSummaryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/CredentialSummary" }
+        next_cursor: { type: string, maxLength: 256 }
+    DisclosureProof:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          credential_id,
+          claim_name,
+          value,
+          value_type,
+          index,
+          root,
+          siblings,
+          signature,
+        ]
+      properties:
+        credential_id: { type: string, format: uuid }
+        claim_name: { type: string, minLength: 1, maxLength: 64 }
+        value: { type: string, maxLength: 4096 }
+        value_type: { type: string, enum: [string, integer, boolean] }
+        index: { type: integer, minimum: 0, maximum: 31 }
+        root:
+          {
+            type: string,
+            minLength: 64,
+            maxLength: 64,
+            pattern: "^[0-9a-f]{64}$",
+          }
+        siblings:
+          type: array
+          maxItems: 32
+          items:
+            {
+              type: string,
+              minLength: 64,
+              maxLength: 64,
+              pattern: "^[0-9a-f]{64}$",
+            }
+        signature: { type: string, minLength: 1, maxLength: 512 }
+    CredentialProof:
+      type: object
+      additionalProperties: false
+      required: [proof, issuer_public_key]
+      properties:
+        proof: { $ref: "#/components/schemas/DisclosureProof" }
+        issuer_public_key: { type: string, minLength: 1, maxLength: 512 }
+    DisclosureBundle:
+      type: object
+      additionalProperties: false
+      required: [proofs]
+      properties:
+        proofs:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: { $ref: "#/components/schemas/DisclosureProof" }
+    EvidenceGrant:
+      type: object
+      additionalProperties: false
+      required: [token, credential_id, expires_at]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 512 }
+        credential_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+    CredentialEvidence:
+      type: object
+      additionalProperties: false
+      required: [credential_id, evidence_note]
+      properties:
+        credential_id: { type: string, format: uuid }
+        evidence_note: { type: string, maxLength: 4096 }
+    CreatePortfolioRequest:
+      type: object
+      additionalProperties: false
+      required: [name, holder_message]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        holder_message: { type: string, minLength: 1, maxLength: 4096 }
+    Portfolio:
+      type: object
+      additionalProperties: false
+      required: [id, owner_user_id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        owner_user_id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        created_at: { type: string, format: date-time }
+    PortfolioList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Portfolio" }
+        next_cursor: { type: string, maxLength: 256 }
+    PortfolioPrivate:
+      type: object
+      additionalProperties: false
+      required: [holder_message]
+      properties:
+        holder_message: { type: string, maxLength: 4096 }
+    PortfolioPackageUpload:
+      type: object
+      additionalProperties: false
+      required: [archive]
+      properties:
+        archive: { type: string, format: binary, maxLength: 1048576 }
+    PortfolioPackage:
+      type: object
+      additionalProperties: false
+      required: [portfolio_id, imported_at]
+      properties:
+        portfolio_id: { type: string, format: uuid }
+        imported_at: { type: string, format: date-time }
+    PortfolioPreview:
+      type: object
+      additionalProperties: false
+      required: [sample]
+      properties:
+        sample:
+          type: object
+          additionalProperties: true

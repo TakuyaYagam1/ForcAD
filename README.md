@@ -20,7 +20,7 @@ cp -n deployment/docker/.env.example deployment/docker/.env
 ```
 
 1. Set the schedule, teams and services in `config/config.yml`. It seeds a new database; PostgreSQL owns the game state after initialization.
-2. Put executable checkers under `checkers/` and their Python dependencies in `checkers/requirements.txt`. See the [reference checker](checkers/examples/README.md).
+2. Create a private `checkers/` directory for executable checkers. For the sample configuration, follow the [Skills service and checker guide](example_game_service/README.md). Additional worker dependencies belong in `deployment/docker/worker/requirements.txt`.
 3. For a public hostname or reverse proxy, set `PUBLIC_ORIGIN` in `deployment/docker/.env` to the exact browser origin (scheme, host and port, no path). See [proxy settings](docs/CONFIGURATION.md#compose-environment).
 
 ```sh

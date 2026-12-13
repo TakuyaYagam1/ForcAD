@@ -1,0 +1,16 @@
+.git
+.gitignore
+.dockerignore
+README.md
+Makefile
+api/
+codegen/
+scripts/
+db/queries/
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.out
+*.test
+coverage/

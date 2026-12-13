@@ -1,4 +1,4 @@
-"""Build the demo's team services from the rendered inventory."""
+"""Build independent Skills stacks from the same Compose file as the example."""
 
 import copy
 import ipaddress
@@ -20,53 +20,85 @@ ComposeLoader.add_constructor("!reset", reset_value)
 ComposeLoader.add_constructor("!override", reset_value)
 
 
+def skills_stack(template, team, build):
+    # Only nginx shares the routed namespace. Scope DNS aliases to each team.
+    services = {}
+    for role, definition in template["services"].items():
+        service = copy.deepcopy(definition)
+        if "build" in service:
+            service["image"] = f"forcad-demo-skills-{role}:local"
+            if build:
+                context = service["build"]["context"].removeprefix("./")
+                service["build"]["context"] = f"../../example_game_service/service/{context}"
+            else:
+                del service["build"]
+        if "depends_on" in service:
+            service["depends_on"] = {
+                f"{team}-{name}": condition
+                for name, condition in service["depends_on"].items()
+            }
+        if "volumes" in service:
+            service["volumes"] = [f"{team}-{mount}" for mount in service["volumes"]]
+        if role == "frontend":
+            del service["ports"]
+            del service["networks"]
+            service["network_mode"] = f"service:{team}"
+            service["depends_on"][team] = {"condition": "service_healthy"}
+        elif "networks" in service:
+            service["networks"] = {
+                f"{team}-{name}": {"aliases": [role]} for name in service["networks"]
+            }
+        services[f"{team}-{role}"] = service
+    return services
+
+
 def compose_teams(root, inventory, capture_filter):
-    # Read shared container defaults; !reset tags only occur on base services.
     source = yaml.load(
-        (root / "deployment/docker/compose.demo.yml").read_text(),
-        Loader=ComposeLoader,
+        (root / "deployment/docker/compose.demo.yml").read_text(), Loader=ComposeLoader
+    )
+    template = yaml.safe_load(
+        (root / "example_game_service/service/docker-compose.yml").read_text()
     )
     services = {}
     networks = {}
     volumes = {}
     router_networks = {}
+    # Two private bridges per team, up to 32 teams.
+    private_subnets = ipaddress.ip_network("172.30.242.0/23").subnets(new_prefix=29)
     for index, team in enumerate(inventory):
         number = team["id"]
-        peer = inventory[(index + 1) % len(inventory)]["id"]
         network = f"demo-team{number}"
-        player = f"demo-player{number}"
-        farm = f"demo-farm{number}"
+        private = f"{network}-skills"
         subnet = ipaddress.IPv4Network(team["network"])
         networks[network] = {
             "internal": True,
             "ipam": {
                 "config": [
-                    {
-                        "subnet": str(subnet),
-                        "gateway": str(subnet.broadcast_address - 1),
-                    }
+                    {"subnet": str(subnet), "gateway": str(subnet.broadcast_address - 1)}
                 ]
             },
         }
+        for name in template["networks"]:
+            networks[f"{network}-{name}"] = {
+                "internal": True,
+                "ipam": {"config": [{"subnet": str(next(private_subnets))}]},
+            }
         router_networks[network] = {
             "ipv4_address": team["gateway"],
             "interface_name": team["interface"],
         }
-        volume = f"{network}-data"
-        volumes[volume] = {}
         services[network] = {
-            **copy.deepcopy(source["x-team"]),
+            **source["x-team"],
             "environment": {"DEMO_GATEWAY": team["gateway"]},
-            "volumes": [
-                f"{volume}:/data",
-                f"../../.demo/network/seeds/team{number}:/app/seed:ro",
-            ],
             "networks": {
-                network: {"ipv4_address": team["vulnbox"], "interface_name": "eth0"}
+                network: {"ipv4_address": team["vulnbox"], "interface_name": "eth0"},
+                private: {"interface_name": "eth1"},
             },
         }
-        services[player] = {
-            **copy.deepcopy(source["x-player"]),
+        volumes.update({f"{network}-{name}": {} for name in template["volumes"]})
+        services.update(skills_stack(template, network, build=index == 0))
+        services[f"demo-player{number}"] = {
+            **source["x-player"],
             "networks": {
                 "demo-wan": {
                     "ipv4_address": f"172.30.241.{10 + number}",
@@ -76,19 +108,6 @@ def compose_teams(root, inventory, capture_filter):
             "volumes": [
                 f"../../.demo/network/players/team{number}.conf:/app/keys/wg0.conf:ro"
             ],
-        }
-        services[farm] = {
-            **copy.deepcopy(source["x-demo"]),
-            "command": ["traffic"],
-            "user": "10001:10001",
-            "network_mode": f"service:{player}",
-            "env_file": f"../../.demo/network/team{number}.env",
-            "depends_on": {
-                player: {"condition": "service_healthy"},
-                f"demo-team{peer}": {"condition": "service_healthy"},
-                "nginx": {"condition": "service_started"},
-                "demo-sensor": {"condition": "service_healthy"},
-            },
         }
     services["demo-router"] = {"networks": router_networks}
     command = list(source["services"]["demo-sensor"]["command"])

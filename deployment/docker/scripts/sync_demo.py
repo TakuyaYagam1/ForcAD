@@ -34,7 +34,7 @@ def sync_teams(request, configured, output):
                 "Demo database contains an unrecognized team; no teams changed"
             )
     updates, additions = [], []
-    for index, team in enumerate(configured):
+    for team in configured:
         current = by_token.get(team["token"])
         if current is None:
             current = next(
@@ -47,13 +47,8 @@ def sync_teams(request, configured, output):
             else:
                 updates.append({**current, "token": team["token"]})
             continue
-        allowed = {team["ip"]}
-        if index < 2:
-            allowed.update((f"172.30.240.{11 + index}", f"10.{101 + index}.0.2"))
-        if current["ip"] not in allowed:
-            raise SystemExit("Existing team address is not part of the demo")
         if current["ip"] != team["ip"]:
-            updates.append({**current, "ip": team["ip"]})
+            raise SystemExit("Existing team address is not part of the demo")
     if additions or updates:
         backup = output / "teams-before.json"
         if not backup.exists():

@@ -5,7 +5,6 @@ import os
 import posixpath
 import re
 import secrets
-import shutil
 import sys
 from pathlib import Path
 
@@ -17,8 +16,6 @@ sys.path.insert(0, str(ROOT / "infrastracture"))
 import render
 from demo_compose import compose_teams
 from demo_keys import prepare_keys
-
-OLD_IPS = (["172.30.240.11", "172.30.240.12"], ["10.101.0.2", "10.102.0.2"])
 
 
 def validate_settings(output, settings_path):
@@ -74,26 +71,6 @@ def game_matches(document, generated):
     return True
 
 
-def migrate_wireguard(output):
-    """Renumber existing demo peers without rotating keys."""
-    wireguard = output / "wireguard"
-    updates = {}
-    for path in [*wireguard.rglob("*.conf"), wireguard / "assignments.csv"]:
-        original = path.read_text()
-        content = re.sub(r"\b10\.(200|201)\.0\.", r"10.183.\1.", original)
-        content = content.replace(
-            "AllowedIPs = 10.0.0.0/8", "AllowedIPs = 10.183.0.0/16"
-        )
-        if content != original:
-            updates[path] = content
-    if updates:
-        backup = output / "wireguard-before-network"
-        if not backup.exists():
-            shutil.copytree(wireguard, backup)
-        for path, content in updates.items():
-            path.write_text(content)
-
-
 def main():
     root = Path(sys.argv[1]).resolve()
     state = root / ".demo"
@@ -112,15 +89,18 @@ def main():
     )
     inventory = render.teams(network)
     new_ips = [team["vulnbox"] for team in inventory]
-    if not 2 <= len(inventory) <= 32:
-        raise SystemExit("Demo supports 2..32 teams")
-    if len(teams) > len(inventory) or [team["ip"] for team in teams] not in (
-        *OLD_IPS,
-        new_ips[: len(teams)],
-    ):
+    if not 2 <= len(inventory) <= 32 or any(team["kind"] != "player" for team in inventory):
+        raise SystemExit("Demo supports 2..32 player teams")
+    if [team["ip"] for team in teams] != new_ips[: len(teams)]:
         raise SystemExit("Existing teams are not a prefix of the demo inventory")
     output = state / "network"
     validate_settings(output, settings_path)
+    environment = state / "compose.env"
+    current = environment.read_text() if environment.exists() else ""
+    keys = {line.partition("=")[0] for line in current.splitlines()}
+    required = ["GRAFANA_ADMIN_PASSWORD", "GRAFANA_CHECKER_DB_PASSWORD"]
+    if existing is not None and not keys.issuperset(required):
+        raise SystemExit("Restore the matching .demo/compose.env before reusing database volumes")
     changed = existing is None
     previous_count = len(teams)
     for team in generated["teams"][previous_count:]:
@@ -138,9 +118,8 @@ def main():
         if not re.fullmatch(r"[0-9a-f]{16}", team["token"]):
             raise SystemExit("Expected a 16-character hexadecimal team token")
         cidrs = [new_ips[index] + "/32", inventory[index]["vpn_cidr"]]
-        if team["ip"] != new_ips[index] or team.get("traffic_cidrs") != cidrs:
-            team.update(ip=new_ips[index], traffic_cidrs=cidrs)
-            changed = True
+        if team.get("traffic_cidrs") != cidrs:
+            raise SystemExit("Existing team traffic networks differ from the demo inventory")
     state.mkdir(mode=0o700, exist_ok=True)
     config.parent.mkdir(mode=0o700, exist_ok=True)
     files = render.render(network)
@@ -179,13 +158,15 @@ def main():
                 path.write_bytes(content)
             else:
                 path.write_text(content)
-    if (output / "wireguard").exists():
-        migrate_wireguard(output)
     prepare_keys(network, output)
-    for number in range(1, len(teams) + 1):
-        (output / "seeds" / f"team{number}").mkdir(
-            parents=True, exist_ok=True, mode=0o700
-        )
+    missing = [key for key in required if key not in keys]
+    if missing:
+        with environment.open("a") as settings:
+            environment.chmod(0o600)
+            if current and not current.endswith("\n"):
+                settings.write("\n")
+            for key in missing:
+                settings.write(f"{key}={secrets.token_hex(32)}\n")
     # Bind only these public files into the non-root collectors.
     for relative in (
         "prometheus.yml",
@@ -201,19 +182,6 @@ def main():
             if not backup.exists():
                 backup.write_bytes(existing)
         config.write_text(yaml.safe_dump(document, sort_keys=False, allow_unicode=True))
-    grafana = state / "compose.env"
-    if not grafana.exists():
-        grafana.write_text("GRAFANA_ADMIN_PASSWORD=" + secrets.token_hex(24) + "\n")
-    grafana_settings = grafana.read_text()
-    if not any(line.startswith("GRAFANA_CHECKER_DB_PASSWORD=") for line in grafana_settings.splitlines()):
-        separator = "" if grafana_settings.endswith("\n") else "\n"
-        with grafana.open("a") as settings:
-            settings.write(separator + "GRAFANA_CHECKER_DB_PASSWORD=" + secrets.token_hex(24) + "\n")
-    grafana.chmod(0o600)
-    for index, team in enumerate(teams):
-        (output / f"team{index + 1}.env").write_text(
-            f"DEMO_TOKEN={team['token']}\nDEMO_PEER={teams[(index + 1) % len(teams)]['ip']}\n"
-        )
     (output / "settings.toml").write_text(settings_path.read_text())
     print(
         f"Prepared router, VPN, {len(teams)} teams and players, admin VPN and game sensor. Existing keys and game data retained."
