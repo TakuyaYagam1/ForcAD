@@ -403,7 +403,9 @@ func (q *Queries) FinishDispatchRun(ctx context.Context, runID uuid.UUID) (Finis
 const getAttackData = `-- name: GetAttackData :many
 SELECT t.ip, f.task_id, f.public_flag_data
 FROM Flags f
-JOIN Teams t ON f.team_id = t.id
+JOIN Teams t ON f.team_id = t.id AND t.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 WHERE f.round >= $1::BIGINT - $2::BIGINT
   AND f.task_id = ANY($3::UUID[])
 ORDER BY f.task_id, t.ip, f.id
@@ -475,7 +477,7 @@ func (q *Queries) GetCheckerJobState(ctx context.Context, jobID uuid.UUID) (GetC
 }
 
 const getFlagByID = `-- name: GetFlagByID :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
+SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch
 FROM Flags
 WHERE id = $1
 `
@@ -492,12 +494,13 @@ func (q *Queries) GetFlagByID(ctx context.Context, id uuid.UUID) (Flag, error) {
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
 
 const getFlagByValue = `-- name: GetFlagByValue :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
+SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch
 FROM Flags
 WHERE flag = $1
 `
@@ -514,6 +517,7 @@ func (q *Queries) GetFlagByValue(ctx context.Context, flag string) (Flag, error)
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
@@ -553,8 +557,11 @@ func (q *Queries) GetFlagLifetime(ctx context.Context) (int32, error) {
 
 const getLiveFlagByID = `-- name: GetLiveFlagByID :one
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.id = $1
   AND f.round::BIGINT >= $2::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT
@@ -577,14 +584,18 @@ func (q *Queries) GetLiveFlagByID(ctx context.Context, arg GetLiveFlagByIDParams
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
 
 const getLiveFlagByValue = `-- name: GetLiveFlagByValue :one
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.flag = $1
   AND f.round::BIGINT >= $2::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT
@@ -607,14 +618,18 @@ func (q *Queries) GetLiveFlagByValue(ctx context.Context, arg GetLiveFlagByValue
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
 
 const getLiveFlagsByValues = `-- name: GetLiveFlagsByValues :many
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.flag = ANY($1::VARCHAR[])
   AND f.round::BIGINT >= $2::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT
@@ -643,6 +658,7 @@ func (q *Queries) GetLiveFlagsByValues(ctx context.Context, arg GetLiveFlagsByVa
 			&i.PublicFlagData,
 			&i.PrivateFlagData,
 			&i.VulnNumber,
+			&i.FlagEpoch,
 		); err != nil {
 			return nil, err
 		}
@@ -655,11 +671,15 @@ func (q *Queries) GetLiveFlagsByValues(ctx context.Context, arg GetLiveFlagsByVa
 }
 
 const getRandomRoundFlag = `-- name: GetRandomRoundFlag :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
-FROM Flags
-WHERE team_id = $1
-  AND task_id = $2
-  AND round = $3
+SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
+FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
+WHERE f.team_id = $1
+  AND f.task_id = $2
+  AND f.round = $3
 ORDER BY RANDOM()
 LIMIT 1
 `
@@ -682,6 +702,7 @@ func (q *Queries) GetRandomRoundFlag(ctx context.Context, arg GetRandomRoundFlag
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
@@ -768,9 +789,11 @@ func (q *Queries) HasUnfinishedJobsThroughRound(ctx context.Context, round int32
 }
 
 const insertFlag = `-- name: InsertFlag :one
-INSERT INTO Flags (flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
+INSERT INTO Flags (flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch)
+VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::BIGINT, (
+    SELECT cell.flag_epoch FROM TeamTasks AS cell WHERE cell.team_id = $2 AND cell.task_id = $3
+)))
+RETURNING id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch
 `
 
 type InsertFlagParams struct {
@@ -781,6 +804,7 @@ type InsertFlagParams struct {
 	PublicFlagData  string    `json:"public_flag_data"`
 	PrivateFlagData string    `json:"private_flag_data"`
 	VulnNumber      *int32    `json:"vuln_number"`
+	JobEpoch        *int64    `json:"job_epoch"`
 }
 
 func (q *Queries) InsertFlag(ctx context.Context, arg InsertFlagParams) (Flag, error) {
@@ -792,6 +816,7 @@ func (q *Queries) InsertFlag(ctx context.Context, arg InsertFlagParams) (Flag, e
 		arg.PublicFlagData,
 		arg.PrivateFlagData,
 		arg.VulnNumber,
+		arg.JobEpoch,
 	)
 	var i Flag
 	err := row.Scan(
@@ -803,6 +828,7 @@ func (q *Queries) InsertFlag(ctx context.Context, arg InsertFlagParams) (Flag, e
 		&i.PublicFlagData,
 		&i.PrivateFlagData,
 		&i.VulnNumber,
+		&i.FlagEpoch,
 	)
 	return i, err
 }
@@ -897,7 +923,7 @@ func (q *Queries) LockOpenCheckerJob(ctx context.Context, id uuid.UUID) (uuid.UU
 }
 
 const lockOwnedCheckerJob = `-- name: LockOwnedCheckerJob :one
-SELECT job.id
+SELECT job.flag_epoch
 FROM CheckerJobs AS job
 JOIN GameSession AS session ON session.id = 1
 WHERE job.id = $1
@@ -916,11 +942,11 @@ type LockOwnedCheckerJobParams struct {
 	ClaimedAt  pgtype.Timestamptz `json:"claimed_at"`
 }
 
-func (q *Queries) LockOwnedCheckerJob(ctx context.Context, arg LockOwnedCheckerJobParams) (uuid.UUID, error) {
+func (q *Queries) LockOwnedCheckerJob(ctx context.Context, arg LockOwnedCheckerJobParams) (int64, error) {
 	row := q.db.QueryRow(ctx, lockOwnedCheckerJob, arg.JobID, arg.OwnerToken, arg.ClaimedAt)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var flag_epoch int64
+	err := row.Scan(&flag_epoch)
+	return flag_epoch, err
 }
 
 const lockSessionForAttack = `-- name: LockSessionForAttack :one

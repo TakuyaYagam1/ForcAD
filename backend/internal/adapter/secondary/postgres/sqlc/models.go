@@ -76,6 +76,7 @@ type Checkerjob struct {
 	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
 	AggregateRound    bool               `json:"aggregate_round"`
 	Result            []byte             `json:"result"`
+	FlagEpoch         int64              `json:"flag_epoch"`
 }
 
 type Dispatchrun struct {
@@ -100,6 +101,7 @@ type Flag struct {
 	PublicFlagData  string    `json:"public_flag_data"`
 	PrivateFlagData string    `json:"private_flag_data"`
 	VulnNumber      *int32    `json:"vuln_number"`
+	FlagEpoch       int64     `json:"flag_epoch"`
 }
 
 type Gameconfig struct {
@@ -200,6 +202,7 @@ type Teamtask struct {
 	PublicMessage  string    `json:"public_message"`
 	PrivateMessage string    `json:"private_message"`
 	Command        string    `json:"command"`
+	FlagEpoch      int64     `json:"flag_epoch"`
 }
 
 type Teamtaskslog struct {

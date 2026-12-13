@@ -468,15 +468,16 @@ func (q *Queries) InsertCompletedRoundSnapshot(ctx context.Context, arg InsertCo
 const insertSchedulerJobs = `-- name: InsertSchedulerJobs :exec
 INSERT INTO CheckerJobs (
     id, run_id, round, payload, action, team_id, task_id, not_before,
-    expires_at, deadline_at, aggregate_round
+    expires_at, deadline_at, aggregate_round, flag_epoch
 )
 SELECT job.id, job.run_id, job.round, job.payload, job.action, job.team_id, job.task_id,
-       job.not_before, job.expires_at, job.expires_at AS deadline_at, job.aggregate_round
+       job.not_before, job.expires_at, job.expires_at AS deadline_at, job.aggregate_round, cell.flag_epoch
 FROM jsonb_to_recordset($1::JSONB) AS job(
     id UUID, run_id UUID, round INTEGER, payload JSONB, action VARCHAR(16),
     team_id UUID, task_id UUID, not_before TIMESTAMP WITH TIME ZONE,
     expires_at TIMESTAMP WITH TIME ZONE, aggregate_round BOOLEAN
 )
+LEFT JOIN TeamTasks AS cell ON cell.team_id = job.team_id AND cell.task_id = job.task_id
 `
 
 func (q *Queries) InsertSchedulerJobs(ctx context.Context, jobs []byte) error {

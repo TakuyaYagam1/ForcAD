@@ -43,12 +43,16 @@ func (r *Repository) Create(ctx context.Context, flag domain.Flag, owner *domain
 		return domain.Flag{}, fmt.Errorf("%s - reject flag insertion during game reset: %w", location, domain.ErrCheckerJobClosed)
 	}
 
+	// A PUT may finish after deactivation and reactivation. Keep the epoch
+	// assigned at dispatch rather than promoting it to a new flag.
+	var jobEpoch *int64
+
 	if owner != nil {
 		if owner.JobID == uuid.Nil() || owner.ClaimToken == "" {
 			return domain.Flag{}, fmt.Errorf("%s - validate checker job owner: %w", location, domain.ErrCheckerJobClosed)
 		}
 
-		_, err = queries.LockOwnedCheckerJob(ctx, sqlc.LockOwnedCheckerJobParams{
+		epoch, err := queries.LockOwnedCheckerJob(ctx, sqlc.LockOwnedCheckerJobParams{
 			JobID:      owner.JobID,
 			OwnerToken: &owner.ClaimToken,
 			ClaimedAt:  timestampNow(),
@@ -61,6 +65,8 @@ func (r *Repository) Create(ctx context.Context, flag domain.Flag, owner *domain
 		if err != nil {
 			return domain.Flag{}, fmt.Errorf("%s - verify checker job ownership: %w", location, err)
 		}
+
+		jobEpoch = &epoch
 	}
 
 	row, err := queries.InsertFlag(ctx, sqlc.InsertFlagParams{
@@ -71,6 +77,7 @@ func (r *Repository) Create(ctx context.Context, flag domain.Flag, owner *domain
 		PublicFlagData:  flag.PublicData,
 		PrivateFlagData: flag.PrivateData,
 		VulnNumber:      flag.VulnerabilityID,
+		JobEpoch:        jobEpoch,
 	})
 
 	if err != nil {

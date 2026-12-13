@@ -12,8 +12,12 @@ SELECT f.id, f.flag, f.team_id, f.task_id, f.round, owner.kind,
        EXISTS (SELECT 1 FROM StolenFlags s
                WHERE s.flag_id = f.id AND s.attacker_id = sqlc.arg(attacker_id)) AS stolen
 FROM Flags f
-JOIN Teams AS owner ON owner.id = f.team_id
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 WHERE f.flag = ANY(sqlc.arg(flag_values)::VARCHAR[])
+  AND EXISTS (SELECT 1 FROM Teams AS attacker
+              WHERE attacker.id = sqlc.arg(attacker_id) AND attacker.active AND attacker.kind = 'player')
 ORDER BY f.id;
 
 -- name: LockSubmissionTasks :many

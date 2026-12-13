@@ -9,6 +9,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+func TestParseRowRestoresFlagEpoch(t *testing.T) {
+	fields := []pgconn.FieldDescription{{
+		Name:        "flag_epoch",
+		DataTypeOID: pgtype.Int8OID,
+	}}
+	values := make([]any, 1)
+
+	for raw, want := range map[string]int64{
+		`{"flag_epoch":3}`: 3,
+		`{}`:               0,
+	} {
+		got, err := parseRow([]byte(raw), fields, values)
+
+		if err != nil || got[0] != want {
+			t.Fatalf("parseRow(%s) = %v, %v; want epoch %d", raw, got, err, want)
+		}
+	}
+}
+
 func TestParseRowAllowsMissingLegacyNullableColumns(t *testing.T) {
 	fields := []pgconn.FieldDescription{
 		{

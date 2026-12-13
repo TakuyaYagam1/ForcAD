@@ -103,6 +103,38 @@ func TestInitialMigrationRollbackAndReapply(t *testing.T) {
 	}
 }
 
+func TestMigrateRejectsMissingFlagRevocation(t *testing.T) {
+	for _, tc := range []struct {
+		name, change, reason string
+	}{
+		{"missing column", "ALTER TABLE Flags DROP COLUMN flag_epoch", "flags.flag_epoch has type missing"},
+		{"missing trigger", "DROP TRIGGER task_flag_epoch ON Tasks", "missing flag revocation triggers"},
+		{"disabled trigger", "ALTER TABLE Teams DISABLE TRIGGER team_flag_epoch", "missing flag revocation triggers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newMigrationFixture(t)
+
+			if err := db.Migrate(fixture.ctx, fixture.dsn); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := fixture.conn.Exec(fixture.ctx, tc.change); err != nil {
+				t.Fatal(err)
+			}
+
+			before := migrationSchemaState(t, fixture)
+
+			if err := db.Migrate(fixture.ctx, fixture.dsn); err == nil || !strings.Contains(err.Error(), tc.reason) {
+				t.Fatalf("expected rejection for %s: %v", tc.reason, err)
+			}
+
+			if migrationSchemaState(t, fixture) != before {
+				t.Fatal("schema or ledger changed on rejection")
+			}
+		})
+	}
+}
+
 func TestMigrateRejectsLegacySchemaWithoutCurrentRoundTime(t *testing.T) {
 	fixture := newMigrationFixture(t)
 

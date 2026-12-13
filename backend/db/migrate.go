@@ -104,6 +104,8 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 				('teams', 'id', 'uuid'), ('teams', 'kind', 'text'),
 				('tasks', 'id', 'uuid'),
 				('flags', 'id', 'uuid'), ('flags', 'team_id', 'uuid'), ('flags', 'task_id', 'uuid'),
+				('flags', 'flag_epoch', 'bigint'), ('teamtasks', 'flag_epoch', 'bigint'),
+				('checkerjobs', 'flag_epoch', 'bigint'),
 				('stolenflags', 'flag_id', 'uuid'), ('stolenflags', 'attacker_id', 'uuid'),
 				('stolenflags', 'applied_round', 'integer'),
 				('gameroundsnapshots', 'recovery_snapshot', 'jsonb'),
@@ -164,6 +166,20 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 
 		if !appliedRoundIndexExists {
 			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing idx_stolenflags_applied_round; initialize a fresh database", location)
+		}
+
+		var epochsEnabled bool
+
+		if err := database.QueryRowContext(ctx, `
+			SELECT count(*) = 2 FROM pg_trigger
+			WHERE (tgrelid, tgname) IN (('teams'::regclass, 'team_flag_epoch'), ('tasks'::regclass, 'task_flag_epoch'))
+			  AND tgenabled IN ('O', 'A')
+		`).Scan(&epochsEnabled); err != nil {
+			return fmt.Errorf("%s - inspect flag revocation triggers: %w", location, err)
+		}
+
+		if !epochsEnabled {
+			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing flag revocation triggers; initialize a fresh database", location)
 		}
 
 		return nil

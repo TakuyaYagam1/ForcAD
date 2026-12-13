@@ -9,52 +9,67 @@ FROM Teams
 WHERE id = sqlc.arg(team_id);
 
 -- name: GetFlagByValue :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
+SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch
 FROM Flags
 WHERE flag = $1;
 
 -- name: GetFlagByID :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
+SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch
 FROM Flags
 WHERE id = $1;
 
 -- name: GetLiveFlagByValue :one
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.flag = sqlc.arg(flag)
   AND f.round::BIGINT >= sqlc.arg(current_round)::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT;
 
 -- name: GetLiveFlagByID :one
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.id = sqlc.arg(id)
   AND f.round::BIGINT >= sqlc.arg(current_round)::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT;
 
 -- name: GetLiveFlagsByValues :many
 SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
-       f.public_flag_data, f.private_flag_data, f.vuln_number
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
 FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 JOIN GameConfig gc ON gc.id = 1
 WHERE f.flag = ANY(sqlc.arg(flag_values)::VARCHAR[])
   AND f.round::BIGINT >= sqlc.arg(current_round)::BIGINT - COALESCE(gc.flag_lifetime, 0)::BIGINT;
 
 -- name: GetRandomRoundFlag :one
-SELECT id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number
-FROM Flags
-WHERE team_id = sqlc.arg(team_id)
-  AND task_id = sqlc.arg(task_id)
-  AND round = sqlc.arg(round)
+SELECT f.id, f.flag, f.team_id, f.task_id, f.round,
+       f.public_flag_data, f.private_flag_data, f.vuln_number, f.flag_epoch
+FROM Flags f
+JOIN Teams AS owner ON owner.id = f.team_id AND owner.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
+WHERE f.team_id = sqlc.arg(team_id)
+  AND f.task_id = sqlc.arg(task_id)
+  AND f.round = sqlc.arg(round)
 ORDER BY RANDOM()
 LIMIT 1;
 
 -- name: InsertFlag :one
-INSERT INTO Flags (flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number;
+INSERT INTO Flags (flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch)
+VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE(sqlc.narg(job_epoch)::BIGINT, (
+    SELECT cell.flag_epoch FROM TeamTasks AS cell WHERE cell.team_id = $2 AND cell.task_id = $3
+)))
+RETURNING id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch;
 
 -- name: GetFlagLifetime :one
 SELECT COALESCE(flag_lifetime, 0)::INTEGER AS flag_lifetime
@@ -81,7 +96,7 @@ WHERE id = 1
 FOR SHARE;
 
 -- name: LockOwnedCheckerJob :one
-SELECT job.id
+SELECT job.flag_epoch
 FROM CheckerJobs AS job
 JOIN GameSession AS session ON session.id = 1
 WHERE job.id = sqlc.arg(job_id)
@@ -96,7 +111,9 @@ FOR UPDATE OF job;
 -- name: GetAttackData :many
 SELECT t.ip, f.task_id, f.public_flag_data
 FROM Flags f
-JOIN Teams t ON f.team_id = t.id
+JOIN Teams t ON f.team_id = t.id AND t.active
+JOIN Tasks AS task ON task.id = f.task_id AND task.active
+JOIN TeamTasks AS cell ON cell.team_id = f.team_id AND cell.task_id = f.task_id AND cell.flag_epoch = f.flag_epoch
 WHERE f.round >= sqlc.arg(current_round)::BIGINT - sqlc.arg(flag_lifetime)::BIGINT
   AND f.task_id = ANY(sqlc.arg(task_ids)::UUID[])
 ORDER BY f.task_id, t.ip, f.id;

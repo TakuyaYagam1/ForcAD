@@ -107,7 +107,8 @@ CREATE TABLE Flags
     round             INTEGER NOT NULL,
     public_flag_data  TEXT NOT NULL,
     private_flag_data TEXT NOT NULL,
-    vuln_number       INTEGER
+    vuln_number       INTEGER,
+    flag_epoch        BIGINT NOT NULL DEFAULT 0
 );
 
 CREATE TABLE StolenFlags
@@ -133,6 +134,7 @@ CREATE TABLE TeamTasks
     public_message  TEXT NOT NULL DEFAULT '',
     private_message TEXT NOT NULL DEFAULT '',
     command         TEXT NOT NULL DEFAULT '',
+    flag_epoch      BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (team_id, task_id),
     CONSTRAINT sla_valid CHECK (checks >= 0 AND checks_passed >= 0 AND checks_passed <= checks)
 );
@@ -211,8 +213,33 @@ CREATE TABLE CheckerJobs
     not_before          TIMESTAMP WITH TIME ZONE,
     expires_at          TIMESTAMP WITH TIME ZONE,
     aggregate_round     BOOLEAN NOT NULL DEFAULT FALSE,
-    result              JSONB
+    result              JSONB,
+    flag_epoch          BIGINT NOT NULL DEFAULT 0
 );
+
+-- Inactive owners and tasks cannot score. When either returns, fence off all
+-- earlier flags and queued PUTs without rewriting flag or capture history.
+-- A round number cannot distinguish reactivation in the same round or rollback.
+-- +goose StatementBegin
+CREATE FUNCTION advance_flag_epoch() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'teams' THEN
+        UPDATE TeamTasks SET flag_epoch = flag_epoch + 1 WHERE team_id = NEW.id;
+    ELSE
+        UPDATE TeamTasks SET flag_epoch = flag_epoch + 1 WHERE task_id = NEW.id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+
+CREATE TRIGGER team_flag_epoch AFTER UPDATE OF active ON Teams
+FOR EACH ROW WHEN (OLD.active IS NOT TRUE AND NEW.active IS TRUE)
+EXECUTE FUNCTION advance_flag_epoch();
+
+CREATE TRIGGER task_flag_epoch AFTER UPDATE OF active ON Tasks
+FOR EACH ROW WHEN (OLD.active IS NOT TRUE AND NEW.active IS TRUE)
+EXECUTE FUNCTION advance_flag_epoch();
 
 CREATE TABLE GameRoundSnapshots
 (
@@ -340,6 +367,9 @@ DROP TABLE DispatchRuns;
 DROP TABLE GameSession;
 DROP TABLE ScheduleHistory;
 DROP TABLE TeamTasksLog;
+DROP TRIGGER task_flag_epoch ON Tasks;
+DROP TRIGGER team_flag_epoch ON Teams;
+DROP FUNCTION advance_flag_epoch();
 DROP TABLE TeamTasks;
 DROP TABLE StolenFlags;
 DROP TABLE Flags;

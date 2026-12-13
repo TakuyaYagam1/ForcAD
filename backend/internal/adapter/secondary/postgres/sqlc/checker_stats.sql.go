@@ -24,7 +24,7 @@ WITH actions AS (
     JOIN GameConfig AS config ON config.id = session.id
     WHERE session.id = 1
 ), selected_jobs AS (
-    SELECT job.id, job.run_id, job.round, job.payload, job.action, job.team_id, job.task_id, job.sent_at, job.publish_token, job.publish_deadline_at, job.claim_token, job.claim_deadline_at, job.put_started_at, job.finished_at, job.deadline_at, job.not_before, job.expires_at, job.aggregate_round, job.result
+    SELECT job.id, job.run_id, job.round, job.payload, job.action, job.team_id, job.task_id, job.sent_at, job.publish_token, job.publish_deadline_at, job.claim_token, job.claim_deadline_at, job.put_started_at, job.finished_at, job.deadline_at, job.not_before, job.expires_at, job.aggregate_round, job.result, job.flag_epoch
     FROM CheckerJobs AS job
     JOIN DispatchRuns AS run ON run.id = job.run_id
     CROSS JOIN session_scope AS scope

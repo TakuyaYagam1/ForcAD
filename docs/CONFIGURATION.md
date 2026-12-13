@@ -53,7 +53,9 @@ or just the round in an unlimited game. Changing the limit or rolling back to
 an earlier round updates the counter for connected viewers without a reload.
 The demo sets `extra_checks` to `0`; `2` is a separate experiment.
 Migration 1 includes the pinned round duration, extra-CHECK columns, NPC
-kind/index, and round rollback data. It does not upgrade older databases.
+kind/index, round rollback data and flag revocation epochs. It does not upgrade
+older databases. Backups without epochs import as generation zero; previous
+deactivation cycles cannot be reconstructed from them.
 If required objects are missing, the board rejects the schema without changing
 data. Export the event with the previous version and restore it into a separate,
 freshly initialized database. Do not run migration `Down` on an existing event;
