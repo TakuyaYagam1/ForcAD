@@ -186,12 +186,18 @@ share one bucket behind ingress. Do not enable it without an ingress limiter;
 direct API deployments keep their per-IP limit. Trust only actual upstream
 proxies, never player VPN ranges or unverified `X-Forwarded-For`.
 
-Nginx admits `/flags` and aliases before token lookup or database access.
-`FORCAD_FLAGS_IP_RPS` defaults to `400` per client IP and
-`FORCAD_FLAGS_TOTAL_RPS` to `2000` across ingress; both allow one extra second
-of burst. A batch of up to 100 flags costs one request. After authentication,
-each team shares a Redis quota across receivers: `FLAG_RATE` defaults to
-200 flags/s and `FLAG_BURST` to 500. `FORCAD_WS_PER_IP` defaults to 128
+Nginx applies one per-IP limit to `/flags`, `/api/flags` and `/api/v1/flags`,
+with or without the trailing slash. `FORCAD_FLAGS_IP_RPS` defaults to 200
+requests/s with one extra second of burst. A batch of up to 100 flags costs
+one request. There is no shared submission RPS budget across IPs.
+Only an authenticated active player team spends its Redis quota, shared
+across receivers: `FLAG_RATE` defaults to 200 flags/s and `FLAG_BURST` to 500.
+Receivers reject malformed tokens locally. A shared, per-receiver snapshot of
+active player token hashes filters unknown tokens for 100 ms. A new token may
+need one refresh to become visible. A match always requires a current
+PostgreSQL check before charging Redis, so the snapshot cannot authorize a
+revoked token or an inactive team.
+`FORCAD_WS_PER_IP` defaults to 128
 simultaneous board WebSockets per client IP across API replicas. Shared NAT
 users share an IP budget; size for the group or preserve client IPs through a
 trusted proxy. Do not expose API or receiver ports around ingress.

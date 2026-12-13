@@ -12,6 +12,30 @@ import (
 	"uuid"
 )
 
+const activePlayerTokens = `-- name: ActivePlayerTokens :many
+SELECT token FROM Teams WHERE active AND kind = 'player'
+`
+
+func (q *Queries) ActivePlayerTokens(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, activePlayerTokens)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var token string
+		if err := rows.Scan(&token); err != nil {
+			return nil, err
+		}
+		items = append(items, token)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeTeamIDByToken = `-- name: ActiveTeamIDByToken :one
 SELECT id
 FROM Teams

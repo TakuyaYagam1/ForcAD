@@ -1,3 +1,6 @@
+-- name: ActivePlayerTokens :many
+SELECT token FROM Teams WHERE active AND kind = 'player';
+
 -- name: ActiveTeamIDByToken :one
 SELECT id
 FROM Teams

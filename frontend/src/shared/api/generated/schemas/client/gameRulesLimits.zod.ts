@@ -12,13 +12,11 @@ import * as zod from 'zod';
 
 
 
-
 export const GameRulesLimits = zod.object({
   "max_batch_size": zod.int().min(1),
   "team_flag_rate": zod.int().min(1),
   "team_flag_burst": zod.int().min(1),
-  "ip_request_rate": zod.int().min(1).nullable(),
-  "global_request_rate": zod.int().min(1).nullable()
+  "ip_request_rate": zod.int().min(1).nullable()
 })
 
 export type GameRulesLimits = zod.input<typeof GameRulesLimits>;

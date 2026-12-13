@@ -168,21 +168,7 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing idx_stolenflags_applied_round; initialize a fresh database", location)
 		}
 
-		var epochsEnabled bool
-
-		if err := database.QueryRowContext(ctx, `
-			SELECT count(*) = 2 FROM pg_trigger
-			WHERE (tgrelid, tgname) IN (('teams'::regclass, 'team_flag_epoch'), ('tasks'::regclass, 'task_flag_epoch'))
-			  AND tgenabled IN ('O', 'A')
-		`).Scan(&epochsEnabled); err != nil {
-			return fmt.Errorf("%s - inspect flag revocation triggers: %w", location, err)
-		}
-
-		if !epochsEnabled {
-			return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing flag revocation triggers; initialize a fresh database", location)
-		}
-
-		return nil
+		return validateFlagEpochTriggers(ctx, database)
 	}
 
 	if err != nil {
@@ -199,4 +185,24 @@ func validateAppliedSchema(ctx context.Context, database *sql.DB) error {
 		"%s - applied migration version 1 has incompatible schema: %s.%s has type %s; initialize a fresh database",
 		location, tableName, columnName, actualType,
 	)
+}
+
+func validateFlagEpochTriggers(ctx context.Context, database *sql.DB) error {
+	const location = "db.validateFlagEpochTriggers"
+
+	var enabled bool
+
+	if err := database.QueryRowContext(ctx, `
+		SELECT count(*) = 2 FROM pg_trigger
+		WHERE (tgrelid, tgname) IN (('teams'::regclass, 'team_flag_epoch'), ('tasks'::regclass, 'task_flag_epoch'))
+		  AND tgenabled IN ('O', 'A')
+	`).Scan(&enabled); err != nil {
+		return fmt.Errorf("%s - inspect flag revocation triggers: %w", location, err)
+	}
+
+	if !enabled {
+		return fmt.Errorf("%s - applied migration version 1 has incompatible schema: missing flag revocation triggers; initialize a fresh database", location)
+	}
+
+	return nil
 }

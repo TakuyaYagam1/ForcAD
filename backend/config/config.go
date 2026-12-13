@@ -15,43 +15,42 @@ import (
 // Config contains process settings. Game settings are stored in PostgreSQL
 // after initialization and are changed through organizer controls.
 type Config struct {
-	Role                       string
-	HTTPAddr                   string
-	HTTPMaxInflight            int
-	PublicOrigin               string
-	TrustedProxyCIDRs          []string
-	LoginRateLimitAtProxy      bool
-	MetricsAddr                string
-	DatabaseURL                string
-	DatabasePoolerAddr         string
-	DatabaseMaxConns           int32
-	DatabaseMinConns           int32
-	DatabaseTimeout            time.Duration
-	DatabaseRuntimeUser        string
-	DatabaseRuntimePassword    string
-	RedisAddr                  string
-	RedisPassword              string
-	RedisDB                    int
-	NATSURL                    string
-	NATSStream                 string
-	NATSSubject                string
-	NATSConsumer               string
-	NATSMaxAckPending          int
-	AdminUsername              string
-	AdminPassword              string
-	ControlToken               string
-	ConfigPath                 string
-	ShutdownTimeout            time.Duration
-	RequestTimeout             time.Duration
-	WorkerConcurrency          int
-	CheckerMemoryMB            int
-	CheckerOutputBytes         int
-	CheckerWorkflowTimeout     time.Duration
-	JobGrace                   time.Duration
-	FlagRate                   int
-	FlagBurst                  int
-	ProxyFlagIPRequestRate     *int
-	ProxyFlagGlobalRequestRate *int
+	Role                    string
+	HTTPAddr                string
+	HTTPMaxInflight         int
+	PublicOrigin            string
+	TrustedProxyCIDRs       []string
+	LoginRateLimitAtProxy   bool
+	MetricsAddr             string
+	DatabaseURL             string
+	DatabasePoolerAddr      string
+	DatabaseMaxConns        int32
+	DatabaseMinConns        int32
+	DatabaseTimeout         time.Duration
+	DatabaseRuntimeUser     string
+	DatabaseRuntimePassword string
+	RedisAddr               string
+	RedisPassword           string
+	RedisDB                 int
+	NATSURL                 string
+	NATSStream              string
+	NATSSubject             string
+	NATSConsumer            string
+	NATSMaxAckPending       int
+	AdminUsername           string
+	AdminPassword           string
+	ControlToken            string
+	ConfigPath              string
+	ShutdownTimeout         time.Duration
+	RequestTimeout          time.Duration
+	WorkerConcurrency       int
+	CheckerMemoryMB         int
+	CheckerOutputBytes      int
+	CheckerWorkflowTimeout  time.Duration
+	JobGrace                time.Duration
+	FlagRate                int
+	FlagBurst               int
+	ProxyFlagIPRequestRate  *int
 }
 
 type LookupEnv func(string) (string, bool)
@@ -186,11 +185,10 @@ func Load(lookup LookupEnv) (Config, error) {
 	c.FlagRate = integer("FLAG_RATE", 200, 1, 1000000)
 	c.FlagBurst = integer("FLAG_BURST", 500, 1, 1000000)
 
-	var ipRateErr, globalRateErr error
+	var ipRateErr error
 
 	c.ProxyFlagIPRequestRate, ipRateErr = proxyRequestRate(lookup, "FORCAD_FLAGS_IP_RPS")
-	c.ProxyFlagGlobalRequestRate, globalRateErr = proxyRequestRate(lookup, "FORCAD_FLAGS_TOTAL_RPS")
-	errs = append(errs, poolErr, httpErr, ipRateErr, globalRateErr, c.Validate())
+	errs = append(errs, poolErr, httpErr, ipRateErr, c.Validate())
 	errs = append(errs, c.configurePooler())
 	errs = append(errs, validateDatabaseTLS(c.DatabaseURL, value("FORCAD_DATABASE_REQUIRE_TLS", "0")))
 

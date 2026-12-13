@@ -160,7 +160,7 @@ func TestNPCFlagsPersistOnceWithoutScoresOrCounters(t *testing.T) {
 	npcFlags := f.flags(t, 1, 1001, 2)
 	playerFlag := f.flags(t, player, 2001, 1)[0]
 
-	before := teamTaskSnapshot(t, f)
+	before := teamTaskSnapshot(t.Context(), t, f)
 	first, err := f.repo.SubmitBatch(t.Context(), f.request(0, npcFlags[:1]))
 
 	if err != nil {
@@ -171,7 +171,7 @@ func TestNPCFlagsPersistOnceWithoutScoresOrCounters(t *testing.T) {
 		t.Fatalf("first NPC result = %+v", first)
 	}
 
-	if after := teamTaskSnapshot(t, f); after != before {
+	if after := teamTaskSnapshot(t.Context(), t, f); after != before {
 		t.Fatalf("NPC submission changed team scores or counters: before=%s after=%s", before, after)
 	}
 
@@ -214,24 +214,24 @@ func TestNPCFlagsPersistOnceWithoutScoresOrCounters(t *testing.T) {
 		t.Fatalf("NPC/player accounting: npc=%v/%d/%d attacker_stolen=%d records=%d", npcScore, npcStolen, npcLost, attackerStolen, records)
 	}
 
-	beforeOther := teamTaskSnapshot(t, f)
+	beforeOther := teamTaskSnapshot(t.Context(), t, f)
 	other, err := f.repo.SubmitBatch(t.Context(), f.request(player, npcFlags[:1]))
 
 	if err != nil || len(other) != 1 || !other[0].NPC || other[0].Err != nil {
 		t.Fatalf("another attacker submitting same NPC flag: result=%+v err=%v", other, err)
 	}
 
-	if afterOther := teamTaskSnapshot(t, f); afterOther != beforeOther {
+	if afterOther := teamTaskSnapshot(t.Context(), t, f); afterOther != beforeOther {
 		t.Fatalf("another attacker's NPC capture changed scores: before=%s after=%s", beforeOther, afterOther)
 	}
 }
 
-func teamTaskSnapshot(t *testing.T, f submissionFixture) string {
+func teamTaskSnapshot(ctx context.Context, t *testing.T, f submissionFixture) string {
 	t.Helper()
 
 	var snapshot string
 
-	if err := f.pool.QueryRow(t.Context(), `
+	if err := f.pool.QueryRow(ctx, `
 		SELECT COALESCE(jsonb_agg(
 			jsonb_build_array(team_id, task_id, score, stolen, lost)
 			ORDER BY team_id, task_id

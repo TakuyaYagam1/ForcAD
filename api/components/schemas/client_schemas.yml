@@ -405,7 +405,6 @@ schemas:
     - team_flag_rate
     - team_flag_burst
     - ip_request_rate
-    - global_request_rate
     properties:
       max_batch_size:
         type: integer
@@ -420,12 +419,6 @@ schemas:
         format: int64
         minimum: 1
       ip_request_rate:
-        type:
-        - integer
-        - 'null'
-        format: int64
-        minimum: 1
-      global_request_rate:
         type:
         - integer
         - 'null'

@@ -41,8 +41,7 @@ A flag consists of 31 uppercase ASCII letters or digits followed by `=`. On `200
 | --- | ---: | --- |
 | One `PUT /flags` | Up to 100 flags | A batch of 101 flags is rejected in full |
 | One team across all its IPs | 200 flags/s, burst 500 | A batch of 100 uses 100 units, including duplicate or expired flags |
-| `/flags` from one IP | 400 HTTP requests/s, burst 400 | One request regardless of batch size; teams behind the same NAT share the limit |
-| `/flags` across the board | 2,000 HTTP requests/s, burst 2,000 | One request |
+| `/flags` and aliases from one IP | 200 HTTP requests/s, burst 200 | One request regardless of batch size; teams behind the same NAT share the IP limit |
 | Public `/api/` reads from one IP | 150 HTTP requests/s, burst 60 | Separate from `/flags` |
 
 **Each team has a burst allowance of 500 flags.** With the full allowance, you can send five batches of 100 at once. From empty, it refills to 100 in 0.5 s and to 500 in 2.5 s. If you keep submitting, you can spend another 1,000 units over five seconds on top of your starting allowance. On `429`, wait at least as long as `Retry-After` specifies before retrying.

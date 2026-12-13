@@ -58,11 +58,10 @@ func (h *gameRulesHandler) GetGameRules(ctx context.Context, w http.ResponseWrit
 		ExtraChecks: lifecycle.Config.ExtraChecks,
 		Services:    services,
 		Limits: api.GameRulesLimits{
-			MaxBatchSize:      usecase.MaxFlagBatchSize,
-			TeamFlagRate:      int64(h.cfg.FlagRate),
-			TeamFlagBurst:     int64(h.cfg.FlagBurst),
-			IPRequestRate:     rulesProxyRate(h.cfg.ProxyFlagIPRequestRate),
-			GlobalRequestRate: rulesProxyRate(h.cfg.ProxyFlagGlobalRequestRate),
+			MaxBatchSize:  usecase.MaxFlagBatchSize,
+			TeamFlagRate:  int64(h.cfg.FlagRate),
+			TeamFlagBurst: int64(h.cfg.FlagBurst),
+			IPRequestRate: rulesProxyRate(h.cfg.ProxyFlagIPRequestRate),
 		},
 		ScoringExamples: examples,
 	}

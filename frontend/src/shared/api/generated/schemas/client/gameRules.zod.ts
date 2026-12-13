@@ -15,7 +15,6 @@ export const gameRulesServicesItemInitialFpMin = 0;
 
 
 
-
 export const gameRulesScoringExamplesItemAttackerFpMin = 0;
 
 export const gameRulesScoringExamplesItemVictimFpMin = 0;
@@ -65,8 +64,7 @@ export const GameRules = zod.object({
     "max_batch_size": zod.int().min(1),
     "team_flag_rate": zod.int().min(1),
     "team_flag_burst": zod.int().min(1),
-    "ip_request_rate": zod.int().min(1).nullable(),
-    "global_request_rate": zod.int().min(1).nullable()
+    "ip_request_rate": zod.int().min(1).nullable()
   }),
   "scoring_examples": zod.array(zod.object({
     "attacker_fp": zod.int().min(gameRulesScoringExamplesItemAttackerFpMin),

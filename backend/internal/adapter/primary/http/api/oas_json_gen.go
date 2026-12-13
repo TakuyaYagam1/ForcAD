@@ -8787,18 +8787,13 @@ func (s *GameRulesLimits) encodeFields(e *jx.Encoder) {
 		e.FieldStart("ip_request_rate")
 		s.IPRequestRate.Encode(e)
 	}
-	{
-		e.FieldStart("global_request_rate")
-		s.GlobalRequestRate.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfGameRulesLimits = [5]string{
+var jsonFieldsNameOfGameRulesLimits = [4]string{
 	0: "max_batch_size",
 	1: "team_flag_rate",
 	2: "team_flag_burst",
 	3: "ip_request_rate",
-	4: "global_request_rate",
 }
 
 // Decode decodes GameRulesLimits from json.
@@ -8856,16 +8851,6 @@ func (s *GameRulesLimits) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ip_request_rate\"")
 			}
-		case "global_request_rate":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				if err := s.GlobalRequestRate.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"global_request_rate\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -8876,7 +8861,7 @@ func (s *GameRulesLimits) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

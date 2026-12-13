@@ -26,7 +26,6 @@ interface RulesFixture {
     team_flag_rate: number;
     team_flag_burst: number;
     ip_request_rate: number | null;
-    global_request_rate: number | null;
   };
   scoring_examples: Array<{
     attacker_fp: number;
@@ -62,8 +61,7 @@ function createRules(phase: RulesFixture["runtime"]["phase"]): RulesFixture {
       max_batch_size: 100,
       team_flag_rate: 200,
       team_flag_burst: 500,
-      ip_request_rate: 400,
-      global_request_rate: 2000,
+      ip_request_rate: 200,
     },
     scoring_examples: [
       {
@@ -143,6 +141,9 @@ test("public rules stay available across phases and refresh live settings", asyn
   });
   await expect(limits.getByText(/Public \/api\/ reads per IP \(excluding \/flags\)/)).toBeVisible();
   await expect(limits.getByText(/150 requests\/s, burst 60/)).toBeVisible();
+  await expect(limits.getByText("200 requests per second", {
+    exact: true
+  })).toBeVisible();
 
   await expect(page.getByRole("heading", {
     name: "Scoring",

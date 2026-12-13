@@ -55,7 +55,7 @@ func TestFlagRevocation(t *testing.T) {
 				t.Fatalf("before deactivation: %+v, %v", accepted, err)
 			}
 
-			before := teamTaskSnapshot(t, f)
+			before := teamTaskSnapshot(ctx, t, f)
 			flag, err := f.repo.FindLiveByValue(ctx, values[1], 1)
 
 			if err != nil {
@@ -85,7 +85,7 @@ func TestFlagRevocation(t *testing.T) {
 					t.Fatalf("revoked verdicts: %+v, %v", results, err)
 				}
 
-				if teamTaskSnapshot(t, f) != before {
+				if teamTaskSnapshot(ctx, t, f) != before {
 					t.Fatal("revoked submission changed scores or counters")
 				}
 

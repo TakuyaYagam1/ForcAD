@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"uuid"
@@ -10,8 +11,40 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+type playerTokenSet map[[sha256.Size]byte]struct{}
+
+func (r *Repository) loadPlayerTokens(ctx context.Context) (playerTokenSet, error) {
+	const location = "postgres.Repository.loadPlayerTokens"
+
+	tokens, err := r.queries.ActivePlayerTokens(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s - load active player tokens: %w", location, err)
+	}
+
+	set := make(playerTokenSet, len(tokens))
+
+	for _, token := range tokens {
+		set[sha256.Sum256([]byte(token))] = struct{}{}
+	}
+
+	return set, nil
+}
+
 func (r *Repository) ActiveIDByToken(ctx context.Context, token string) (uuid.UUID, error) {
 	const location = "postgres.Repository.ActiveIDByToken"
+
+	// Only the database can grant access. A cached miss avoids a lookup per
+	// unknown token; a hit still checks rotation and deactivation before Redis.
+	tokens, err := r.playerTokens.Get(ctx, r.loadPlayerTokens)
+
+	if err != nil {
+		return uuid.Nil(), fmt.Errorf("%s - load player token filter: %w", location, err)
+	}
+
+	if _, ok := tokens[sha256.Sum256([]byte(token))]; !ok {
+		return uuid.Nil(), fmt.Errorf("%s - unknown player token: %w", location, domain.ErrTeamTokenInvalid)
+	}
 
 	id, err := r.queries.ActiveTeamIDByToken(ctx, token)
 

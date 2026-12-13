@@ -152,8 +152,7 @@ assert request("/")[0] == 200, "frontend unavailable"
 check_public(request, team_two_id)
 pregame_rules = expect(request, "/api/v1/rules")
 assert pregame_rules["runtime"]["phase"] == "waiting"
-assert pregame_rules["limits"]["ip_request_rate"] == 400
-assert pregame_rules["limits"]["global_request_rate"] == 2000
+assert pregame_rules["limits"]["ip_request_rate"] == 200
 check_unauthorized(request, team_two_id)
 expect(
     request,
@@ -216,9 +215,9 @@ assert expect(request, "/api/v1/rules")["runtime"]["phase"] == "running"
 check_flag_input(request, credentials["FORCAD_E2E_TEAM_ONE_TOKEN"])
 expect(request, "/api/v1/admin/game/pause/", data={}, method="POST")
 assert expect(request, "/api/v1/rules")["runtime"]["phase"] == "paused"
-expect(
-    request, "/flags", 503, [], "PUT", token=credentials["FORCAD_E2E_TEAM_ONE_TOKEN"]
-)
+for prefix in ("/flags", "/api/flags", "/api/v1/flags"):
+    for path in (prefix, prefix + "/"):
+        expect(request, path, 503, [], "PUT", token=credentials["FORCAD_E2E_TEAM_ONE_TOKEN"])
 expect(request, "/api/v1/admin/game/resume/", data={}, method="POST")
 
 flag = ""

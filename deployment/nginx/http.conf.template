@@ -50,7 +50,6 @@ map $request_method $login_rate_ip {
 limit_req_zone $binary_remote_addr zone=api_per_ip:10m rate=150r/s;
 limit_req_zone $login_rate_ip zone=login_per_ip:1m rate=1r/s;
 limit_req_zone $binary_remote_addr zone=flags_per_ip:10m rate=${FORCAD_FLAGS_IP_RPS}r/s;
-limit_req_zone $server_name zone=flags_total:1m rate=${FORCAD_FLAGS_TOTAL_RPS}r/s;
 limit_conn_zone $binary_remote_addr zone=board_ws_per_ip:10m;
 limit_conn_zone $server_name zone=backup_inflight:1m;
 
@@ -131,7 +130,6 @@ server {
 
     location /flags {
         limit_req zone=flags_per_ip burst=${FORCAD_FLAGS_IP_RPS} nodelay;
-        limit_req zone=flags_total burst=${FORCAD_FLAGS_TOTAL_RPS} nodelay;
         limit_req_status 429;
         error_page 429 = @api_rate_limit;
         proxy_pass http://receiver_backend;

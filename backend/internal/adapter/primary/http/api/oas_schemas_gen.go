@@ -3342,11 +3342,10 @@ func (s *GameRules) SetScoringExamples(val []GameRulesScoringExample) {
 
 // Ref: #/components/schemas/GameRulesLimits
 type GameRulesLimits struct {
-	MaxBatchSize      int32    `json:"max_batch_size"`
-	TeamFlagRate      int64    `json:"team_flag_rate"`
-	TeamFlagBurst     int64    `json:"team_flag_burst"`
-	IPRequestRate     NilInt64 `json:"ip_request_rate"`
-	GlobalRequestRate NilInt64 `json:"global_request_rate"`
+	MaxBatchSize  int32    `json:"max_batch_size"`
+	TeamFlagRate  int64    `json:"team_flag_rate"`
+	TeamFlagBurst int64    `json:"team_flag_burst"`
+	IPRequestRate NilInt64 `json:"ip_request_rate"`
 }
 
 // GetMaxBatchSize returns the value of MaxBatchSize.
@@ -3369,11 +3368,6 @@ func (s *GameRulesLimits) GetIPRequestRate() NilInt64 {
 	return s.IPRequestRate
 }
 
-// GetGlobalRequestRate returns the value of GlobalRequestRate.
-func (s *GameRulesLimits) GetGlobalRequestRate() NilInt64 {
-	return s.GlobalRequestRate
-}
-
 // SetMaxBatchSize sets the value of MaxBatchSize.
 func (s *GameRulesLimits) SetMaxBatchSize(val int32) {
 	s.MaxBatchSize = val
@@ -3392,11 +3386,6 @@ func (s *GameRulesLimits) SetTeamFlagBurst(val int64) {
 // SetIPRequestRate sets the value of IPRequestRate.
 func (s *GameRulesLimits) SetIPRequestRate(val NilInt64) {
 	s.IPRequestRate = val
-}
-
-// SetGlobalRequestRate sets the value of GlobalRequestRate.
-func (s *GameRulesLimits) SetGlobalRequestRate(val NilInt64) {
-	s.GlobalRequestRate = val
 }
 
 // Ref: #/components/schemas/GameRulesScoringExample

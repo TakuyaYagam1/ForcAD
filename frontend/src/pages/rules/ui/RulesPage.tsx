@@ -214,14 +214,6 @@ export function RulesPage() {
               })}</dd>
           </div>
           <div>
-            <dt>{t("rules.limits.globalRate")}</dt>
-            <dd>{limits.global_request_rate === null
-              ? t("rules.limits.notReported")
-              : t("rules.limits.requestsPerSecond", {
-                value: integerFormat.format(limits.global_request_rate),
-              })}</dd>
-          </div>
-          <div>
             <dt>{t("rules.limits.publicReads")}</dt>
             <dd>{t("rules.limits.publicReadRate")}</dd>
           </div>

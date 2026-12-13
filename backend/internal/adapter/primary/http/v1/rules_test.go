@@ -147,11 +147,10 @@ type rulesResponse struct {
 		InitialFP int32  `json:"initial_fp"`
 	} `json:"services"`
 	Limits struct {
-		MaxBatchSize      int32  `json:"max_batch_size"`
-		TeamFlagRate      int32  `json:"team_flag_rate"`
-		TeamFlagBurst     int32  `json:"team_flag_burst"`
-		IPRequestRate     *int32 `json:"ip_request_rate"`
-		GlobalRequestRate *int32 `json:"global_request_rate"`
+		MaxBatchSize  int32  `json:"max_batch_size"`
+		TeamFlagRate  int32  `json:"team_flag_rate"`
+		TeamFlagBurst int32  `json:"team_flag_burst"`
+		IPRequestRate *int32 `json:"ip_request_rate"`
 	} `json:"limits"`
 	ScoringExamples []struct {
 		AttackerFP int32   `json:"attacker_fp"`
@@ -198,9 +197,7 @@ func TestGetGameRulesUsesPersistedLifecycleAndActiveTaskScores(t *testing.T) {
 		},
 	}
 	cfg := rulesTestConfig("api")
-	ipRate, globalRate := 123, 456
-	cfg.ProxyFlagIPRequestRate = &ipRate
-	cfg.ProxyFlagGlobalRequestRate = &globalRate
+	cfg.ProxyFlagIPRequestRate = new(123)
 
 	response := requestGameRules(rulesTestRouter(t, cfg, game), "application/json")
 
@@ -233,8 +230,7 @@ func TestGetGameRulesUsesPersistedLifecycleAndActiveTaskScores(t *testing.T) {
 	}
 
 	if result.Limits.MaxBatchSize != 100 || result.Limits.TeamFlagRate != 17 || result.Limits.TeamFlagBurst != 29 ||
-		result.Limits.IPRequestRate == nil || *result.Limits.IPRequestRate != 123 ||
-		result.Limits.GlobalRequestRate == nil || *result.Limits.GlobalRequestRate != 456 {
+		result.Limits.IPRequestRate == nil || *result.Limits.IPRequestRate != 123 {
 		t.Fatalf("configured submission limits = %+v", result.Limits)
 	}
 
@@ -378,7 +374,7 @@ func TestGameRulesProxyRatesRemainUnknownWhenNotProjected(t *testing.T) {
 
 	result := decodeRulesResponse(t, response)
 
-	if result.Limits.IPRequestRate != nil || result.Limits.GlobalRequestRate != nil {
+	if result.Limits.IPRequestRate != nil {
 		t.Fatalf("unconfigured proxy limits were reported: %+v", result.Limits)
 	}
 
@@ -394,8 +390,8 @@ func TestGameRulesProxyRatesRemainUnknownWhenNotProjected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if string(limits["ip_request_rate"]) != "null" || string(limits["global_request_rate"]) != "null" {
-		t.Fatalf("unknown proxy rates must be explicit nulls: %s", body["limits"])
+	if string(limits["ip_request_rate"]) != "null" {
+		t.Fatalf("unknown per-IP rate must be explicitly null: %s", body["limits"])
 	}
 }
 

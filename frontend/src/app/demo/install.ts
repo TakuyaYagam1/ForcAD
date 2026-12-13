@@ -166,7 +166,6 @@ function getDemoRules() {
       team_flag_rate: 200,
       team_flag_burst: 500,
       ip_request_rate: null,
-      global_request_rate: null,
     },
     scoring_examples: examples.map(([attackerFp, victimFp]) => {
       const baseGain = 50 * Math.sqrt(hardness) / (
