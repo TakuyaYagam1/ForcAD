@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-# Digests from the signed Debian 13 package index used by the router installer.
+# Digests from the signed security:zeek xUbuntu_26.04 package index.
 FROM scratch AS package-amd64
-ADD --checksum=sha256:f24b10d2afdd1f8e69fcbfc94e319aec95a683908beed4dcb6fd340e5527ebb2 https://download.opensuse.org/repositories/security:/zeek/Debian_13/amd64/zeek-9.0-core_9.0.1-0_amd64.deb /zeek.deb
+ADD --checksum=sha256:5cdfe83ebd76719b5ed7f00c084630db18223176554f40a82bc6bf624e8e4c86 https://download.opensuse.org/repositories/security:/zeek/xUbuntu_26.04/amd64/zeek-9.0-core_9.0.2-0_amd64.deb /zeek.deb
 
 FROM scratch AS package-arm64
-ADD --checksum=sha256:5db3c6d42686c3d8e9cecaad174d5aec84637a2335f6eb0ee58c7fad6bb10ce0 https://download.opensuse.org/repositories/security:/zeek/Debian_13/arm64/zeek-9.0-core_9.0.1-0_arm64.deb /zeek.deb
+ADD --checksum=sha256:252f2514b6faed19021680bf8020d21c8088784639e3ba4d08a3b8bade70de9b https://download.opensuse.org/repositories/security:/zeek/xUbuntu_26.04/arm64/zeek-9.0-core_9.0.2-0_arm64.deb /zeek.deb
 
 FROM package-${TARGETARCH} AS package
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 RUN --mount=from=package,source=/zeek.deb,target=/tmp/zeek.deb \
     apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \

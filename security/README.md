@@ -29,7 +29,7 @@ make -C deployment security-image IMAGE=forcad-nginx:local       # Scan an exist
 
 The build matrix uses Docker and pinned Trivy: `runtime`, `worker`, `nginx`, `postgres`, `pgbouncer`, `nats`, `zeek` and `demo`. It removes temporary tags and archives without publishing images. The single-image target uses local Trivy; it does not build or pull the target.
 
-The worker includes Python; the initializer shares the runtime filesystem. The Zeek image uses the router's Debian core package; its findings are not an inventory of any deployed router. Coverage of source-built C/C++ binaries is limited. Redis, Prometheus and Grafana are external images outside this matrix. Frontend build dependencies are covered by the source scan.
+The worker includes Python; the initializer shares the runtime filesystem. The demo sensor uses Zeek's Ubuntu 26.04 LTS package. The router installer uses Debian packages, so the image scan does not cover deployed routers. Coverage of source-built C/C++ binaries is limited. Redis, Prometheus and Grafana are external images outside this matrix. Frontend build dependencies are covered by the source scan.
 
 ## Find a report
 
