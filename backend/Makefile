@@ -11,8 +11,10 @@ GO_SOURCE_PACKAGES := ./cmd/... ./config/... ./db/... ./internal/... ./integrati
 SQLFLUFF_ENV := .cache/sqlfluff
 SQLFLUFF = $(CURDIR)/$(SQLFLUFF_ENV)/bin/python -m sqlfluff
 LINT_DEPS := $(SQLFLUFF_ENV)/.lint-deps
+CHECKER_ENV := $(CURDIR)/.cache/checker
+CHECKER_DEPS := $(CHECKER_ENV)/.installed
 
-.PHONY: sync sync-codegen build test test-checker test-load test-contracts test-integration integration race vet lint lint-go lint-sql lint-python-style fmt fmt-check style-check error-check install-tools generate oapi-generate gen-openapi gen-sqlc gen-wire
+.PHONY: sync sync-codegen build test checker-env test-checker test-load test-contracts test-integration integration race vet lint lint-go lint-sql lint-python-style fmt fmt-check style-check error-check install-tools generate oapi-generate gen-openapi gen-sqlc gen-wire
 
 sync: sync-codegen install-tools
 
@@ -25,8 +27,16 @@ build:
 test:
 	$(GO) test ./cmd/... ./config/... ./db/... ./internal/... ./load_test ./tools/...
 
-test-checker:
-	PYTHONDONTWRITEBYTECODE=1 $(GO) test -race -count=1 ./integration_test/checker -run '^TestExample'
+checker-env: $(CHECKER_DEPS)
+
+$(CHECKER_DEPS): ../deployment/docker/worker/requirements.txt
+	$(PYTHON) -m venv "$(CHECKER_ENV)"
+	"$(CHECKER_ENV)/bin/python" -m pip install -r "$<"
+	@touch "$@"
+
+test-checker: checker-env
+	cd .. && "$(CHECKER_ENV)/bin/python" -B -m unittest discover -s example_game_service/tests
+	PATH="$(CHECKER_ENV)/bin:$$PATH" PYTHONDONTWRITEBYTECODE=1 $(GO) test -race -count=1 ./integration_test/checker -run '^TestExample'
 
 test-load:
 	bash ./load_test/scripts/run.sh

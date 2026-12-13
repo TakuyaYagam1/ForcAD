@@ -16,11 +16,12 @@ PostgreSQL sets the password only when initializing an empty data volume. For an
 
 ## Run a local round trip
 
-After startup, open [Skills](http://127.0.0.1:8081/). From `service/`, use Python 3.11+ on the organizer's workstation to verify both flag locations:
+After startup, open [Skills](http://127.0.0.1:8081/). On the organizer's workstation, run these commands from the ForcAD root with Python 3.11+ and Make:
 
 ```sh
-python3 ../smoke.py
-docker compose down
+make -C backend checker-env
+backend/.cache/checker/bin/python example_game_service/smoke.py
+docker compose -f example_game_service/service/docker-compose.yml down
 ```
 
 The smoke test is optional and is not part of team deployment. If 8081 is busy during local testing, `export SKILLS_PORT=18081` before starting Compose and running the test. For a routed game, see the [ten-team deployment](../deployment/demo/README.md).
@@ -36,7 +37,9 @@ The smoke test writes disposable data. It starts CHECK, PUT and GET as separate 
 | PUT, place 2 | Create a portfolio with the flag in `holder_message`. Read back its private recommendation. |
 | GET | Decode the original state, authenticate again and compare the stored value exactly. Do not repair a missing object or replace the flag. |
 
-[checker.py](checker/checker.py) owns the scenarios, [client.py](checker/client.py) owns HTTP and deadlines, and [protocol.py](checker/protocol.py) validates arguments and versioned retrieval state. The checker uses only the Python standard library. The [OpenAPI document](service/backend/api/openapi.yml) defines the HTTP contract. Edit the schema or SQL sources rather than generated code; regenerate from `service/` with `make generate`.
+[checker.py](checker/checker.py) owns the scenarios, [client.py](checker/client.py) owns HTTP and deadlines, and [protocol.py](checker/protocol.py) validates arguments and versioned retrieval state. The HTTP transport is Python's `http.client`. Each outgoing request uses `checklib.rnd_useragent()` from the [worker dependencies](../deployment/docker/worker/requirements.txt). The client skips empty values and immediate repeats within one action. Separate CHECK, PUT and GET processes can choose the same value. User-Agent is not proof of client identity.
+
+The [OpenAPI document](service/backend/api/openapi.yml) defines the HTTP contract. Edit the schema or SQL sources rather than generated code; regenerate from `service/` with `make generate`.
 
 ## Accounts and private state
 

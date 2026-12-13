@@ -7,6 +7,9 @@ if [[ ! "$test_project" =~ ^forcad-integration-[a-z0-9-]+$ ]]; then
     echo 'FORCAD_TEST_PROJECT must start with forcad-integration-.' >&2
     exit 2
 fi
+make -C "$repo_root/backend" checker-env
+export PATH="$repo_root/backend/.cache/checker/bin:$PATH"
+
 compose=(docker compose --project-name "$test_project" -f "$repo_root/deployment/docker/compose.integration.yml")
 if [[ -n "$("${compose[@]}" ps -aq)" ]]; then
     echo "The test project $test_project already exists; refusing to reuse it." >&2

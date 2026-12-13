@@ -92,6 +92,10 @@ func TestExampleServiceFailure(t *testing.T) {
 					t.Error("unexpected request before a successful health check")
 				}
 
+				if len(r.Header.Values("User-Agent")) != 1 || strings.TrimSpace(r.UserAgent()) == "" {
+					t.Error("expected a single nonempty User-Agent")
+				}
+
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Location", "/unexpected")
 				w.WriteHeader(tc.status)

@@ -6,7 +6,7 @@ Create a private `checkers/<service>/` directory and make its checker entrypoint
 
 The worker uses Python 3.15 on Alpine Linux with musl. Build native checker binaries for musl or link them statically; glibc binaries need a compatible custom worker image. Python extensions are installed in the worker image. Do not copy a host virtual environment into `/opt/checkers`.
 
-Start from [Skills](../example_game_service/README.md). This complete service has a standard-library checker, two PFR locations, bounded HTTP calls and a local smoke test.
+Start from [Skills](../example_game_service/README.md). Its checker uses `http.client` and checklib, two PFR locations, bounded HTTP calls and a local smoke test. Run `make -C backend test-checker` to install the worker dependencies in a local virtual environment and test the checker.
 
 ## Arguments
 

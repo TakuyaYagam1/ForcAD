@@ -13,6 +13,8 @@ from email.parser import Parser
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
+import checklib
+
 try:
     from .protocol import UUID_TEXT, Failure, Status
 except ImportError:
@@ -71,6 +73,20 @@ class Client:
         self.host, self.port = self.address(host)
         self.deadline = time.monotonic() + ACTION_BUDGET
         self.request_count = 0
+        self.last_user_agent = ""
+
+    def _next_user_agent(self) -> str:
+        # checklib samples with replacement and its data can include blank lines.
+        for _ in range(8):
+            agent = checklib.rnd_useragent().strip()
+            if agent and agent != self.last_user_agent and agent.isascii() and agent.isprintable():
+                self.last_user_agent = agent
+                return agent
+        raise Failure(
+            Status.CHECK_FAILED,
+            "Checker failed",
+            "Client._next_user_agent - no usable User-Agent from checklib",
+        )
 
     @staticmethod
     def address(host: str) -> tuple[str, int]:
@@ -214,6 +230,7 @@ class Client:
                 "Checker invocation failed",
                 "Client._exchange - request count limit exceeded",
             )
+        request_headers["User-Agent"] = self._next_user_agent()
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout())
         self.request_count += 1
         try:
@@ -324,7 +341,7 @@ class Client:
                     "Checker invocation failed",
                     "Client._prepare_request - headers must be a mapping",
                 )
-            reserved = {"accept", "connection", "authorization", "cookie", "content-length"}
+            reserved = {"accept", "connection", "authorization", "cookie", "content-length", "user-agent"}
             for name, value in headers.items():
                 if (
                     type(name) is not str
