@@ -39,9 +39,7 @@ func (s *AcceptInvitationRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -98,9 +96,7 @@ func (s *ClaimDefinition) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -158,9 +154,7 @@ func (s ClaimValues) Validate() error {
 	}
 
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -183,9 +177,7 @@ func (s *CreateInvitationRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -231,9 +223,7 @@ func (s *CreateOrganizationRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -291,9 +281,7 @@ func (s *CreatePortfolioRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -354,9 +342,7 @@ func (s *CreateQualificationSchemaRequest) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -366,9 +352,7 @@ func (s *CreateQualificationSchemaRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -437,9 +421,7 @@ func (s *Credential) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -474,9 +456,7 @@ func (s *CredentialEvidence) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -522,9 +502,7 @@ func (s *CredentialProof) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -605,9 +583,7 @@ func (s *CredentialSummary) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -645,9 +621,7 @@ func (s *CredentialSummaryList) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -687,9 +661,7 @@ func (s *CredentialSummaryList) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -727,9 +699,7 @@ func (s *DisclosureBundle) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -739,9 +709,7 @@ func (s *DisclosureBundle) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -892,9 +860,7 @@ func (s *DisclosureProof) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -927,9 +893,7 @@ func (s *DisclosureProof) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1041,9 +1005,7 @@ func (s *Error) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1090,9 +1052,7 @@ func (s ErrorFields) Validate() error {
 				}
 			}
 			if len(failures) > 0 {
-				return &validate.Error{
-					Fields: failures,
-				}
+				return &validate.Error{Fields: failures}
 			}
 			return nil
 		}(); err != nil {
@@ -1104,9 +1064,7 @@ func (s ErrorFields) Validate() error {
 	}
 
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1129,9 +1087,7 @@ func (s *ErrorStatusCode) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1166,9 +1122,7 @@ func (s *EvidenceGrant) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1191,9 +1145,7 @@ func (s *HealthResponse) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1248,9 +1200,7 @@ func (s *Invitation) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1284,9 +1234,7 @@ func (s *IssueCredentialRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1344,9 +1292,7 @@ func (s *LoginRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1392,9 +1338,7 @@ func (s *Member) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1432,9 +1376,7 @@ func (s *MemberList) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1474,9 +1416,7 @@ func (s *MemberList) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1535,9 +1475,7 @@ func (s *Organization) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1575,9 +1513,7 @@ func (s *OrganizationList) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1617,9 +1553,7 @@ func (s *OrganizationList) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1665,9 +1599,7 @@ func (s *OrganizationMembership) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1728,9 +1660,7 @@ func (s *Portfolio) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1768,9 +1698,7 @@ func (s *PortfolioList) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1810,9 +1738,7 @@ func (s *PortfolioList) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1847,9 +1773,7 @@ func (s *PortfolioPrivate) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1910,9 +1834,7 @@ func (s *QualificationSchema) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1922,9 +1844,7 @@ func (s *QualificationSchema) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -1962,9 +1882,7 @@ func (s *QualificationSchemaList) Validate() error {
 			}
 		}
 		if len(failures) > 0 {
-			return &validate.Error{
-				Fields: failures,
-			}
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -2004,9 +1922,7 @@ func (s *QualificationSchemaList) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -2064,9 +1980,7 @@ func (s *RegisterUserRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -2144,9 +2058,7 @@ func (s *SessionResponse) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -2169,9 +2081,7 @@ func (s *SessionResponseHeaders) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -2203,9 +2113,7 @@ func (s *UpdateMemberRoleRequest) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }
@@ -2251,9 +2159,7 @@ func (s *User) Validate() error {
 		})
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 	return nil
 }

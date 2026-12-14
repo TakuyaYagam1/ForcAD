@@ -26,23 +26,15 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 	return c.ResponseWriter
 }
 
-func recordError(string, error) {
-}
+func recordError(string, error) {}
 
 // handleAcceptInvitationRequest handles acceptInvitation operation.
 //
 // Accept an invitation.
 //
 // POST /api/v1/invitations/accept
-func (s *Server) handleAcceptInvitationRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -182,15 +174,8 @@ func (s *Server) handleAcceptInvitationRequest(
 // Requires owner membership; invitation roles are limited to issuer and member.
 //
 // POST /api/v1/organizations/{organization_id}/invitations
-func (s *Server) handleCreateInvitationRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -345,15 +330,8 @@ func (s *Server) handleCreateInvitationRequest(
 // Create an organization.
 //
 // POST /api/v1/organizations
-func (s *Server) handleCreateOrganizationRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleCreateOrganizationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -493,15 +471,8 @@ func (s *Server) handleCreateOrganizationRequest(
 // Create an empty portfolio.
 //
 // POST /api/v1/portfolios
-func (s *Server) handleCreatePortfolioRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleCreatePortfolioRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -641,15 +612,8 @@ func (s *Server) handleCreatePortfolioRequest(
 // Requires owner or issuer membership.
 //
 // POST /api/v1/organizations/{organization_id}/qualification-schemas
-func (s *Server) handleCreateQualificationSchemaRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleCreateQualificationSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -805,15 +769,8 @@ func (s *Server) handleCreateQualificationSchemaRequest(
 // user's evidence or a different credential.
 //
 // POST /api/v1/credentials/{credential_id}/evidence-grants
-func (s *Server) handleExchangeEvidenceGrantRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleExchangeEvidenceGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -968,15 +925,8 @@ func (s *Server) handleExchangeEvidenceGrantRequest(
 // Returns public claims and signature metadata only; private claim values are excluded.
 //
 // GET /api/v1/credentials/{credential_id}
-func (s *Server) handleGetCredentialRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetCredentialRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1070,15 +1020,8 @@ func (s *Server) handleGetCredentialRequest(
 // Read the authenticated user.
 //
 // GET /api/v1/me
-func (s *Server) handleGetCurrentUserRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetCurrentUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1203,15 +1146,8 @@ func (s *Server) handleGetCurrentUserRequest(
 // Check service liveness.
 //
 // GET /healthz
-func (s *Server) handleGetHealthRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetHealthRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1286,15 +1222,8 @@ func (s *Server) handleGetHealthRequest(
 // Get a holder-only claim proof.
 //
 // GET /api/v1/credentials/{credential_id}/proofs/holder/{claim_name}
-func (s *Server) handleGetHolderCredentialProofRequest(
-	args [2]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetHolderCredentialProofRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1438,15 +1367,8 @@ func (s *Server) handleGetHolderCredentialProofRequest(
 // Read an organization.
 //
 // GET /api/v1/organizations/{organization_id}
-func (s *Server) handleGetOrganizationRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetOrganizationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1586,15 +1508,8 @@ func (s *Server) handleGetOrganizationRequest(
 // Read portfolio metadata.
 //
 // GET /api/v1/portfolios/{portfolio_id}
-func (s *Server) handleGetPortfolioRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetPortfolioRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1734,15 +1649,8 @@ func (s *Server) handleGetPortfolioRequest(
 // Get a proof for a public claim.
 //
 // GET /api/v1/credentials/{credential_id}/proofs/public/{claim_name}
-func (s *Server) handleGetPublicCredentialProofRequest(
-	args [2]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetPublicCredentialProofRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1840,15 +1748,8 @@ func (s *Server) handleGetPublicCredentialProofRequest(
 // Read a qualification schema.
 //
 // GET /api/v1/qualification-schemas/{schema_id}
-func (s *Server) handleGetQualificationSchemaRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleGetQualificationSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -1943,15 +1844,8 @@ func (s *Server) handleGetQualificationSchemaRequest(
 // entries are accepted; sample.json is at most 64 KiB. The archive is validated before it is stored.
 //
 // POST /api/v1/portfolios/{portfolio_id}/packages
-func (s *Server) handleImportPortfolioPackageRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleImportPortfolioPackageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2106,15 +2000,8 @@ func (s *Server) handleImportPortfolioPackageRequest(
 // Requires owner or issuer membership; private claims are never included in public credential reads.
 //
 // POST /api/v1/organizations/{organization_id}/credentials
-func (s *Server) handleIssueCredentialRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleIssueCredentialRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2269,15 +2156,8 @@ func (s *Server) handleIssueCredentialRequest(
 // List credentials held by the current user.
 //
 // GET /api/v1/credentials
-func (s *Server) handleListHeldCredentialsRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListHeldCredentialsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2421,15 +2301,8 @@ func (s *Server) handleListHeldCredentialsRequest(
 // List credentials issued by an organization.
 //
 // GET /api/v1/organizations/{organization_id}/credentials
-func (s *Server) handleListIssuedCredentialsRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListIssuedCredentialsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2577,15 +2450,8 @@ func (s *Server) handleListIssuedCredentialsRequest(
 // List organization members.
 //
 // GET /api/v1/organizations/{organization_id}/members
-func (s *Server) handleListMembersRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2733,15 +2599,8 @@ func (s *Server) handleListMembersRequest(
 // List organizations for the current user.
 //
 // GET /api/v1/organizations
-func (s *Server) handleListOrganizationsRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListOrganizationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -2885,15 +2744,8 @@ func (s *Server) handleListOrganizationsRequest(
 // List portfolios owned by the current user.
 //
 // GET /api/v1/portfolios
-func (s *Server) handleListPortfoliosRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListPortfoliosRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3037,15 +2889,8 @@ func (s *Server) handleListPortfoliosRequest(
 // List qualification schemas for an organization.
 //
 // GET /api/v1/organizations/{organization_id}/qualification-schemas
-func (s *Server) handleListQualificationSchemasRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleListQualificationSchemasRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3193,15 +3038,8 @@ func (s *Server) handleListQualificationSchemasRequest(
 // Returns a short-lived access JWT in JSON and sets only an opaque refresh token cookie.
 //
 // POST /api/v1/auth/login
-func (s *Server) handleLoginUserRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleLoginUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3295,15 +3133,8 @@ func (s *Server) handleLoginUserRequest(
 // Revoke the refresh session.
 //
 // POST /api/v1/auth/logout
-func (s *Server) handleLogoutUserRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleLogoutUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3428,15 +3259,8 @@ func (s *Server) handleLogoutUserRequest(
 // Preview the imported sample through the isolated worker.
 //
 // POST /api/v1/portfolios/{portfolio_id}/preview
-func (s *Server) handlePreviewPortfolioPackageRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handlePreviewPortfolioPackageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3577,15 +3401,8 @@ func (s *Server) handlePreviewPortfolioPackageRequest(
 // private-claim endpoint exists.
 //
 // GET /api/v1/credentials/{credential_id}/evidence
-func (s *Server) handleReadCredentialEvidenceRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleReadCredentialEvidenceRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3729,15 +3546,8 @@ func (s *Server) handleReadCredentialEvidenceRequest(
 // Returns private data only to the authenticated portfolio owner.
 //
 // GET /api/v1/portfolios/{portfolio_id}/private/recommendation
-func (s *Server) handleReadPortfolioPrivateRequest(
-	args [1]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleReadPortfolioPrivateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -3877,15 +3687,8 @@ func (s *Server) handleReadPortfolioPrivateRequest(
 // Accepts an opaque refresh token cookie and rotates it; the returned access JWT is JSON-only.
 //
 // POST /api/v1/auth/refresh
-func (s *Server) handleRefreshSessionRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleRefreshSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -4010,15 +3813,8 @@ func (s *Server) handleRefreshSessionRequest(
 // Register a user.
 //
 // POST /api/v1/auth/register
-func (s *Server) handleRegisterUserRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleRegisterUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -4112,15 +3908,8 @@ func (s *Server) handleRegisterUserRequest(
 // Resolve an exact username.
 //
 // GET /api/v1/users/resolve
-func (s *Server) handleResolveUserRequest(
-	args [0]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleResolveUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 
@@ -4260,15 +4049,8 @@ func (s *Server) handleResolveUserRequest(
 // Requires organization owner membership; owner role cannot be granted through this operation.
 //
 // PATCH /api/v1/organizations/{organization_id}/members/{user_id}
-func (s *Server) handleUpdateMemberRoleRequest(
-	args [2]string,
-	argsEscaped bool,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	statusWriter := &codeRecorder{
-		ResponseWriter: w,
-	}
+func (s *Server) handleUpdateMemberRoleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
 

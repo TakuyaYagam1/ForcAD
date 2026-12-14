@@ -4,10 +4,10 @@ COMPONENTS := backend frontend preview
 SELECTED := $(filter $(COMPONENTS),$(MAKECMDGOALS))
 SERVICES := $(if $(SELECTED),$(SELECTED),$(COMPONENTS))
 
-.PHONY: generate up rebuild restart down status logs $(COMPONENTS)
+.PHONY: generate generate-check up rebuild restart down status logs $(COMPONENTS)
 
-generate:
-	$(MAKE) -C backend generate
+generate generate-check:
+	$(MAKE) -C backend $@
 
 up:
 	$(COMPOSE) up -d --build --wait $(SELECTED)

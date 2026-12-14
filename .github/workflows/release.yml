@@ -46,12 +46,18 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - name: Set up Python for checker tests
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+
       - name: Verify Go application
         working-directory: backend
         run: |
           go mod verify
           go vet ./...
-          go test -race ./...
+          make checker-env
+          PATH="$PWD/.cache/checker/bin:$PATH" go test -race ./...
           go tool govulncheck ./...
 
       - name: Set up QEMU
@@ -121,6 +127,17 @@ jobs:
 
       - name: Create source release archive
         run: ./scripts/prepare_release.sh
+
+      - name: Verify the packaged demo and Go tools
+        working-directory: ForcAD_${{ steps.version.outputs.value }}
+        run: |
+          PYTHONPATH=infrastracture python3 -B - <<'PY'
+          from pathlib import Path
+          import render
+
+          render.render(render.load_config(Path("deployment/demo/settings.toml")))
+          PY
+          go -C backend run ./tools/codestyle --check --space-blocks ./tools/codestyle
 
       - name: Prepare private SBOM workspace
         run: install -d -m 0700 "$RUNNER_TEMP/release-reports" "$RUNNER_TEMP/release-cache"

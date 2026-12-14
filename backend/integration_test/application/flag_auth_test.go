@@ -74,9 +74,18 @@ teams:
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 	}
-	batch := `[` + strings.Repeat(`"bad",`, 99) + `"bad"]`
 
-	submit := func(replica int, path, token string) int {
+	makeBatch := func(size int) string {
+		return `[` + strings.Repeat(`"bad",`, size-1) + `"bad"]`
+	}
+
+	fullBatch := makeBatch(100)
+	halfBatch := makeBatch(50)
+
+	submit := func(
+		replica int,
+		path, token, batch string,
+	) int {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, servers[replica].URL+path, strings.NewReader(batch))
 
@@ -106,44 +115,57 @@ teams:
 	const rotated = "0000000000000004"
 
 	for i, token := range []string{"", "invalid", "0000000000000000", "0000000000000003"} {
-		if got := submit(i%2, "/flags/", token); got != http.StatusBadRequest {
+		if got := submit(i%2, "/flags/", token, fullBatch); got != http.StatusBadRequest {
 			t.Fatalf("invalid credential case %d: HTTP %d", i, got)
 		}
 	}
 
-	if got := submit(0, "/flags", first); got != http.StatusOK {
+	if got := submit(0, "/flags", first, fullBatch); got != http.StatusOK {
 		t.Fatalf("first team: HTTP %d", got)
 	}
 
-	if got := submit(1, "/flags/", first); got != http.StatusTooManyRequests {
+	if got := submit(1, "/flags/", first, fullBatch); got != http.StatusTooManyRequests {
 		t.Fatalf("same team on another receiver: HTTP %d", got)
 	}
 
 	update(`UPDATE Teams SET active=FALSE WHERE name='second'`)
 
-	if got := submit(1, "/flags", second); got != http.StatusBadRequest {
+	if got := submit(1, "/flags", second, fullBatch); got != http.StatusBadRequest {
 		t.Fatalf("disabled team: HTTP %d", got)
 	}
 
 	update(`UPDATE Teams SET active=TRUE, token='0000000000000004' WHERE name='second'`)
 
-	if got := submit(0, "/flags/", second); got != http.StatusBadRequest {
-		t.Fatalf("revoked token: HTTP %d", got)
+	for replica := range servers {
+		if got := submit(replica, "/flags/", second, fullBatch); got != http.StatusBadRequest {
+			t.Fatalf("revoked token on receiver %d: HTTP %d", replica, got)
+		}
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
+	waitForRotatedToken := func(replica int) {
+		t.Helper()
 
-	for {
-		got := submit(0, "/flags/", rotated)
+		deadline := time.Now().Add(2 * time.Second)
 
-		if got == http.StatusOK {
-			break
+		for {
+			got := submit(replica, "/flags/", rotated, halfBatch)
+
+			if got == http.StatusOK {
+				return
+			}
+
+			if got != http.StatusBadRequest || time.Now().After(deadline) {
+				t.Fatalf("rotated token on receiver %d: HTTP %d, want 200 after cache refresh", replica, got)
+			}
+
+			time.Sleep(20 * time.Millisecond)
 		}
+	}
 
-		if got != http.StatusBadRequest || time.Now().After(deadline) {
-			t.Fatalf("second team's independent budget after rotation: HTTP %d", got)
-		}
+	waitForRotatedToken(0)
+	waitForRotatedToken(1)
 
-		time.Sleep(20 * time.Millisecond)
+	if got := submit(1, "/flags/", rotated, fullBatch); got != http.StatusTooManyRequests {
+		t.Fatalf("rotated token after the shared 100-flag quota was consumed: HTTP %d", got)
 	}
 }

@@ -27,17 +27,19 @@ The following files define the fixed service contract and do not need to be chan
 
 ## Generated code
 
+Skills uses `go tool` to run ogen, sqlc and Wire. Install [Go](backend/go.mod) on each vulnbox and make sure `go` is on the player's `PATH`.
+
 The following paths are generated and must not be edited manually:
 
 - `backend/internal/bootstrap/wire_gen.go`
 - `backend/internal/adapter/primary/http/api/`
 - `backend/internal/adapter/secondary/postgres/sqlc/`
 
-When a fix requires generated code to change, update the corresponding OpenAPI, SQL query, or Wire source and run `make generate`.
+When a fix requires generated code to change, update the corresponding OpenAPI, SQL query, or Wire source and run `make generate`. Run `make generate-check` to compare the checked-in files with a fresh generation in a temporary directory.
 
 ## UP
 
-Up all components:
+Start the service with `docker compose up -d --build`. No `.env` file or manual database setup is required. To also wait for healthy containers, use:
 
 ```sh
 make up

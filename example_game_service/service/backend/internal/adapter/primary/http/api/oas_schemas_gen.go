@@ -1220,9 +1220,7 @@ type OptErrorFields struct {
 }
 
 // IsSet returns true if OptErrorFields was set.
-func (o OptErrorFields) IsSet() bool {
-	return o.Set
-}
+func (o OptErrorFields) IsSet() bool { return o.Set }
 
 // Reset unsets value.
 func (o *OptErrorFields) Reset() {
@@ -1268,9 +1266,7 @@ type OptInt struct {
 }
 
 // IsSet returns true if OptInt was set.
-func (o OptInt) IsSet() bool {
-	return o.Set
-}
+func (o OptInt) IsSet() bool { return o.Set }
 
 // Reset unsets value.
 func (o *OptInt) Reset() {
@@ -1316,9 +1312,7 @@ type OptString struct {
 }
 
 // IsSet returns true if OptString was set.
-func (o OptString) IsSet() bool {
-	return o.Set
-}
+func (o OptString) IsSet() bool { return o.Set }
 
 // Reset unsets value.
 func (o *OptString) Reset() {

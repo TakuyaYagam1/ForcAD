@@ -28,6 +28,7 @@ find "${RELEASE_DIR}" -type d \( \
 \) -prune -exec rm -rf {} +
 
 find "${RELEASE_DIR}" -type f \( \
+  \( -path "${RELEASE_DIR}/backend/db/test_data/*" ! -name 'championship-demo.tar.gz' \) -o \
   -name '*.pyc' -o \
   -name '*.pyo' -o \
   -name '*.env' -o \

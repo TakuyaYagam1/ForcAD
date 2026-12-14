@@ -81,7 +81,7 @@ The isolated deployment accepts admin requests from its Docker IPv4 network for 
 
 `make -C deployment test-monitoring` checks Grafana dashboards, replica discovery, and N/A values after source failure. `make -C deployment test-network` checks generated nftables rules and the exporter in a disposable container. See the [infrastructure checks](../infrastracture/COMMANDS.md#workstation) for host firewall, Zeek, and dashboard queries.
 
-The [network demo](../deployment/demo/README.md) defaults to 20 team segments and supports 2 to 32. It is separate from Vite's in-memory demo and the backend load suite. For local security checks and their coverage, see [security/README.md](../security/README.md).
+The [network demo](../deployment/demo/README.md) defaults to 10 team segments and supports 2 to 32. It is separate from Vite's in-memory demo and the backend load suite. For local security checks and their coverage, see [security/README.md](../security/README.md).
 
 ## Focused benchmarks
 

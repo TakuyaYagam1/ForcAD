@@ -13,6 +13,7 @@ import (
 
 func TestPublicEventsSurviveReconnectAndSupportCursorPaging(t *testing.T) {
 	f := newSubmissionFixture(t)
+	game := postgres.NewGameStore(f.pool)
 	values := f.flags(t, 1, 1, 2)
 	firstReceived := time.Now().Add(-time.Second)
 	first := f.request(0, values[:1])
@@ -63,11 +64,43 @@ func TestPublicEventsSurviveReconnectAndSupportCursorPaging(t *testing.T) {
 		t.Fatalf("event identity changed after reconnect: first=%+v again=%+v", event, again)
 	}
 
-	second := f.request(0, values[1:])
-	second.ReceivedAt = time.Now()
-
-	if _, err := f.repo.SubmitBatch(t.Context(), second); err != nil {
+	if err := game.DeactivateTeam(t.Context(), f.teams[1]); err != nil {
 		t.Fatal(err)
+	}
+
+	disabledPage, err := reconnected.ListEvents(t.Context(), "", 100)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(disabledPage) != 1 || disabledPage[0].ID != event.ID || disabledPage[0].Kind != domain.EventFlagStolen {
+		t.Fatalf("public history with victim disabled = %+v, want the captured flag event", disabledPage)
+	}
+
+	disabledCursor, err := reconnected.ListEvents(t.Context(), event.ID, 100)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(disabledCursor) != 0 {
+		t.Fatalf("events after cursor while victim disabled = %+v, want none", disabledCursor)
+	}
+
+	if _, err := game.ActivateTeams(t.Context(), []uuid.UUID{f.teams[1]}); err != nil {
+		t.Fatal(err)
+	}
+
+	fresh := f.flags(t, 1, 3, 1)[0]
+	second := f.request(0, []string{values[1], fresh})
+	second.ReceivedAt = time.Now()
+	secondResults, err := f.repo.SubmitBatch(t.Context(), second)
+
+	if err != nil || len(secondResults) != 2 ||
+		!errors.Is(secondResults[0].Err, domain.ErrFlagNotFound) ||
+		secondResults[1].Err != nil {
+		t.Fatalf("submit revoked and fresh flags after reactivation: results=%+v err=%v", secondResults, err)
 	}
 
 	next, err := reconnected.ListEvents(t.Context(), event.ID, 100)
@@ -76,8 +109,12 @@ func TestPublicEventsSurviveReconnectAndSupportCursorPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(next) != 1 || next[0].ID == event.ID || next[0].Kind != domain.EventFlagStolen {
-		t.Fatalf("events after cursor = %+v, want the second accepted flag", next)
+	if len(next) != 1 || next[0].ID != secondResults[1].Attack.EventID || next[0].ID == event.ID ||
+		next[0].Kind != domain.EventFlagStolen ||
+		next[0].AttackerID == nil || *next[0].AttackerID != f.teams[0] ||
+		next[0].VictimID == nil || *next[0].VictimID != f.teams[1] ||
+		next[0].TaskID == nil || *next[0].TaskID != f.task {
+		t.Fatalf("events after cursor = %+v, want the second accepted flag capture", next)
 	}
 
 	if _, err := reconnected.ListEvents(t.Context(), "missing-event", 100); !errors.Is(err, domain.ErrEventCursorInvalid) {

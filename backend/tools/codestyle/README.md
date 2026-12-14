@@ -3,10 +3,10 @@
 From `backend/`, check all repository Go files with:
 
 ```sh
-go run ./tools/codestyle --check ..
+make style-check
 ```
 
-This recursive check includes generated files, tests, and Go fixtures. It skips symlinks, hidden directories, and directories named `docker_volumes`, `node_modules`, `vendor`, or `reports`.
+The Make target checks backend code, tests, Go fixtures and generated files. The standalone Skills service ships without this tool, so its generated output is checked separately with `make -C ../example_game_service/service generate-check`. The recursive formatter skips symlinks, hidden directories, and directories named `docker_volumes`, `node_modules`, `vendor`, or `reports`.
 
 The formatter first normalizes source with `gofmt`, then expands the repository layout:
 

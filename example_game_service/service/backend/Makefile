@@ -1,7 +1,5 @@
 .PHONY: build install-deps generate generate-check migrate-up migrate-down
 
-FORCAD_BACKEND := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../../backend)
-
 build:
 	go build -buildvcs=false ./...
 
@@ -14,7 +12,6 @@ generate:
 	rm -f internal/adapter/secondary/postgres/sqlc/*.sql.go
 	go tool sqlc generate -f codegen/sqlc.yml
 	go tool wire gen ./internal/bootstrap
-	go -C "$(FORCAD_BACKEND)" run ./tools/codestyle --fix "$(CURDIR)/internal"
 
 generate-check:
 	./scripts/generate-check.sh

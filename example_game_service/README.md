@@ -14,6 +14,10 @@ Skills is the patched GCC qualifications registry. Organizations issue credentia
 
 PostgreSQL sets the password only when initializing an empty data volume. For an existing installation with a different password, change the database role's password before switching configurations. Rebuilding the container does not update that role.
 
+## Prepare the vulnbox image
+
+**Install each service's required tools on every vulnbox and put them on the player's `PATH`.** For example, Skills uses Go to run ogen, sqlc and Wire, so `go` must be on the player's `PATH` on the host.
+
 ## Run a local round trip
 
 After startup, open [Skills](http://127.0.0.1:8081/). On the organizer's workstation, run these commands from the ForcAD root with Python 3.11+ and Make:

@@ -5,7 +5,15 @@ PYTHON ?= python3
 PNPM ?= pnpm
 GOLANGCI_LINT = $(GO) tool golangci-lint
 CODESTYLE = $(GO) run ./tools/codestyle
-CODESTYLE_OTHER = find .. -mindepth 1 -maxdepth 1 ! -name backend ! -type l -exec $(CODESTYLE) $(1) {} +
+# Skills ships without the ForcAD formatter. Its generated files must match
+# the pinned tools' output byte for byte; make generate-check verifies them.
+define CODESTYLE_OTHER
+	find .. -mindepth 1 -maxdepth 1 ! -name backend ! -name example_game_service ! -type l -exec $(CODESTYLE) $(1) {} +
+	find ../example_game_service/service/backend -type f -name '*.go' \
+		! -path '*/internal/adapter/primary/http/api/*' \
+		! -path '*/internal/adapter/secondary/postgres/sqlc/*' \
+		! -path '*/internal/bootstrap/wire_gen.go' -exec $(CODESTYLE) $(1) {} +
+endef
 LINT_FORMAT ?= $(if $(filter true 1,$(CI)),0,1)
 GO_SOURCE_PACKAGES := ./cmd/... ./config/... ./db/... ./internal/... ./integration_test/... ./load_test ./tools/...
 SQLFLUFF_ENV := .cache/sqlfluff

@@ -89,9 +89,7 @@ func (s *AcceptInvitationRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -217,9 +215,7 @@ func (s *ClaimDefinition) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -462,9 +458,7 @@ func (s *CreateInvitationRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -600,9 +594,7 @@ func (s *CreateOrganizationRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -715,9 +707,7 @@ func (s *CreatePortfolioRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -840,9 +830,7 @@ func (s *CreateQualificationSchemaRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1038,9 +1026,7 @@ func (s *Credential) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1153,9 +1139,7 @@ func (s *CredentialEvidence) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1266,9 +1250,7 @@ func (s *CredentialProof) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1483,9 +1465,7 @@ func (s *CredentialSummary) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1608,9 +1588,7 @@ func (s *CredentialSummaryList) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1716,9 +1694,7 @@ func (s *DisclosureBundle) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -1943,9 +1919,7 @@ func (s *DisclosureProof) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2134,9 +2108,7 @@ func (s *Error) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2334,9 +2306,7 @@ func (s *EvidenceGrant) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2430,9 +2400,7 @@ func (s *HealthResponse) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2632,9 +2600,7 @@ func (s *Invitation) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2802,9 +2768,7 @@ func (s *IssueCredentialRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -2917,9 +2881,7 @@ func (s *LoginRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3064,9 +3026,7 @@ func (s *Member) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3189,9 +3149,7 @@ func (s *MemberList) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3447,9 +3405,7 @@ func (s *Organization) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3572,9 +3528,7 @@ func (s *OrganizationList) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3702,9 +3656,7 @@ func (s *OrganizationMembership) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -3935,9 +3887,7 @@ func (s *Portfolio) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4060,9 +4010,7 @@ func (s *PortfolioList) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4175,9 +4123,7 @@ func (s *PortfolioPackage) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4271,9 +4217,7 @@ func (s *PortfolioPreview) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4427,9 +4371,7 @@ func (s *PortfolioPrivate) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4603,9 +4545,7 @@ func (s *QualificationSchema) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4728,9 +4668,7 @@ func (s *QualificationSchemaList) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4843,9 +4781,7 @@ func (s *RegisterUserRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -4988,9 +4924,7 @@ func (s *SessionResponse) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -5122,9 +5056,7 @@ func (s *UpdateMemberRoleRequest) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -5277,9 +5209,7 @@ func (s *User) Decode(d *jx.Decoder) error {
 		}
 	}
 	if len(failures) > 0 {
-		return &validate.Error{
-			Fields: failures,
-		}
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil

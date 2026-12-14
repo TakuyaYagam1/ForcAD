@@ -14,6 +14,7 @@ import (
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/primary/http/v1/response"
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/secondary/postgres"
 	"github.com/TakuyaYagam1/ForcAD/internal/domain"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func gameDocument(t *testing.T) config.Document {
@@ -697,6 +698,28 @@ func TestConfirmedResetPreservesSchemaAndMigrationLedger(t *testing.T) {
 	}
 }
 
+func finishRollbackDispatchRun(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	repository *postgres.Repository,
+	run *domain.DispatchRun,
+	at time.Time,
+) {
+	t.Helper()
+	ctx := t.Context()
+
+	if _, err := pool.Exec(ctx, `
+		UPDATE CheckerJobs
+		SET sent_at = COALESCE(sent_at, $2), finished_at = $2, result = '{}'::JSONB
+		WHERE run_id = $1 AND finished_at IS NULL`, run.ID, at); err != nil {
+		t.Fatal(err)
+	}
+
+	if finished, err := repository.Finish(ctx, run.ID, at); err != nil || !finished {
+		t.Fatalf("finish round %d run = %t, %v", run.Round, finished, err)
+	}
+}
+
 func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
 	pool, _ := testutil.Database(t)
 	ctx := t.Context()
@@ -730,21 +753,6 @@ func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
 			Interval:      time.Minute,
 			AdvancesRound: true,
 			Workflow:      domain.JobActionClassic,
-		}
-	}
-
-	finishRun := func(run *domain.DispatchRun, at time.Time) {
-		t.Helper()
-
-		if _, err := pool.Exec(ctx, `
-			UPDATE CheckerJobs
-			SET sent_at = COALESCE(sent_at, $2), finished_at = $2, result = '{}'::JSONB
-			WHERE run_id = $1 AND finished_at IS NULL`, run.ID, at); err != nil {
-			t.Fatal(err)
-		}
-
-		if finished, err := repository.Finish(ctx, run.ID, at); err != nil || !finished {
-			t.Fatalf("finish round %d run = %t, %v", run.Round, finished, err)
 		}
 	}
 
@@ -805,7 +813,7 @@ func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	finishRun(firstRun, start.Add(55*time.Second))
+	finishRollbackDispatchRun(t, pool, repository, firstRun, start.Add(55*time.Second))
 	secondRun, err := repository.Prepare(ctx, request(start.Add(time.Minute)))
 
 	if err != nil || secondRun == nil || secondRun.Round != 2 {
@@ -881,7 +889,7 @@ func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	finishRun(secondRun, start.Add(115*time.Second))
+	finishRollbackDispatchRun(t, pool, repository, secondRun, start.Add(115*time.Second))
 	thirdRun, err := repository.Prepare(ctx, request(start.Add(2*time.Minute)))
 
 	if err != nil || thirdRun == nil || thirdRun.Round != 3 {
@@ -919,7 +927,7 @@ func TestRoundRollbackRestoresCheckpointAndReplaysNextRound(t *testing.T) {
 		t.Fatalf("rollback with unfinished round jobs error = %v, want conflict", err)
 	}
 
-	finishRun(thirdRun, start.Add(122*time.Second))
+	finishRollbackDispatchRun(t, pool, repository, thirdRun, start.Add(122*time.Second))
 	checkID := uuid.NewV7()
 
 	if _, err := pool.Exec(ctx, `
