@@ -50,6 +50,13 @@ Use `<service>/checker.py` as the task path. The bundle includes each selected
 checker directory and `deployment/docker/worker/requirements.txt`, not the
 team service. Deploy the service separately.
 
+The Router's Docker Hub mirror is on by default with a 10 GB cache, including
+for settings files without `[router.registry]`. In that section, use
+`max_size_gb` to set the filesystem size or `enabled = false` to opt out.
+The Router installer does not configure Docker on the team VMs. Follow the
+[mirror setup](COMMANDS.md#docker-hub-mirror) on each vulnbox, including the
+NPC, before deploying services.
+
 Set `[board_tls] enabled = true` to serve the board over HTTPS as well. Choose
 the certificate with `mode` (`self-signed` for the Router WAN IP and the ForcAD
 IP, or `files` for your own PEM pair under `public/tls/`; `acme` is planned).
@@ -75,9 +82,10 @@ For an existing runtime, use:
   adds admin peers to the existing runtime. Increase only top-level `admins`;
   retain matching snapshot, server config and old peer files. Keys are not
   rotated, only `vpn.tar.gz` is rebuilt, and live hosts are unchanged.
-- `python3 render.py --refresh-router` updates only Router WAN SSH settings in
-  the existing runtime. Only `router.wan_ssh_sources` or
-  `router.wan_ssh_public` may change; keys and other archives are unchanged.
+- `python3 render.py --refresh-router` updates Router WAN SSH and mirror settings
+  in an existing runtime. Only `router.wan_ssh_sources`, `router.wan_ssh_public`
+  and `[router.registry]` may change; keys and other archives are unchanged.
+  Apply the updated Router archive on the Router host.
 
 See the [command reference](COMMANDS.md#workstation) for exact render options.
 The output contains three role archives, a settings snapshot, team allocations

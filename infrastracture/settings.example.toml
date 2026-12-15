@@ -40,6 +40,12 @@ wan_ssh_sources = []
 # Explicitly open only Router TCP/22 on WAN to any client (requires SSH hardening).
 wan_ssh_public = false
 
+# Docker Hub mirror for team VLANs. Point each VM's Docker daemon at its
+# own gateway (see COMMANDS.md). Size is in decimal GB, including ext4 metadata.
+[router.registry]
+enabled = true
+max_size_gb = 10
+
 # Endpoint must be the public DNS name or IP forwarded by the router to the VPN
 # host; do not add a port. The two ports below are UDP server listen ports.
 [vpn]

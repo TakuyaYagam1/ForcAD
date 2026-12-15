@@ -86,6 +86,107 @@ class RenderTests(unittest.TestCase):
             "remoteurl: https://registry-1.docker.io", files["router/registry.yml"]
         )
 
+        host = json.loads(files["router/host.json"])
+        self.assertNotIn("registry_enabled", host)
+        self.assertNotIn("registry_max_size_gb", host)
+
+    def test_legacy_router_settings_enable_registry_by_default(self):
+        example = (ROOT / "settings.example.toml").read_text().replace(
+            "[router.registry]\nenabled = true\nmax_size_gb = 10\n", ""
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(example)
+            config = render.load_config(path)
+            with mock.patch.object(render, "fresh_forcad_files", return_value={}):
+                files = render.render(config)
+
+        self.assertIs(config["router"]["registry"]["enabled"], True)
+        self.assertEqual(config["router"]["registry"]["max_size_gb"], 10)
+        self.assertIn(
+            "iifname $team_ifs ip saddr $team_nets tcp dport 5000 counter accept",
+            files["router/common.nft"],
+        )
+        self.assertIn("router/registry.yml", files)
+        host = json.loads(files["router/host.json"])
+        self.assertNotIn("registry_enabled", host)
+        self.assertNotIn("registry_max_size_gb", host)
+
+    def test_disabled_router_registry_is_omitted_from_rendered_router(self):
+        example = (ROOT / "settings.example.toml").read_text().replace(
+            "[router.registry]\nenabled = true", "[router.registry]\nenabled = false"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(example)
+            config = render.load_config(path)
+            with mock.patch.object(render, "fresh_forcad_files", return_value={}):
+                files = render.render(config)
+
+        rules = files["router/common.nft"]
+        self.assertNotIn("tcp dport 5000 counter accept", rules)
+        self.assertIn("iifname $vpn_if ip saddr $admin_net counter accept", rules)
+        self.assertNotIn("router/registry.yml", files)
+        host = json.loads(files["router/host.json"])
+        self.assertIs(host["registry_enabled"], False)
+        self.assertNotIn("registry_max_size_gb", host)
+
+    def test_router_registry_size_defaults_and_custom_value_is_rendered(self):
+        example = (ROOT / "settings.example.toml").read_text()
+        registry = "[router.registry]\nenabled = true\nmax_size_gb = 10\n"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(
+                example.replace(registry, "[router.registry]\nenabled = true\n")
+            )
+            enabled_only = render.load_config(path)
+            self.assertEqual(enabled_only["router"]["registry"]["max_size_gb"], 10)
+
+            for size in (1, 16384):
+                path.write_text(
+                    example.replace("max_size_gb = 10", f"max_size_gb = {size}")
+                )
+                self.assertEqual(
+                    render.load_config(path)["router"]["registry"]["max_size_gb"],
+                    size,
+                )
+
+            path.write_text(
+                example.replace(
+                    registry,
+                    "[router.registry]\nmax_size_gb = 25\n",
+                )
+            )
+            missing_enabled = render.load_config(path)
+            self.assertIs(missing_enabled["router"]["registry"]["enabled"], True)
+            self.assertEqual(missing_enabled["router"]["registry"]["max_size_gb"], 25)
+            host = json.loads(render.host_bundle(missing_enabled)["router/host.json"])
+            self.assertEqual(host["registry_max_size_gb"], 25)
+            self.assertNotIn("registry_enabled", host)
+
+    def test_router_registry_settings_reject_invalid_values_and_keys(self):
+        example = (ROOT / "settings.example.toml").read_text()
+        marker = "[router.registry]\nenabled = true\nmax_size_gb = 10\n"
+        invalid_settings = (
+            'enabled = "true"\n',
+            "enabled = 1\n",
+            "enabled = true\nmax_size_gb = true\n",
+            "enabled = true\nmax_size_gb = 0\n",
+            "enabled = true\nmax_size_gb = 16385\n",
+            "enabled = true\nmax_size_gb = 1.5\n",
+            "enabled = true\nmax_size_gb = 10\nextra = false\n",
+            "extra = false\n",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            for registry in invalid_settings:
+                with self.subTest(registry=registry):
+                    path.write_text(
+                        example.replace(marker, "[router.registry]\n" + registry)
+                    )
+                    with self.assertRaisesRegex(ValueError, "router.registry"):
+                        render.load_config(path)
+
     def test_public_wan_ssh_requires_boolean(self):
         example = (ROOT / "settings.example.toml").read_text().replace(
             "wan_ssh_public = false", 'wan_ssh_public = "true"'
@@ -158,6 +259,196 @@ class RenderTests(unittest.TestCase):
                 (output / "forcad.tar.gz").read_bytes(), b"fixed forcad bundle\n"
             )
             self.assertEqual((output / "settings.toml").read_text(), config.read_text())
+
+    def test_refresh_router_registry_toggle_updates_only_router_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "runtime"
+            settings = base / "settings.toml"
+            example_settings = (ROOT / "settings.example.toml").read_text()
+            original_settings = example_settings.replace(
+                "[router.registry]\nenabled = true\nmax_size_gb = 10\n", ""
+            )
+            settings.write_text(original_settings)
+            original_config = render.load_config(settings)
+            files = render.render(original_config)
+            files["settings.toml"] = original_settings
+            render.write_bundle(output, files)
+
+            old_host = b"# prior router host\n"
+            host_file = output / "router/host.py"
+            host_file.write_bytes(old_host)
+            commands_file = output / "router/COMMANDS.md"
+            commands_file.write_text("old commands\n")
+            (output / "router/routerlib/registry.py").unlink(missing_ok=True)
+
+            local_file = output / "router/local.conf"
+            local_file.write_text("keep this file\n")
+            wireguard_key = output / "wireguard/server/wg-attack.conf"
+            wireguard_key.parent.mkdir(parents=True)
+            wireguard_key.write_bytes(b"fixed private key\n")
+            (output / "vpn.tar.gz").write_bytes(b"fixed vpn archive\n")
+            (output / "forcad.tar.gz").write_bytes(b"fixed forcad archive\n")
+            render.create_archives(output, roles=("router",))
+
+            with tarfile.open(output / "router.tar.gz", "r:gz") as archive:
+                self.assertIn("router/registry.yml", archive.getnames())
+
+            command = [
+                sys.executable,
+                str(ROOT / "render.py"),
+                "--config",
+                str(settings),
+                "--output",
+                str(output),
+                "--refresh-router",
+            ]
+            registry_settings = "[router.registry]\nenabled = true\nmax_size_gb = 10\n"
+            for enabled, max_size_gb in ((True, 10), (False, 10), (True, 25), (True, 12)):
+                updated_settings = example_settings.replace(
+                    registry_settings,
+                    "[router.registry]\n"
+                    f"enabled = {str(enabled).lower()}\n"
+                    f"max_size_gb = {max_size_gb}\n",
+                )
+                settings.write_text(updated_settings)
+                completed = subprocess.run(
+                    command, capture_output=True, text=True, check=False
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+
+                with tarfile.open(output / "router.tar.gz", "r:gz") as archive:
+                    names = set(archive.getnames())
+                    if enabled:
+                        self.assertIn("router/registry.yml", names)
+                    else:
+                        self.assertNotIn("router/registry.yml", names)
+                    self.assertIn("router/local.conf", names)
+                    self.assertIn("router/host.py", names)
+                    host_code = archive.extractfile("router/host.py").read()
+                    self.assertNotEqual(host_code, old_host)
+                    self.assertEqual(host_code, (ROOT / "router/host.py").read_bytes())
+                    self.assertEqual(
+                        archive.extractfile("router/COMMANDS.md").read(),
+                        (ROOT / "COMMANDS.md").read_bytes(),
+                    )
+                    self.assertIn("router/routerlib/registry.py", names)
+                    self.assertEqual(
+                        archive.extractfile("router/routerlib/registry.py").read(),
+                        (ROOT / "router/routerlib/registry.py").read_bytes(),
+                    )
+                    host = json.loads(archive.extractfile("router/host.json").read())
+                    if enabled:
+                        self.assertNotIn("registry_enabled", host)
+                        if max_size_gb == 10:
+                            self.assertNotIn("registry_max_size_gb", host)
+                        else:
+                            self.assertEqual(host["registry_max_size_gb"], max_size_gb)
+                    else:
+                        self.assertIs(host["registry_enabled"], False)
+                        self.assertNotIn("registry_max_size_gb", host)
+                    rules = archive.extractfile("router/common.nft").read().decode()
+                    if enabled:
+                        self.assertIn("tcp dport 5000 counter accept", rules)
+                    else:
+                        self.assertNotIn("tcp dport 5000 counter accept", rules)
+                    self.assertIn(
+                        "iifname $vpn_if ip saddr $admin_net counter accept", rules
+                    )
+
+                self.assertEqual(
+                    (output / "router/local.conf").read_text(), "keep this file\n"
+                )
+                self.assertEqual(
+                    (output / "settings.toml").read_text(), updated_settings
+                )
+                self.assertEqual(
+                    (output / "vpn.tar.gz").read_bytes(), b"fixed vpn archive\n"
+                )
+                self.assertEqual(
+                    (output / "forcad.tar.gz").read_bytes(), b"fixed forcad archive\n"
+                )
+                self.assertEqual(wireguard_key.read_bytes(), b"fixed private key\n")
+
+    def test_refresh_router_refuses_symlinked_registry_package_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "runtime"
+            router = output / "router"
+            router.mkdir(parents=True)
+            original_settings = (ROOT / "settings.example.toml").read_text()
+            snapshot = output / "settings.toml"
+            snapshot.write_text(original_settings)
+            firewall = router / "common.nft"
+            firewall.write_text("old firewall\n")
+            external = base / "external-host.json"
+            external.write_text("keep\n")
+            host = router / "host.json"
+            host.symlink_to(external)
+            updated_settings = base / "settings.toml"
+            updated_settings.write_text(
+                original_settings.replace(
+                    "[router.registry]\nenabled = true",
+                    "[router.registry]\nenabled = false",
+                )
+            )
+
+            with self.assertRaisesRegex(ValueError, "symlink|regular file"):
+                render.refresh_router(
+                    render.load_config(updated_settings), updated_settings, output
+                )
+
+            self.assertTrue(host.is_symlink())
+            self.assertEqual(external.read_text(), "keep\n")
+            self.assertEqual(firewall.read_text(), "old firewall\n")
+            self.assertEqual(snapshot.read_text(), original_settings)
+
+    def test_refresh_router_keeps_snapshot_when_archive_creation_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "runtime"
+            settings = base / "settings.toml"
+            original_settings = (ROOT / "settings.example.toml").read_text()
+            settings.write_text(original_settings)
+            original_config = render.load_config(settings)
+            files = render.render(original_config)
+            files["settings.toml"] = original_settings
+            render.write_bundle(output, files)
+            render.create_archives(output, roles=("router",))
+
+            updated_settings = original_settings.replace(
+                "enabled = true", "enabled = false", 1
+            )
+            settings.write_text(updated_settings)
+            config = render.load_config(settings)
+            create_archive = render.create_archives
+            attempts = 0
+
+            def fail_first_archive(*args, **kwargs):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 1:
+                    raise OSError("archive failed")
+                return create_archive(*args, **kwargs)
+
+            snapshot = output / "settings.toml"
+            with mock.patch.object(
+                render, "create_archives", side_effect=fail_first_archive
+            ):
+                with self.assertRaisesRegex(OSError, "archive failed"):
+                    render.refresh_router(config, settings, output)
+                self.assertEqual(snapshot.read_text(), original_settings)
+                with tarfile.open(output / "router.tar.gz", "r:gz") as archive:
+                    self.assertIn("router/registry.yml", archive.getnames())
+
+                render.refresh_router(config, settings, output)
+
+            self.assertEqual(attempts, 2)
+            self.assertEqual(snapshot.read_text(), updated_settings)
+            with tarfile.open(output / "router.tar.gz", "r:gz") as archive:
+                self.assertNotIn("router/registry.yml", archive.getnames())
+                host = json.loads(archive.extractfile("router/host.json").read())
+                self.assertIs(host["registry_enabled"], False)
 
     def test_allocations_are_unique_and_do_not_use_server_addresses(self):
         self.config["teams"]["entries"] = [

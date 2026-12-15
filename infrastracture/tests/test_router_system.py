@@ -327,6 +327,33 @@ class RouterSystemTests(unittest.TestCase):
             self.runtime.units[router_system.GAME_METRICS]["unit_file_state"], "enabled"
         )
 
+    def test_disabled_registry_leaves_an_unmanaged_service_alone(self):
+        options = {"registry_enabled": False}
+        registry = router_system.REGISTRY
+        self.runtime.units[registry] = unit("loaded", "active", "enabled")
+        before = self.system.snapshot(options)
+        self.assertNotIn(registry, before["units"])
+        self.system.preflight(before, options)
+        self.system.apply(options, before)
+        self.system.verify(options)
+        self.system.restore(before)
+        self.assertFalse(any(registry in call for call in self.runtime.calls))
+        self.assertEqual(self.runtime.units[registry], unit("loaded", "active", "enabled"))
+
+    def test_disabling_owned_registry_is_reversible(self):
+        registry = router_system.REGISTRY
+        self.runtime.units[registry] = unit("loaded", "active", "enabled")
+        options = {"registry_enabled": False, "registry_managed": True}
+        before = self.system.snapshot(options)
+        self.system.preflight(before, options)
+        self.system.apply(options, before)
+        self.assertEqual(self.runtime.units[registry], unit("loaded", "inactive", "disabled"))
+        self.runtime.units[registry]["unit_file_state"] = "enabled"
+        with self.assertRaisesRegex(ValueError, "docker-registry"):
+            self.system.verify(options)
+        self.system.restore(before)
+        self.assertEqual(self.runtime.units[registry], unit("loaded", "active", "enabled"))
+
     def test_apply_enables_firewall_and_metrics_without_restarting_networking(self):
         options = {"network_metrics": True, "game_metrics": False}
         before = self.system.snapshot(options)

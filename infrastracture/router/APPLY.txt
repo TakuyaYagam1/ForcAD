@@ -11,6 +11,10 @@ metric files and the exporter are in the bundle. Add --network-metrics and/or
 --game-metrics to enable exporters. --game-metrics also ensures Zeek 9 or newer
 at /opt/zeek and creates the forcad-sensor account when needed.
 
+The Docker Hub mirror is on by default. Its private ext4 cache requires
+loop devices and is limited by router.registry.max_size_gb (default 10 GB).
+See COMMANDS.md for client configuration and changing the size.
+
 The initial firewall mode is pre-game. Wait until VPN, ForcAD and vulnboxes are
 reachable before running test.sh. Use --files-only to stage files without
 applying network settings or managed services; prerequisites and requested

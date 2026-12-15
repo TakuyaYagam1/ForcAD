@@ -19,10 +19,11 @@ from hostlib.packages import POLICY, Dependencies
 
 
 class Bundle:
-    def __init__(self, role, root):
+    def __init__(self, role, root, options=None):
         self.role = role
         self.root = Path(root)
         self.files_only = True
+        self.options = options if options is not None else {}
 
     def path(self, absolute):
         return self.root / absolute.lstrip("/")
@@ -62,8 +63,8 @@ class DependencyTests(unittest.TestCase):
     def _atomic_write(self, path, data, mode, _uid, _gid):
         real_atomic_write(path, data, mode, os.geteuid(), os.getegid())
 
-    def manager(self, role="vpn"):
-        manager = Dependencies(Bundle(role, self.root))
+    def manager(self, role="vpn", options=None):
+        manager = Dependencies(Bundle(role, self.root, options))
         manager.installed = lambda: set(self.installed_packages)
         manager.present = lambda: (
             set(self.installed_packages)
@@ -443,10 +444,58 @@ not-installed absent-package:amd64
         manager.install()
         packages = json.loads(self.state("router").read_text())["packages"]
         self.assertIn("docker-registry:amd64", packages)
+        self.assertIn("e2fsprogs:amd64", packages)
         self.assertIn("vlan:amd64", packages)
         self.assertIn(
             ("systemctl", "disable", "docker-registry.service"),
             [command for command, _ in self.calls],
+        )
+
+    def test_router_registry_disabled_skips_package_and_leaves_existing_service_alone(
+        self,
+    ):
+        manager = self.manager("router", options={"registry_enabled": False})
+        existing_service = {
+            "LoadState": "loaded",
+            "ActiveState": "active",
+            "UnitFileState": "enabled",
+        }
+        self.service_states_before["docker-registry.service"] = existing_service.copy()
+        self.service_states_after["docker-registry.service"] = existing_service.copy()
+
+        manager.install()
+
+        packages = json.loads(self.state("router").read_text())["packages"]
+        self.assertIn("vlan:amd64", packages)
+        self.assertNotIn("docker-registry:amd64", packages)
+        self.assertNotIn("e2fsprogs:amd64", packages)
+        self.assertFalse(
+            any(
+                command[0] == "systemctl"
+                and "docker-registry.service" in command
+                for command, _ in self.calls
+            )
+        )
+
+        self.calls.clear()
+        self.addition_on_install.clear()
+
+        def install_monitoring_package(deps):
+            deps.install_packages(["monitoring-helper"])
+
+        with patch(
+            "hostlib.zeek.ensure_zeek", side_effect=install_monitoring_package
+        ):
+            manager.install_monitoring()
+
+        packages = json.loads(self.state("router").read_text())["packages"]
+        self.assertIn("monitoring-helper:amd64", packages)
+        self.assertFalse(
+            any(
+                command[0] == "systemctl"
+                and "docker-registry.service" in command
+                for command, _ in self.calls
+            )
         )
 
     def test_new_service_is_disabled_without_being_started(self):

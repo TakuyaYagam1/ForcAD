@@ -19,15 +19,34 @@ sudo bash install.sh
 sudo bash test.sh
 ```
 
-The installer installs Debian's `docker-registry` package, writes
-`/etc/docker/registry/config.yml` and enables `docker-registry.service`.
+## Docker Hub mirror
+
+With `router.registry.enabled = true` (the default), the installer installs
+Debian's `docker-registry` package, writes `/etc/docker/registry/config.yml`
+and enables `docker-registry.service`.
 It serves a Docker Hub pull-through cache on TCP/5000 for team VLAN sources
 only; the WAN and participant VPN cannot reach it. Team clients must explicitly
 configure the router's team-gateway address as their registry mirror. The
 registry uses plain HTTP: configure Docker's `insecure-registries` for that
-address, or deploy TLS separately before using it. Cache data remains in
-`/var/lib/docker-registry` after removal; remove it manually if no longer needed.
+address, or deploy TLS separately before using it.
 
+`router.registry.max_size_gb` defaults to 10 GB. The installer creates a sparse
+ext4 image at `/var/lib/forcad-registry/cache.raw`. The host needs loop device
+support. Systemd mounts the image at `/var/lib/docker-registry` only inside
+the service. Registry must not start without that mount. To see its disk use:
+
+```sh
+sudo nsenter --target "$(systemctl show docker-registry.service -p MainPID --value)" --mount -- df -h /var/lib/docker-registry
+```
+
+The image survives uninstall. The limit covers the image, not old host files
+or logs. It does not reserve free space or automatically evict layers when full.
+
+See [client setup and updates](../COMMANDS.md#docker-hub-mirror). With the
+mirror disabled, a fresh install skips the package, configuration and VLAN
+access rule and leaves any independently installed registry alone. Switching
+off a previously managed mirror stops and disables its service on the next
+live install. It keeps the package, configuration and cached layers on disk.
 
 ## Exporters
 

@@ -218,6 +218,10 @@ def load_config(path, *, require_assets=True):
     if isinstance(config["router"], dict):
         config["router"].setdefault("wan_ssh_sources", [])
         config["router"].setdefault("wan_ssh_public", False)
+        registry = config["router"].setdefault("registry", {})
+        if isinstance(registry, dict):
+            registry.setdefault("enabled", True)
+            registry.setdefault("max_size_gb", 10)
     exact_keys(
         config["network"],
         (
@@ -241,8 +245,14 @@ def load_config(path, *, require_assets=True):
             "team_trunk",
             "wan_ssh_sources",
             "wan_ssh_public",
+            "registry",
         ),
         "router",
+    )
+    exact_keys(
+        config["router"]["registry"],
+        ("enabled", "max_size_gb"),
+        "router.registry",
     )
     exact_keys(
         config["vpn"],
@@ -567,6 +577,14 @@ def load_config(path, *, require_assets=True):
         raise ValueError("router.wan_ssh_sources must not repeat addresses")
     if not isinstance(router["wan_ssh_public"], bool):
         raise ValueError("router.wan_ssh_public must be a boolean")
+    if type(router["registry"]["enabled"]) is not bool:
+        raise ValueError("router.registry.enabled must be a boolean")
+    integer(
+        router["registry"]["max_size_gb"],
+        1,
+        16384,
+        "router.registry.max_size_gb",
+    )
     endpoint = config["vpn"]["endpoint"]
     if not isinstance(endpoint, str) or len(endpoint) > 253:
         raise ValueError(
@@ -800,6 +818,12 @@ def router_rules(config):
         ),
         GAME_PORTS="\n".join(game_rules),
         BOARD_DNAT=board_dnat,
+        REGISTRY_ACCESS=(
+            "        iifname $team_ifs ip saddr $team_nets "
+            "tcp dport 5000 counter accept"
+            if router["registry"]["enabled"]
+            else ""
+        ),
         BOARD_FORWARD=board_forward,
         OWN_MANAGEMENT=ownership_rules(config, "jump allowed_flow"),
         RELAY_SET_SIZE=str(min(len(team_list) ** 2, 4096)),
@@ -1199,6 +1223,10 @@ def host_bundle(config):
                 str(layout["forcad_host"]),
                 *[team["vulnbox"] for team in inventory],
             ]
+            if not router["registry"]["enabled"]:
+                host["registry_enabled"] = False
+            elif router["registry"]["max_size_gb"] != 10:
+                host["registry_max_size_gb"] = router["registry"]["max_size_gb"]
         else:
             name = config[role]["interface"]
             if role == "vpn":
@@ -1405,7 +1433,8 @@ def render(config):
             f"After=forcad-{role}-firewall.service\n"
         )
     files["router/common.nft"] = router_rules(config)
-    files["router/registry.yml"] = (ROOT / "router/registry.yml").read_text()
+    if config["router"]["registry"]["enabled"]:
+        files["router/registry.yml"] = (ROOT / "router/registry.yml").read_text()
     files["router/first_step_installation.nft"] = router_installation_rules(config)
     include = 'include "/etc/forcad/router/common.nft"\n'
     files["router/game.nft"] = "#!/usr/sbin/nft -f\n" + include
@@ -1594,34 +1623,94 @@ def generate_wireguard(config, output):
     )
 
 
+def _validate_refresh_paths(root, paths):
+    for path in paths:
+        path = Path(path)
+        try:
+            relative = path.relative_to(root)
+        except ValueError as error:
+            raise ValueError(
+                "Router refresh path is outside the runtime bundle"
+            ) from error
+        parent = root
+        for part in relative.parts[:-1]:
+            parent /= part
+            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                raise ValueError(f"Router refresh requires regular directories: {parent}")
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"Router refresh requires regular files: {path}")
+
+
+def _write_refresh_file(path, content):
+    if path.is_file() and path.read_text(encoding="utf-8") == content:
+        return
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".refresh.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def refresh_router(config, settings, output):
     output = Path(output)
     snapshot = output / "settings.toml"
-    firewall = output / "router/common.nft"
+    router_root = output / "router"
+    firewall = router_root / "common.nft"
+    archive = output / "router.tar.gz"
     if (
         output.is_symlink()
         or not output.is_dir()
-        or any(path.is_symlink() or not path.is_file() for path in (snapshot, firewall))
+        or router_root.is_symlink()
+        or not router_root.is_dir()
+        or any(
+            path.is_symlink() or not path.is_file()
+            for path in (snapshot, firewall)
+        )
+        or archive.is_symlink()
+        or (archive.exists() and not archive.is_file())
     ):
         raise ValueError("Router refresh requires an existing, regular runtime bundle")
     original = load_config(snapshot)
     original["router"]["wan_ssh_sources"] = config["router"]["wan_ssh_sources"]
     original["router"]["wan_ssh_public"] = config["router"]["wan_ssh_public"]
+    # Bundles predating the size limit also need the new installer when
+    # refreshing with the default settings.
+    registry_changed = (
+        original["router"]["registry"] != config["router"]["registry"]
+        or not (router_root / "routerlib/registry.py").is_file()
+    )
+    original["router"]["registry"] = config["router"]["registry"]
     if original != config:
-        raise ValueError("Only router WAN SSH settings may change in a router refresh")
-    for path, content in (
-        (firewall, router_rules(config)),
-        (snapshot, Path(settings).read_text()),
-    ):
-        descriptor, temporary_name = tempfile.mkstemp(prefix=".refresh.", dir=path.parent)
-        temporary = Path(temporary_name)
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                stream.write(content)
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        raise ValueError(
+            "Only router WAN SSH and registry settings may change in a router refresh"
+        )
+
+    updates = {firewall: router_rules(config)}
+    snapshot_content = Path(settings).read_text()
+    registry_path = router_root / "registry.yml"
+    if registry_changed:
+        package = host_bundle(config)
+        updates.update(
+            {
+                output / name: content
+                for name, content in package.items()
+                if name.startswith("router/")
+            }
+        )
+        if config["router"]["registry"]["enabled"]:
+            updates[registry_path] = (ROOT / "router/registry.yml").read_text()
+
+    _validate_refresh_paths(output, [*updates, snapshot, registry_path])
+    for path, content in updates.items():
+        path.parent.mkdir(mode=0o700, exist_ok=True)
+        _write_refresh_file(path, content)
+    if registry_changed and not config["router"]["registry"]["enabled"]:
+        registry_path.unlink(missing_ok=True)
     create_archives(output, roles=("router",))
+    _write_refresh_file(snapshot, snapshot_content)
 
 
 def extend_admins(config, settings, output):

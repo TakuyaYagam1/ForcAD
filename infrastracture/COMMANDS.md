@@ -13,7 +13,7 @@ reference, `APPLY.txt` and `UNINSTALL.txt`.
 | Build ARM64 Router exporter | `python3 render.py --router-arch arm64` |
 | Render monitoring add-on to a new directory | `python3 render.py --monitoring --config settings.toml --output monitoring-update` |
 | Extend admins in an existing runtime | `python3 render.py --extend-admins --config settings.toml --output runtime` |
-| Refresh Router WAN SSH in an existing runtime | `python3 render.py --refresh-router` |
+| Refresh Router WAN SSH or Docker Hub mirror settings | `python3 render.py --refresh-router` |
 | Run unit tests | `make test` |
 | Run isolated checks | `make test-network`, `make test-game`, `make test-dashboards`, `make test-dependencies` |
 
@@ -24,8 +24,9 @@ no keys, game secrets or changes to the original runtime. For
 the matching existing snapshot, admin server config and peer files. It adds
 peers without rotating keys, updates `host.json` and the snapshot, and rebuilds
 only `vpn.tar.gz`; it does not change live hosts. `--refresh-router` changes
-only `router.wan_ssh_sources` or `router.wan_ssh_public`, updating the Router
-nft file, archive and snapshot without key changes. Both update modes require
+only `router.wan_ssh_sources`, `router.wan_ssh_public` or
+`[router.registry]`. It updates the Router bundle, archive and settings
+snapshot without rotating keys. Both update modes require
 the existing runtime directory. `make test` uses the API virtualenv when
 present, otherwise `python3`; set `PYTHON` to select another interpreter with
 PyYAML.
@@ -47,6 +48,66 @@ Repeat in order for `vpn.tar.gz`, then `forcad.tar.gz`. Run `sudo` from the
 managing account. Managed files belong to `SUDO_USER`; direct root installs
 remain root-owned. Secret files use mode `0600`; `/etc/wireguard` uses `0700`.
 Keep console access during Router/VPN changes.
+
+## Docker Hub mirror
+
+The Router serves a shared pull-through cache for public Docker Hub images.
+These defaults also apply when the section is absent from `settings.toml`:
+
+```toml
+[router.registry]
+enabled = true
+max_size_gb = 10
+```
+
+Set `enabled = false` to disable the mirror. `max_size_gb` caps its private
+ext4 filesystem in decimal GB, including filesystem overhead. The backing
+file is sparse: the limit is not a disk reservation. Leave space for the OS
+and other files on the filesystem holding `/var/lib/forcad-registry/`.
+
+For an existing deployment, run `python3 render.py --refresh-router` on the
+workstation, extract the new `router.tar.gz` into a fresh directory on the
+Router and run `sudo bash install.sh` followed by `sudo bash test.sh`. The
+monitoring-only installer does not apply mirror changes.
+
+The installer never resizes or reformats an existing image. To change the
+size, first disable the mirror and apply the update. With the managed service
+stopped, move `/var/lib/forcad-registry/cache.raw` to storage outside the
+cache directory. Set the new size, enable the mirror, then refresh and install
+again. The new cache starts empty. Previous installs that wrote directly to
+`/var/lib/docker-registry` keep that data on the host; it is not copied into
+the image.
+
+Before the first parallel rollout, configure Docker Engine on each team VM,
+including the NPC. Use that VM's `gateway` from `teams.json`, not its own
+`vulnbox` IP. For a deployment script, get the VM and mirror pairs on the
+workstation with:
+
+```sh
+jq -r '.[] | [.vulnbox, ("http://" + .gateway + ":5000")] | @tsv' runtime/teams.json
+```
+
+For example, on the first default VLAN, merge these entries into
+`/etc/docker/daemon.json` without replacing other settings:
+
+```json
+{
+  "registry-mirrors": ["http://10.183.101.1:5000"],
+  "insecure-registries": ["10.183.101.1:5000"]
+}
+```
+
+The example uses plain HTTP on the isolated team network. Validate the file
+with `sudo dockerd --validate --config-file=/etc/docker/daemon.json`, restart
+Docker before starting the game services and check `docker info` under
+`Registry Mirrors`. A separate `docker-container` Buildx builder needs its
+own [BuildKit mirror configuration](https://docs.docker.com/build/buildkit/configure/#registry-mirror).
+Remove the mirror entries from clients before disabling it.
+
+Run `docker compose up -d --build` on one VM first, then deploy the remaining
+VMs in parallel. The cache can reuse Docker Hub layers across teams. It does
+not cache other registries, package downloads or local compilation, and Docker
+Hub can still return 429 on upstream requests.
 
 ## Router
 

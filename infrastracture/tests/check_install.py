@@ -46,6 +46,10 @@ def main():
     bundle = Path("/work/bundle")
     render.write_bundle(bundle, render.render(config))
     render.generate_wireguard(config, bundle)
+    config["router"]["registry"]["enabled"] = False
+    without_registry = Path("/work/without-registry")
+    render.write_bundle(without_registry, render.render(config))
+    run("nft", "-c", "-f", str(without_registry / "router/common.nft"))
     for number in range(19, 23):
         run(
             "ip",

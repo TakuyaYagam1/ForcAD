@@ -9,6 +9,8 @@ from pathlib import Path
 from hostlib.common import run
 from hostlib.services import stop_firewall
 
+from . import registry
+
 FIREWALL = "forcad-router-firewall.service"
 NETWORKING = "networking.service"
 NFTABLES = "nftables.service"
@@ -46,9 +48,12 @@ class System:
 
     @staticmethod
     def _options(options):
+        registry_enabled = options.get("registry_enabled", True)
         return {
             "network_metrics": bool(options.get("network_metrics", False)),
             "game_metrics": bool(options.get("game_metrics", False)),
+            "registry_enabled": registry_enabled,
+            "registry_managed": registry_enabled or options.get("registry_managed", False),
         }
 
     def _require_live_root(self):
@@ -56,7 +61,9 @@ class System:
             raise ValueError("Router runtime actions require the host root /")
 
     def _units_for(self, options):
-        names = [FIREWALL, NETWORKING, NFTABLES, REGISTRY, *FIREWALL_MANAGERS]
+        names = [FIREWALL, NETWORKING, NFTABLES, *FIREWALL_MANAGERS]
+        if options["registry_managed"]:
+            names.append(REGISTRY)
         if options["network_metrics"]:
             names.extend((NETWORK_RULES, NETWORK_METRICS))
         if options["game_metrics"]:
@@ -410,7 +417,8 @@ class System:
 
         firewall = current_units[FIREWALL]
         self._require_not_masked(FIREWALL, firewall)
-        self._require_not_masked(REGISTRY, current_units[REGISTRY])
+        if selected["registry_enabled"]:
+            self._require_not_masked(REGISTRY, current_units[REGISTRY])
 
     def preflight_monitoring(self, before, options):
         """Validate only the installed router and the monitoring resources."""
@@ -526,6 +534,10 @@ class System:
             return stop_firewall(self.bundle, unit)
         return run("systemctl", action, unit)
 
+    def prepare_registry(self, max_size_gb):
+        self._require_live_root()
+        registry.prepare(max_size_gb)
+
     def prepare(self, options, before):
         """Load installed units, retire stock nftables, and activate the firewall."""
         self._require_live_root()
@@ -607,7 +619,10 @@ class System:
         if selected["game_metrics"]:
             self._check_sensor_account()
             self._ensure_metrics_unit(GAME_METRICS, selected)
-        self._ensure_metrics_unit(REGISTRY, selected)
+        if selected["registry_enabled"]:
+            self._ensure_metrics_unit(REGISTRY, selected)
+        elif selected["registry_managed"]:
+            self._stop_units([REGISTRY], selected)
         self.verify(selected)
 
     def apply_monitoring(
@@ -838,8 +853,12 @@ class System:
             order.append(GAME_METRICS)
         if selected["network_metrics"]:
             order.append(NETWORK_RULES)
-        order.append(REGISTRY)
+        if selected["registry_managed"]:
+            order.append(REGISTRY)
         order.append(FIREWALL)
+        self._stop_units(order, selected)
+
+    def _stop_units(self, order, selected):
         states = {unit: self._unit_state(unit) for unit in order}
         self._validate_unit_states(states)
         for unit in order:
@@ -990,7 +1009,13 @@ class System:
         """Require the selected units to be loaded, active, and boot-enabled."""
         self._require_live_root()
         selected = self._options(options)
-        required = [FIREWALL, NETWORKING, REGISTRY]
+        required = [FIREWALL, NETWORKING]
+        if selected["registry_enabled"]:
+            required.append(REGISTRY)
+        elif selected["registry_managed"]:
+            state = self._unit_state(REGISTRY)
+            if state["active_state"] in ACTIVE_STATES or state["unit_file_state"] in ENABLED_STATES:
+                raise ValueError(f"{REGISTRY} must be stopped and disabled")
         if selected["network_metrics"]:
             required.extend((NETWORK_RULES, NETWORK_METRICS))
         if selected["game_metrics"]:

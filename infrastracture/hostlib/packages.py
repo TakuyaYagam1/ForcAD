@@ -31,11 +31,19 @@ class Dependencies:
     def __init__(self, bundle):
         self.bundle = bundle
         self.role = bundle.role
+        self.registry_enabled = self.role == "router" and bundle.options.get(
+            "registry_enabled", True
+        )
         self.path = bundle.path
         self.directory = self.path(f"/var/lib/forcad-dependencies/{self.role}")
         self.owner = f"forcad-dependencies-v1:{self.role}\n"
         self.data = None
         self.architecture = None
+
+    def _managed_services(self):
+        if not self.registry_enabled:
+            return SERVICES
+        return (*SERVICES, "docker-registry.service")
 
     @staticmethod
     def run(*args, **kwargs):
@@ -262,8 +270,7 @@ class Dependencies:
             "before": sorted(self.present()),
             "candidates": candidates,
             "units": {
-                name: self._unit(name)
-                for name in (*SERVICES, *(["docker-registry.service"] if self.role == "router" else []))
+                name: self._unit(name) for name in self._managed_services()
             },
         }
         self.save()
@@ -435,10 +442,13 @@ class Dependencies:
     def install(self, game_metrics=False):
         self._prepare_install()
         self._prepare_dns()
-        packages = [
-            *BASE,
-            *(["vlan", "docker-registry"] if self.role == "router" else ["wireguard-tools"]),
-        ]
+        packages = [*BASE]
+        if self.role == "router":
+            packages.append("vlan")
+            if self.registry_enabled:
+                packages.extend(["docker-registry", "e2fsprogs"])
+        else:
+            packages.append("wireguard-tools")
         self.install_packages(packages)
         if not self.bundle.files_only:
             self._configure_dns()

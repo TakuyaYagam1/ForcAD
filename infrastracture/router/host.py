@@ -4,6 +4,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from routerlib import registry
 from routerlib.lifecycle import Lifecycle
 
 from hostlib.base import BundleBase
@@ -22,11 +23,13 @@ class Bundle(BundleBase):
         ].get("router_live", False)
 
     def install(self):
+        if self.files_only and self.has_live_installation():
+            raise ValueError(
+                "Router has a live installation; rerun without --files-only"
+            )
         if self.files_only:
-            if self.has_live_installation():
-                raise ValueError(
-                    "Router has a live installation; rerun without --files-only"
-                )
+            if self.root == Path("/") and self.options["registry_enabled"]:
+                registry.prepare(self.options["registry_max_size_gb"])
             return super().install()
         self.options["router_live"] = True
         return Lifecycle(self).install()
@@ -59,7 +62,11 @@ class Bundle(BundleBase):
         )
         for name in ("common.nft", *(f"{phase}.nft" for phase in ROUTER_PHASES)):
             self.copy(name, f"{base}/{name}")
-        self.copy("registry.yml", "/etc/docker/registry/config.yml", 0o644)
+        self.options["registry_enabled"] = self.config.get("registry_enabled", True)
+        if self.options["registry_enabled"]:
+            self.options["registry_max_size_gb"] = self.config.get("registry_max_size_gb", 10)
+            self.copy("registry.yml", "/etc/docker/registry/config.yml", 0o644)
+            self.put(registry.DROP_IN, registry.UNIT, 0o644)
         active = self.path(f"{base}/active.nft")
         if active.exists():
             content = self.path(f"{base}/active.nft").read_bytes()

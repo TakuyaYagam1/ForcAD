@@ -84,6 +84,35 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(self.Lifecycle(second).journal.exists())
         self.assertFalse(registry_config.exists())
 
+    def test_registry_toggle_preserves_uninstall_and_cached_layers(self):
+        registry = self.root / "etc/docker/registry/config.yml"
+        registry.parent.mkdir(parents=True)
+        registry.write_bytes(b"original config")
+        layer = self.root / "var/lib/docker-registry/layer"
+        layer.parent.mkdir(parents=True)
+        layer.write_bytes(b"cached")
+        settings = render.load_config(Path(render.__file__).parent / "settings.example.toml")
+        small_config(settings)
+        for index, enabled in enumerate((False, True, False, False, True)):
+            with self.subTest(step=index, enabled=enabled):
+                settings["router"]["registry"]["enabled"] = enabled
+                self.directory = self.directory.parent / f"bundle-{index}"
+                render.write_bundle(self.directory, render.render(settings))
+                bundle = self.make()
+                self.assertEqual(registry in bundle.changes, enabled)
+                bundle.install()
+                bundle.test_files()
+                options = self.Lifecycle(bundle).load()["options"]
+                self.assertEqual(options["registry_enabled"], enabled)
+                if not enabled:
+                    self.assertEqual(options.get("registry_managed", False), index > 0)
+                if index == 0:
+                    self.assertEqual(registry.read_bytes(), b"original config")
+                self.assertEqual(layer.read_bytes(), b"cached")
+        bundle.uninstall()
+        self.assertEqual(registry.read_bytes(), b"original config")
+        self.assertEqual(layer.read_bytes(), b"cached")
+
     def test_apply_failure_restores_files_and_before_live_state(self):
         bundle = self.make()
         self.system.apply.side_effect = ValueError("service startup failed")

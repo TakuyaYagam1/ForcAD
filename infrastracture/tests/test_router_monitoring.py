@@ -57,6 +57,8 @@ class RouterMonitoringTests(unittest.TestCase):
         self.Lifecycle = Lifecycle
 
     def system_snapshot(self, options):
+        from routerlib.system import System
+
         active = self.monitoring_active
         units = {
             "forcad-router-firewall.service": {
@@ -101,10 +103,7 @@ class RouterMonitoringTests(unittest.TestCase):
             }
         return {
             "role": "router",
-            "options": {
-                "network_metrics": bool(options.get("network_metrics")),
-                "game_metrics": bool(options.get("game_metrics")),
-            },
+            "options": System._options(options),
             "units": units,
             "table_inventory": inventory,
             "tables": tables,

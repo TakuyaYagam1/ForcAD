@@ -374,6 +374,13 @@ class Lifecycle:
                             "Router network layout changed; uninstall the current "
                             "installation before applying a different layout."
                         )
+                # Older live installations always managed the registry. Keep its
+                # state in rollback snapshots when switching the mirror off.
+                old = previous["options"]
+                if not bundle.options["registry_enabled"] and (
+                    old.get("registry_enabled", True) or old.get("registry_managed", False)
+                ):
+                    bundle.options["registry_managed"] = True
             before = self.snapshot(bundle.options)
             if previous:
                 if previous["baseline"]["network"].get("config") != before[
@@ -385,6 +392,8 @@ class Lifecycle:
                 self.check_drift(previous, self.snapshot(previous["options"]))
             self.network.preflight(before["network"])
             self.system.preflight(before["system"], bundle.options)
+            if bundle.options["registry_enabled"]:
+                self.system.prepare_registry(bundle.options["registry_max_size_gb"])
             baseline = deepcopy(before if previous is None else previous["baseline"])
             if previous:
                 # Capture newly selected monitoring resources before first use.

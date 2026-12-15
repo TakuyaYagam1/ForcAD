@@ -14,6 +14,7 @@ class Bundle:
     role = "router"
     root = Path("/")
     files_only = True
+    options = {}
 
     @staticmethod
     def path(name):
