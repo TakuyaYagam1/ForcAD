@@ -50,7 +50,8 @@ table inet forcad_router {
 
     chain game_access {
 @@GAME_PORTS@@
-        ct original protocol icmp jump allowed_flow
+        ct original ip saddr $forcad_ip ct original protocol icmp jump allowed_flow
+        meta l4proto icmp icmp type { echo-request, echo-reply } jump allowed_flow
         counter drop
     }
 

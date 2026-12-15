@@ -137,7 +137,11 @@ WireGuard UDP ports; non-public forwarded ranges are blocked.
 | --- | --- |
 | `pre-game.nft` (self-pentest, initial) | Their own vulnbox only: configured game ports (service web UIs) and ICMP echo. No SSH. |
 | `npc-attack.nft` | Their own vulnbox (management ports such as SSH, game ports, ICMP echo) and the NPC vulnbox (game ports, ICMP echo). Other teams stay closed. |
-| `game.nft` | Configured game ports on every vulnbox, and management ports only on their own vulnbox. |
+| `game.nft` | Configured game ports and ICMP echo on every vulnbox, and management ports only on their own vulnbox. |
+
+In `game`, participants can ping vulnboxes. Other ICMP traffic on this path is
+limited to related Destination Unreachable (including Fragmentation Needed for
+path MTU discovery), Time Exceeded and Parameter Problem messages.
 
 To switch phase, validate the file, change the active include and reload the
 firewall (replace `game` with `pre-game` or `npc-attack`):

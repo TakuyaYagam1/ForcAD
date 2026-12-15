@@ -37,6 +37,9 @@ def main():
             bundle = scratch / "bundle"
             config = render.load_config(ROOT / "settings.example.toml")
             small_config(config)
+            config["teams"]["entries"].append(
+                {"name": "npc-test", "kind": "npc", "logo": None, "highlighted": False}
+            )
             config["game_udp_ports"] = [9000]
             config["board_tls"].update(enabled=True, public_ports=[80, 443])
             config["router"].update(

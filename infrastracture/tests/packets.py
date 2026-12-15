@@ -100,6 +100,7 @@ class Network:
         translated_destination=None,
         icmp_type=None,
         icmp_id=None,
+        quoted_packet=None,
     ):
         self.serial += 1
         serial = self.serial
@@ -109,9 +110,14 @@ class Network:
         protocol = 17 if udp else 6
         if icmp_type is not None:
             protocol = 1
-            transport = struct.pack(
-                "!BBHHH", icmp_type, 0, 0, icmp_id or serial, sequence
-            ) + bytes(12)
+            if quoted_packet is not None:
+                # Quote the forwarded IPv4 header and eight transport bytes.
+                code, mtu = (4, 1400) if icmp_type == 3 else (0, 0)
+                transport = struct.pack("!BBHHH", icmp_type, code, 0, 0, mtu) + quoted_packet
+            else:
+                transport = struct.pack(
+                    "!BBHHH", icmp_type, 0, 0, icmp_id or serial, sequence
+                ) + bytes(12)
             transport = (
                 transport[:2] + struct.pack("!H", checksum(transport)) + transport[4:]
             )
@@ -162,6 +168,7 @@ class Network:
             result = {
                 "source": socket.inet_ntoa(data[26:30]),
                 "destination": socket.inet_ntoa(data[30:34]),
+                "quote": data[14:42],
                 "source_port": struct.unpack("!H", data[34:36])[0],
                 "port": struct.unpack("!H", data[36:38])[0],
                 "icmp_id": struct.unpack("!H", data[38:40])[0]
@@ -206,6 +213,7 @@ def router():
     net.link("board", "eth2", "10.183.2.1/24", ["10.183.2.10"])
     net.link("a", "eth3.101", "10.183.101.1/24", ["10.183.101.2"])
     net.link("b", "eth3.102", "10.183.102.1/24", ["10.183.102.2"])
+    net.link("npc", "eth3.103", "10.183.103.1/24", ["10.183.103.2"])
     command("ip", "route", "add", "default", "via", "203.0.113.1")
     for prefix in ("10.183.200.0/24", "10.183.201.0/24"):
         command("ip", "route", "add", prefix, "via", "10.183.1.2")
@@ -275,7 +283,17 @@ def router():
     )
     net.probe("vpn", "b", player, box_b, port=22, allowed=False)
     net.probe("vpn", "b", admin, box_b, port=22, translated_source=gateway)
-    net.probe("vpn", "b", player, box_b, port=9000, udp=True, translated_source=gateway)
+    # Related diagnostics must still reach the player through reverse NAT.
+    for error_type in (3, 11, 12):
+        datagram = net.probe(
+            "vpn", "b", player, box_b, port=9000, udp=True, translated_source=gateway
+        )
+        net.probe(
+            "b", "vpn", box_b, gateway,
+            icmp_type=error_type,
+            quoted_packet=datagram["quote"],
+            translated_destination=player,
+        )
     net.probe("vpn", "b", player, box_b, port=9001, udp=True, allowed=False)
     net.probe("vpn", "board", player, "10.183.2.10", port=80)
     net.probe("vpn", "board", player, "10.183.2.10", port=8080, allowed=False)
@@ -319,16 +337,15 @@ def router():
         )
     net.probe("wan", "board", "1.1.1.1", "203.0.113.10", port=8080, allowed=False)
     net.probe("wan", "board", "1.1.1.1", "10.183.2.10", port=443, allowed=False)
-    # A tracked timestamp request works in game, but must not pass as a ping
-    # after switching to pre-game. This also checks an existing ICMP flow.
+    net.probe("vpn", "b", player, box_b, icmp_type=13, allowed=False)
+    net.probe("vpn", "a", player, box_a, icmp_type=13, allowed=False)
+    net.probe("board", "b", "10.183.2.10", box_b, icmp_type=13, translated_source=gateway)
+    ping = net.probe(
+        "vpn", "b", player, box_b, icmp_type=8, icmp_id=42000, translated_source=gateway
+    )
     net.probe(
-        "vpn",
-        "b",
-        player,
-        box_b,
-        icmp_type=13,
-        icmp_id=42000,
-        translated_source=gateway,
+        "b", "vpn", box_b, gateway,
+        icmp_type=0, icmp_id=ping["icmp_id"], translated_destination=player,
     )
     apply("router", "pre-game")
     net.probe("vpn", "b", player, box_b, allowed=False)
@@ -389,7 +406,7 @@ def router():
     )
     net.probe("vpn", "b", player, box_b, port=22, allowed=False)
     net.probe("vpn", "b", player, box_b, port=9000, udp=True, allowed=False)
-    net.probe("vpn", "b", player, box_b, icmp_type=13, icmp_id=42000, allowed=False)
+    net.probe("vpn", "b", player, box_b, icmp_type=8, icmp_id=42000, allowed=False)
     net.probe("vpn", "a", player, box_a, icmp_type=13, allowed=False)
     ping = net.probe(
         "vpn", "a", player, box_a, icmp_type=8, translated_source="10.183.101.1"
@@ -410,7 +427,13 @@ def router():
     net.probe("vpn", "b", admin, box_b, port=9001, udp=True, translated_source=gateway)
     net.probe("vpn", "b", admin, box_b, icmp_type=13, translated_source=gateway)
     net.probe("vpn", "board", player, "10.183.2.10", port=80)
+    apply("router", "npc-attack")
+    net.probe("vpn", "npc", player, "10.183.103.2", icmp_type=8, translated_source="10.183.103.1")
+    net.probe("vpn", "npc", player, "10.183.103.2", icmp_type=13, allowed=False)
+    net.probe("vpn", "b", player, box_b, icmp_type=8, allowed=False)
     apply("router", "game")
+    net.probe("vpn", "b", player, box_b, icmp_type=8, translated_source=gateway)
+    net.probe("vpn", "b", player, box_b, icmp_type=13, allowed=False)
     net.probe("vpn", "b", player, box_b, translated_source=gateway)
     net.probe("vpn", "a", player, box_a, port=22, translated_source="10.183.101.1")
 
