@@ -72,6 +72,7 @@ an event that has already started.
 ## Credits
 
 - [@TakuyaYagam1](https://github.com/TakuyaYagam1) - maintains the fork and led the Go/TypeScript rewrite.
+- [@CaXaRo4iK](https://github.com/CaXaRo4iK) - lead developer of the network infrastructure.
 - [@Zwirum](https://github.com/Zwirum) and [@Sh1ra083](https://github.com/Sh1ra083) - frontend development.
 - [@VakuumJava](https://github.com/VakuumJava) and [@danosito](https://github.com/danosito) - reported vulnerabilities and bugs.
 
