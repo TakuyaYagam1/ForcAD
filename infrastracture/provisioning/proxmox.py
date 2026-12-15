@@ -1,0 +1,417 @@
+"""Single-node Proxmox lifecycle. A VMID or a display name never proves ownership."""
+
+import hashlib
+import json
+import os
+import secrets
+import stat
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+from .guest import configure
+from .profiles import cloud_init
+from .template import create_template
+
+
+def command(*args, data=None, timeout=120):
+    result = subprocess.run(
+        args, input=data, capture_output=True, check=True, timeout=timeout
+    )
+    return result.stdout.decode()
+
+
+def _save(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(json.dumps(data, sort_keys=True).encode())
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _private_file(path, data):
+    # Never overwrite an existing snippet or follow a replaced path on retry.
+    if path.is_symlink():
+        raise ValueError(f"Refusing symlink: {path}")
+    if path.exists():
+        info = path.stat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_mode & 0o077
+            or info.st_uid != os.geteuid()
+            or path.read_bytes() != data
+        ):
+            raise ValueError(f"Existing private file differs: {path}")
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent) as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+        os.link(stream.name, path)
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def _network(nic):
+    value = f"virtio={nic['mac']},bridge={nic['bridge']}"
+    if nic["tag"] is not None:
+        value += f",tag={nic['tag']}"
+    if nic["trunks"]:
+        value += ",trunks=" + ";".join(map(str, nic["trunks"]))
+    return value
+
+
+class Proxmox:
+    def __init__(self, settings, runtime, state, node, run=command):
+        self.settings = settings
+        self.runtime = runtime
+        self.state = state
+        self.node = node
+        self.run = run
+        self.template = {
+            "role": "template",
+            "vmid": settings["template_id"],
+            "name": "forcad-debian13",
+            "image_sha512": settings["image_sha512"],
+            "storage": settings["storage"],
+        }
+
+    def _get(self, resource, *args):
+        return json.loads(
+            self.run("pvesh", "get", resource, *args, "--output-format", "json")
+        )
+
+    def _inventory(self):
+        return {
+            int(vm["vmid"]): vm
+            for vm in self._get("/cluster/resources", "--type", "vm")
+        }
+
+    def _path(self, vm):
+        return self.state / f"{vm['vmid']}.json"
+
+    def _record(self, vm):
+        path = self._path(vm)
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def _owned(self, vm, row, record):
+        vmid = vm["vmid"]
+        if not record or row["type"] != "qemu" or row["node"] != self.node:
+            raise ValueError(
+                f"VMID {vmid}: occupied or on another node; ownership not established"
+            )
+        cfg = self._get(f"/nodes/{self.node}/qemu/{vmid}/config")
+        if (
+            cfg.get("description", "").strip() != record["marker"]
+            or cfg.get("name") != vm["name"]
+            or record["name"] != vm["name"]
+            or record["role"] != vm["role"]
+        ):
+            raise ValueError(f"VMID {vmid}: ownership does not match local state")
+        if cfg.get("lock"):
+            raise ValueError(f"VMID {vmid}: locked by Proxmox")
+        if bool(cfg.get("template")) != (vm["role"] == "template"):
+            raise ValueError(
+                f"VMID {vmid}: unexpected template state; inspect before retrying"
+            )
+
+    def _preflight(self, vms):
+        for content, key in [("images", "storage"), ("snippets", "snippet_storage")]:
+            results = self.run("pvesm", "status", "--content", content).splitlines()
+            if not any(
+                len(f) >= 3 and f[0] == self.settings[key] and f[2] == "active"
+                for f in map(str.split, results)
+            ):
+                raise ValueError(
+                    f"{self.settings[key]}: no active storage for {content}"
+                )
+        if vms:
+            bridges = {
+                row["iface"]: row
+                for row in self._get(f"/nodes/{self.node}/network")
+                if row.get("type") == "bridge"
+            }
+            for vm in vms:
+                for nic in vm["nics"]:
+                    bridge = nic["bridge"]
+                    if bridge not in bridges or not int(
+                        bridges[bridge].get("active", 1)
+                    ):
+                        raise ValueError(f"{bridge}: missing or inactive Linux bridge")
+                    if (nic["tag"] or nic["trunks"]) and not int(
+                        bridges[bridge].get("bridge_vlan_aware", 0)
+                    ):
+                        raise ValueError(f"{bridge}: team bridge must be VLAN-aware")
+
+    def _fingerprint(self, vm, keys):
+        if vm["role"] == "template":
+            return _digest(vm)
+        archive = None
+        if vm["role"] != "vulnbox":
+            path = self.runtime / (vm["role"] + ".tar.gz")
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Missing regular role archive: {path}")
+            with path.open("rb") as stream:
+                archive = hashlib.file_digest(stream, "sha256").hexdigest()
+        return _digest(
+            [
+                vm,
+                keys,
+                archive,
+                self.template,
+                self.settings["snippet_storage"],
+                self.settings["clone_mode"],
+            ]
+        )
+
+    def _check(self, vm, inventory, fingerprint):
+        record = self._record(vm)
+        row = inventory.get(vm["vmid"])
+        if row:
+            self._owned(vm, row, record)
+        elif record and record["phase"] != "reserved":
+            raise ValueError(
+                f"VMID {vm['vmid']}: recorded VM missing; check local state"
+            )
+        if record and record["fingerprint"] != fingerprint:
+            raise ValueError(
+                f"VMID {vm['vmid']}: inputs changed; refusing to reconfigure a provisioned VM"
+            )
+        if (
+            row
+            and vm["role"] != "template"
+            and record["phase"] == "ready"
+            and row["status"] != "running"
+        ):
+            raise ValueError(
+                f"VMID {vm['vmid']} is provisioned but stopped; start it explicitly"
+            )
+        if (
+            row
+            and record["phase"] in ("reserved", "cloned")
+            and row["status"] != "stopped"
+        ):
+            raise ValueError(
+                f"VMID {vm['vmid']}: incomplete VM must be stopped before setup"
+            )
+
+    def _reserve(self, vm, fingerprint):
+        record = self._record(vm)
+        if not record:
+            record = {
+                "role": vm["role"],
+                "name": vm["name"],
+                "phase": "reserved",
+                "marker": "forcad-" + secrets.token_hex(16),
+                "fingerprint": fingerprint,
+            }
+            _save(self._path(vm), record)
+        return record
+
+    def _phase(self, vm, record, phase):
+        record["phase"] = phase
+        _save(self._path(vm), record)
+
+    def _snippets(self, vm, record, keys):
+        password_hash = None
+        if vm.get("kind") == "player":
+            password = self.state / f"{vm['vmid']}.password"
+            if not password.exists():
+                _private_file(password, (secrets.token_urlsafe(18) + "\n").encode())
+            if password.is_symlink() or password.stat().st_mode & 0o077:
+                raise ValueError(f"Unsafe password file: {password}")
+            salt = record["marker"][-16:]
+            password_hash = self.run(
+                "openssl",
+                "passwd",
+                "-6",
+                "-salt",
+                salt,
+                "-stdin",
+                data=password.read_bytes(),
+            ).strip()
+        user, network = cloud_init(vm, keys, password_hash)
+        snippets = []
+        record["snippets"] = {}
+        for kind, body in [("user", user), ("network", network)]:
+            filename = f"{record['marker']}-{kind}.yaml"
+            volume = f"{self.settings['snippet_storage']}:snippets/{filename}"
+            path = Path(self.run("pvesm", "path", volume).strip())
+            if not path.is_absolute() or path.name != filename:
+                raise ValueError("Unexpected snippets volume path")
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            _private_file(path, body.encode())
+            record["snippets"][volume] = hashlib.sha256(body.encode()).hexdigest()
+            snippets.append(f"{kind}={volume}")
+        _save(self._path(vm), record)
+        return ",".join(snippets)
+
+    def _deploy(self, vm, keys, fingerprint, row):
+        record = self._reserve(vm, fingerprint)
+        vmid = str(vm["vmid"])
+        if record["phase"] == "ready":
+            print(f"{vmid} {vm['name']}: already provisioned")
+            return
+        print(f"{vmid} {vm['name']}: {record['phase']}", flush=True)
+        if not row:
+            full = self.settings["clone_mode"] == "full"
+            self.run(
+                "qm",
+                "clone",
+                str(self.template["vmid"]),
+                vmid,
+                "--name",
+                vm["name"],
+                "--description",
+                record["marker"],
+                "--full",
+                "1" if full else "0",
+                *(["--storage", self.settings["storage"]] if full else []),
+                timeout=1800,
+            )
+            self._phase(vm, record, "cloned")
+        if record["phase"] in ("reserved", "cloned"):
+            snippets = self._snippets(vm, record, keys)
+            args = [
+                "--cores",
+                str(vm["cores"]),
+                "--memory",
+                str(vm["memory_mb"]),
+                "--cicustom",
+                snippets,
+            ]
+            for index, nic in enumerate(vm["nics"]):
+                args.extend([f"--net{index}", _network(nic)])
+            self.run("qm", "set", vmid, *args)
+            # A previous invocation may have resized successfully before losing
+            # contact with the node. PVE rejects a second resize to the same size.
+            desired_size = f"{vm['disk_gb']}G"
+            config = self._get(f"/nodes/{self.node}/qemu/{vmid}/config")
+            if f"size={desired_size}" not in config["scsi0"].split(","):
+                self.run("qm", "disk", "resize", vmid, "scsi0", desired_size)
+            self.run("qm", "cloudinit", "update", vmid)
+            self._phase(vm, record, "configured")
+        if not row or row["status"] == "stopped":
+            self.run("qm", "start", vmid)
+        configure(vm, self.runtime, self.run)
+        self._phase(vm, record, "ready")
+        print(f"{vmid} {vm['name']}: ready", flush=True)
+
+    def apply(self, vms, keys):
+        self._preflight(vms)
+        inventory = self._inventory()
+        fingerprints = {}
+        for vm in [self.template, *vms]:
+            fingerprint = self._fingerprint(vm, keys)
+            self._check(vm, inventory, fingerprint)
+            fingerprints[vm["vmid"]] = fingerprint
+        template_id = self.template["vmid"]
+        record = self._reserve(self.template, fingerprints[template_id])
+        if template_id not in inventory:
+            create_template(self.settings, record["marker"], self.run)
+        if record["phase"] != "ready":
+            self._phase(self.template, record, "ready")
+        boxes = []
+        for vm in vms:
+            if vm["role"] == "vulnbox":
+                boxes.append(vm)
+            else:
+                self._deploy(
+                    vm, keys, fingerprints[vm["vmid"]], inventory.get(vm["vmid"])
+                )
+        failures = []
+        with ThreadPoolExecutor(max_workers=self.settings["parallel"]) as pool:
+            futures = {
+                pool.submit(
+                    self._deploy,
+                    vm,
+                    keys,
+                    fingerprints[vm["vmid"]],
+                    inventory.get(vm["vmid"]),
+                ): vm
+                for vm in boxes
+            }
+            for future in as_completed(futures):
+                try:
+                    future.result()
+                except (
+                    ValueError,
+                    RuntimeError,
+                    OSError,
+                    subprocess.SubprocessError,
+                ) as error:
+                    failures.append(
+                        f"{futures[future]['name']}: {failure_message(error)}"
+                    )
+        if failures:
+            raise RuntimeError("; ".join(failures))
+
+    def status(self, vms):
+        inventory = self._inventory()
+        complete = True
+        for vm in [self.template, *vms]:
+            row = inventory.get(vm["vmid"])
+            record = self._record(vm)
+            if row:
+                self._owned(vm, row, record)
+            phase = record["phase"] if record else "not managed"
+            status = row["status"] if row else "absent"
+            print(vm["vmid"], vm["name"], status, phase)
+            if (
+                phase != "ready"
+                or not row
+                or (vm["role"] != "template" and status != "running")
+            ):
+                complete = False
+        return complete
+
+    def destroy(self, vms):
+        inventory = self._inventory()
+        selected = []
+        for vm in reversed(vms):
+            vmid = vm["vmid"]
+            row = inventory.get(vmid)
+            record = self._record(vm)
+            if not record and not row:
+                continue
+            if not row:
+                raise ValueError(f"VMID {vmid}: missing VM; inspect its receipt")
+            self._owned(vm, row, record)
+            if row["status"] != "stopped":
+                raise ValueError(f"VMID {vmid}: must be stopped before removal")
+            paths = []
+            for volume, digest in record.get("snippets", {}).items():
+                path = Path(self.run("pvesm", "path", volume).strip())
+                if (
+                    not path.is_absolute()
+                    or path.is_symlink()
+                    or not path.name.startswith(record["marker"] + "-")
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest
+                ):
+                    raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
+                paths.append(path)
+            selected.append((vm, record, paths))
+        for vm, record, paths in selected:
+            self._owned(vm, inventory[vm["vmid"]], record)
+            self.run("qm", "destroy", str(vm["vmid"]), timeout=600)
+            for path in paths:
+                path.unlink()
+            (self.state / f"{vm['vmid']}.password").unlink(missing_ok=True)
+            self._path(vm).unlink()
+            print(f"{vm['vmid']} {vm['name']}: removed")
+
+
+def failure_message(error):
+    # Guest command arguments and output can contain private installation data.
+    if isinstance(error, subprocess.CalledProcessError):
+        return f"{error.cmd[0]} failed with exit code {error.returncode}"
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f"{error.cmd[0]} timed out"
+    return str(error)

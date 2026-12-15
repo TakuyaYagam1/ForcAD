@@ -209,7 +209,7 @@ def load_config(path, *, require_assets=True):
         "forcad",
         "network",
     }
-    if set(config) - {"board_tls"} != required:
+    if set(config) - {"board_tls", "proxmox"} != required:
         raise ValueError("settings: unexpected or missing top-level keys")
     config.setdefault(
         "board_tls",
@@ -357,6 +357,9 @@ def load_config(path, *, require_assets=True):
         raise ValueError("teams.entries may contain at most one NPC")
     if npc_count == len(entries):
         raise ValueError("teams.entries must contain at least one player team")
+    from provisioning.inventory import validate as validate_proxmox
+
+    validate_proxmox(config.setdefault("proxmox", {"enabled": False}), len(entries))
     env = config["env"]
     for field in (
         "public_host",
@@ -1818,6 +1821,8 @@ def main():
     output_created = False
     try:
         config = load_config(args.config, require_assets=not args.monitoring)
+        if config["proxmox"]["enabled"] and args.router_arch != "amd64":
+            raise ValueError("Proxmox provisioning requires an amd64 router bundle")
         if args.refresh_router:
             refresh_router(config, args.config, args.output)
             print(f"Refreshed router bundle in {args.output}; WireGuard keys unchanged.")

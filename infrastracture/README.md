@@ -6,6 +6,10 @@ and ForcAD bundles from `settings.toml`, then install them in that order.
 [Commands](COMMANDS.md#workstation) | [Router](router/README.md) |
 [VPN](vpn/README.md) | [ForcAD](forcad/README.md)
 
+For new VMs on a Proxmox node, see [VM provisioning](COMMANDS.md#vm-provisioning-optional).
+It reuses the same settings, VLANs and installation archives. Leave
+`proxmox.enabled = false` for manual deployment on existing hosts.
+
 Before provisioning, [size the ForcAD host](../docs/OPERATIONS.md#sizing-the-forcad-host).
 Budget Router, VPN and each team's vulnbox separately.
 

@@ -1,6 +1,32 @@
 PYTHON ?= $(or $(wildcard $(abspath ../api/.venv/bin/python)),python3)
+.DEFAULT_GOAL := render
 
 .PHONY: render test test-network test-game test-dashboards test-dependencies
+.PHONY: provision-plan template provision provision-status provision-destroy
+.PHONY: deploy-router deploy-vpn deploy-forcad deploy-vulnboxes
+
+PROVISION = $(PYTHON) -B -m provisioning
+
+provision-plan:
+	$(PROVISION) plan
+
+template:
+	$(PROVISION) template
+
+provision:
+	$(PROVISION) apply
+
+deploy-router deploy-vpn deploy-forcad:
+	$(PROVISION) apply --role $(patsubst deploy-%,%,$@)
+
+deploy-vulnboxes:
+	$(PROVISION) apply --role vulnbox
+
+provision-status:
+	$(PROVISION) status
+
+provision-destroy:
+	$(PROVISION) destroy --confirm "$$CONFIRM"
 
 render:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) render.py

@@ -48,6 +48,10 @@ backend/Dockerfile
 docs
 deployment
 infrastracture/COMMANDS.md
+infrastracture/Makefile
+infrastracture/README.md
+infrastracture/provisioning
+infrastracture/settings.example.toml
 infrastracture/forcad
 infrastracture/hostlib
 infrastracture/render.py

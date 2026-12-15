@@ -31,6 +31,92 @@ the existing runtime directory. `make test` uses the API virtualenv when
 present, otherwise `python3`; set `PYTHON` to select another interpreter with
 PyYAML.
 
+## VM provisioning (optional)
+
+This is for **new Debian 13 amd64 guests on one Proxmox VE node**, not
+for adopting existing VMs. Omit `[proxmox]` or keep `enabled = false` to
+use the manual installation below. The provisioner never edits host bridges.
+
+1. On the workstation, fill in `settings.toml` as usual, including real WAN,
+   VPN endpoint and DNS settings. Set `enabled = true` under `[proxmox]`.
+   Choose a unique `deployment` name, free VMIDs and sufficient disk/RAM.
+   Reserve space on Router for the OS **and** `[router.registry]` storage.
+   Set `forcad.revision` to the release you intend to run. The defaults are
+   examples, not capacity recommendations.
+2. On the node, prepare four existing Linux bridges: WAN, isolated VPN
+   transit, isolated ForcAD LAN, and a private VLAN-aware bridge permitting
+   all team VLANs. Only Router gets a trunk. The team order determines the
+   VLAN, IP and consecutive VMID, including the NPC. Do not reorder after
+   provisioning. Use `clone_mode = "full"` or `"linked"` with storage that
+   supports linked clones. Enable **Snippets** on the configured directory
+   storage without removing its existing content types.
+3. On the workstation, check the plan and render once:
+
+   ```sh
+   make provision-plan
+   make render
+   ```
+
+   `python3 -m provisioning plan --json` prints the VM inventory without
+   team tokens or private keys. Planning needs no Proxmox access. Rendering
+   still uses the workstation prerequisites above. Keep the original runtime
+   private: rendering a new one generates new keys.
+4. Use a protected, root-owned working directory on the node. Copy
+   `Makefile`, `render.py`, `provisioning/`, `settings.toml` and just
+   `runtime/{settings.toml,router.tar.gz,vpn.tar.gz,forcad.tar.gz}` there,
+   retaining that layout. Do not copy participant WireGuard configs.
+   Install `make python3 libguestfs-tools openssh-client openssl curl` on the node.
+   Put organizer **public** keys (one bare OpenSSH key per line) at
+   `proxmox.operator_keys_file`. Never copy private SSH keys to the node.
+   The node needs the pinned Debian image and package repositories; guests
+   need DNS and Internet access for installation. A local image still
+   requires the matching SHA512.
+5. On the node as root, run:
+
+   ```sh
+   make provision
+   make provision-status
+   ```
+
+   `make provision` builds or reuses the template, then starts and configures
+   Router, VPN, ForcAD and finally up to `parallel` vulnboxes at once (five by
+   default). For staged installation use `make template`, `make deploy-router`,
+   `make deploy-vpn`, `make deploy-forcad`, `make deploy-vulnboxes` in order.
+   Single-role targets assume their network dependencies already work.
+   `qm` and the guest agent handle bootstrap; no initial SSH route is needed.
+   Only the matching infrastructure guest gets each private role archive.
+   Use the existing role `test.sh` checks after all hosts are up: status
+   reports VM state and installation receipts, not live service health.
+
+The `organizator` account uses SSH keys. Only player VMs get a `user` login
+with a generated password. Keep `/var/lib/forcad-provisioning/<deployment>/`
+private and backed up on the node: `<VMID>.password` contains that team's
+password, and the JSON receipts bind VM ownership to Proxmox descriptions.
+Distribute each password separately. Players have administrative access to
+their own guest. Keep snippets private too: they contain password hashes.
+Vulnboxes include Go on PATH, Docker, Compose and the configured Docker Hub
+mirror when enabled. Deploy game services separately. No audit collector
+or forwarding is installed.
+
+Re-run the same command with the **same inputs** after interruption.
+Completed VMs are not reinstalled, stopped guests are not silently replaced,
+and changed inputs or unknown VMIDs require operator review. Do not delete
+receipts or edit VM descriptions. Check `cloud-init status --long` and
+`/var/log/cloud-init-output.log` in a failed guest; cloud-init first boot is
+not replayed by rerunning the provisioner. Role installation logs and extracted
+archives are private to root under `/var/lib/forcad-provisioning/` **inside**
+the corresponding guest. Inspect an interrupted installer before taking any
+action; the provisioner does not automatically repeat an incomplete install.
+Use the existing role-specific update procedures for installed hosts.
+
+**Removal destroys guest disks.** Back up first and stop the managed guests
+yourself. `make provision-destroy CONFIRM=forcad` (replace `forcad` with
+`proxmox.deployment`) removes the configured managed guests and their local
+passwords/snippets, retaining the template. For a single role use
+`python3 -m provisioning destroy --role vpn --confirm forcad`. To include
+the managed template, use `python3 -m provisioning destroy --include-template
+--confirm forcad` without a role. No force, adoption or automatic shutdown.
+
 ## Extract and install
 
 On each host, validate and extract its archive, then install and test from the

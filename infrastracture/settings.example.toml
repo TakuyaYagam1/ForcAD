@@ -165,3 +165,48 @@ places = 2
 default_score = 2500
 env_path = "/opt/checkers/bin"
 get_period = 60
+
+# Optional single-node VM provisioning. These bridges must already exist on
+# Proxmox. Keep VPN transit, the board and the VLAN-aware team bridge private.
+[proxmox]
+enabled = false
+deployment = "forcad"
+storage = "local-lvm"
+snippet_storage = "local"
+template_id = 9000
+clone_mode = "full"
+parallel = 5
+wan_bridge = "vmbr0"
+vpn_bridge = "vmbr1"
+forcad_bridge = "vmbr2"
+operator_keys_file = "/root/forcad-organizer.pub"
+# Debian 13 generic amd64 with cloud-init and the full kernel for the router.
+# A local absolute qcow2 path on the Proxmox node also works with its SHA512.
+image = "https://cloud.debian.org/images/cloud/trixie/20261209-2687/debian-13-generic-amd64-20261209-2687.qcow2"
+image_sha512 = "57c43b80ddfa1d097bbc97d4cade1b13e6804bbd292e529354a5abe492e43a4f9b215f38ec6229cd517621caa2970fba7905a3df5b7869de26faa42e5ad77795"
+
+[proxmox.router]
+vmid = 200
+cores = 4
+memory_mb = 8192
+disk_gb = 50
+
+[proxmox.vpn]
+vmid = 201
+cores = 4
+memory_mb = 4096
+disk_gb = 50
+
+[proxmox.forcad]
+vmid = 202
+cores = 24
+memory_mb = 32768
+disk_gb = 100
+
+# One VM per teams.entries item, including the NPC, in inventory order.
+[proxmox.vulnbox]
+vmid_start = 100
+cores = 4
+memory_mb = 8192
+disk_gb = 50
+bridge = "vmbr42"
