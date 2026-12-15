@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"errors"
 	"math"
+	"sort"
 	"testing"
 	"time"
 	"uuid"
@@ -119,6 +120,79 @@ func TestPublicEventsSurviveReconnectAndSupportCursorPaging(t *testing.T) {
 
 	if _, err := reconnected.ListEvents(t.Context(), "missing-event", 100); !errors.Is(err, domain.ErrEventCursorInvalid) {
 		t.Fatalf("unknown cursor error = %v, want ErrEventCursorInvalid", err)
+	}
+}
+
+func TestPublicEventsCursorPagingKeepsEqualTimestampsByID(t *testing.T) {
+	f := newSubmissionFixture(t)
+	values := f.flags(t, 1, 1, 3)
+
+	earlierReceivedAt := time.Now().UTC().Add(-time.Second).Truncate(time.Microsecond)
+	earlierRequest := f.request(0, values[:1])
+	earlierRequest.ReceivedAt = earlierReceivedAt
+	earlierResults, err := f.repo.SubmitBatch(t.Context(), earlierRequest)
+
+	if err != nil || len(earlierResults) != 1 || earlierResults[0].Err != nil {
+		t.Fatalf("submit earlier flag: results=%+v err=%v", earlierResults, err)
+	}
+
+	earlierID := earlierResults[0].Attack.EventID
+	earlierPage, err := f.repo.ListEvents(t.Context(), "", 1)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if earlierID == "" || len(earlierPage) != 1 ||
+		earlierPage[0].ID != earlierID || !earlierPage[0].CreatedAt.Equal(earlierReceivedAt) {
+		t.Fatalf("earlier event = %+v, want ID %q at %v", earlierPage, earlierID, earlierReceivedAt)
+	}
+
+	batchReceivedAt := earlierReceivedAt.Add(time.Second)
+	batchRequest := f.request(0, values[1:])
+	batchRequest.ReceivedAt = batchReceivedAt
+	results, err := f.repo.SubmitBatch(t.Context(), batchRequest)
+
+	if err != nil || len(results) != 2 {
+		t.Fatalf("submit equal-time flags: results=%+v err=%v", results, err)
+	}
+
+	var wantIDs [2]string
+
+	for i, result := range results {
+		if result.Err != nil || result.Attack.EventID == "" {
+			t.Fatalf("batch flag %d was not accepted: %+v", i, result)
+		}
+
+		wantIDs[i] = result.Attack.EventID
+	}
+
+	sort.Strings(wantIDs[:])
+
+	cursor := earlierID
+
+	for _, wantID := range wantIDs {
+		page, err := f.repo.ListEvents(t.Context(), cursor, 1)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(page) != 1 || page[0].ID != wantID || !page[0].CreatedAt.Equal(batchReceivedAt) {
+			t.Fatalf("events after cursor %q = %+v, want ID %q at %v", cursor, page, wantID, batchReceivedAt)
+		}
+
+		cursor = page[0].ID
+	}
+
+	page, err := f.repo.ListEvents(t.Context(), cursor, 1)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(page) != 0 {
+		t.Fatalf("events after last batch cursor %q = %+v, want none", cursor, page)
 	}
 }
 

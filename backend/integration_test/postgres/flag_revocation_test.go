@@ -306,6 +306,88 @@ func TestFlagRevocationSerializesAgainstSubmission(t *testing.T) {
 	}
 }
 
+func publishAndCompleteClaimedFlag(
+	t *testing.T,
+	repo *postgres.Repository,
+	run *domain.DispatchRun,
+	flag domain.Flag,
+) time.Time {
+	t.Helper()
+	ctx := t.Context()
+
+	publishAt := run.ScheduledAt
+
+	if now := time.Now(); publishAt.Before(now) {
+		publishAt = now
+	}
+
+	pendingJobs, err := repo.ClaimPending(ctx, "publisher", publishAt, publishAt.Add(30*time.Second), 10)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var pending *domain.CheckerJob
+
+	for i := range pendingJobs {
+		job := &pendingJobs[i]
+
+		if job.RunID == run.ID && job.TeamID == flag.TeamID && job.TaskID == flag.TaskID {
+			pending = job
+			break
+		}
+	}
+
+	if pending == nil {
+		t.Fatalf("scheduler emitted no job for team %s and task %s in run %s", flag.TeamID, flag.TaskID, run.ID)
+	}
+
+	if pending.PublishToken == nil {
+		t.Fatal("scheduled job has no publish claim")
+	}
+
+	publishedAt := publishAt.Add(time.Second)
+	jobDeadline := publishedAt.Add(time.Hour)
+	published, err := repo.MarkPublished(ctx, pending.ID, *pending.PublishToken, publishedAt, jobDeadline)
+
+	if err != nil || !published {
+		t.Fatalf("publish scheduled job = %t, %v", published, err)
+	}
+
+	claimAt := publishedAt.Add(time.Second)
+	claimed, err := repo.Claim(ctx, pending.ID, "checker", claimAt, claimAt.Add(30*time.Second))
+
+	if err != nil {
+		t.Fatalf("claim scheduled job: %v", err)
+	}
+
+	if claimed.RunID != run.ID || claimed.TeamID != flag.TeamID || claimed.TaskID != flag.TaskID ||
+		claimed.Round != run.Round || claimed.ClaimToken == nil {
+		t.Fatalf("invalid scheduled job claim: %+v", claimed)
+	}
+
+	flag.Round = claimed.Round
+	_, err = repo.Create(ctx, flag, &domain.CheckerJobOwner{
+		JobID:      claimed.ID,
+		ClaimToken: *claimed.ClaimToken,
+	})
+
+	if err != nil {
+		t.Fatalf("create flag for claimed job: %v", err)
+	}
+
+	completed, err := repo.Complete(ctx, claimed.ID, *claimed.ClaimToken, claimAt.Add(2*time.Second), domain.CheckerResult{
+		Round:  claimed.Round,
+		Status: domain.TaskStatusUp,
+	})
+
+	if err != nil || !completed {
+		t.Fatalf("complete scheduled job = %t, %v", completed, err)
+	}
+
+	return claimAt.Add(3 * time.Second)
+}
+
 func TestFlagRevocationScheduledPUTAfterReactivationUsesClaim(t *testing.T) {
 	f := newSubmissionFixture(t)
 	ctx := t.Context()
@@ -338,80 +420,15 @@ func TestFlagRevocationScheduledPUTAfterReactivationUsesClaim(t *testing.T) {
 		t.Fatalf("prepare scheduled run: %v, %v", run, err)
 	}
 
-	publishAt := start.Add(time.Second)
-	pendingJobs, err := f.repo.ClaimPending(ctx, "publisher", publishAt, publishAt.Add(30*time.Second), 10)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var pending domain.CheckerJob
-
-	found := false
-
-	for _, job := range pendingJobs {
-		if job.RunID == run.ID && job.TeamID == f.teams[1] && job.TaskID == f.task {
-			pending = job
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		t.Fatalf("scheduler emitted no job for reactivated team in run %s", run.ID)
-	}
-
-	if pending.PublishToken == nil {
-		t.Fatal("scheduled job has no publish claim")
-	}
-
-	publishedAt := publishAt.Add(time.Second)
-	jobDeadline := publishedAt.Add(time.Hour)
-	published, err := f.repo.MarkPublished(ctx, pending.ID, *pending.PublishToken, publishedAt, jobDeadline)
-
-	if err != nil || !published {
-		t.Fatalf("publish scheduled job = %t, %v", published, err)
-	}
-
-	claimAt := publishedAt.Add(time.Second)
-	claimed, err := f.repo.Claim(ctx, pending.ID, "checker", claimAt, claimAt.Add(30*time.Second))
-
-	if err != nil {
-		t.Fatalf("claim scheduled job: %v", err)
-	}
-
-	if claimed.RunID != run.ID || claimed.TeamID != f.teams[1] || claimed.TaskID != f.task ||
-		claimed.Round != run.Round || claimed.ClaimToken == nil {
-		t.Fatalf("invalid scheduled job claim: %+v", claimed)
-	}
-
 	const value = "post-reactivation-put"
 
-	_, err = f.repo.Create(ctx, domain.Flag{
+	receivedAt := publishAndCompleteClaimedFlag(t, f.repo, run, domain.Flag{
 		Value:  value,
-		TeamID: claimed.TeamID,
-		TaskID: claimed.TaskID,
-		Round:  claimed.Round,
-	}, &domain.CheckerJobOwner{
-		JobID:      claimed.ID,
-		ClaimToken: *claimed.ClaimToken,
+		TeamID: f.teams[1],
+		TaskID: f.task,
 	})
-
-	if err != nil {
-		t.Fatalf("create flag for claimed job: %v", err)
-	}
-
-	completed, err := f.repo.Complete(ctx, claimed.ID, *claimed.ClaimToken, claimAt.Add(2*time.Second), domain.CheckerResult{
-		Round:  claimed.Round,
-		Status: domain.TaskStatusUp,
-	})
-
-	if err != nil || !completed {
-		t.Fatalf("complete scheduled job = %t, %v", completed, err)
-	}
-
 	request := f.request(0, []string{value})
-	request.ReceivedAt = claimAt.Add(3 * time.Second)
+	request.ReceivedAt = receivedAt
 	results, err := f.repo.SubmitBatch(ctx, request)
 
 	if err != nil || len(results) != 1 || results[0].Err != nil {

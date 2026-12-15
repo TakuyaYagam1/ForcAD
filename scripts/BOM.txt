@@ -8,6 +8,8 @@ frontend/codegen
 frontend/Dockerfile
 frontend/e2e
 frontend/eslint.config.js
+frontend/eslint.multiline.js
+frontend/eslint.multiline-types.js
 frontend/.gitignore
 frontend/index.html
 frontend/Makefile

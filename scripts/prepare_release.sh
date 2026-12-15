@@ -1,18 +1,18 @@
-#!/bin/bash -e
+#!/usr/bin/env bash
+set -e
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 source "${SCRIPTS_DIR}/vars.sh"
 
 RELEASE_DIR="ForcAD_${VERSION}"
-
-pushd "${BASE_DIR}" >/dev/null
-
-rm -rf "${RELEASE_DIR}" "${RELEASE_DIR}.zip"
+stage="$(mktemp -d "${BASE_DIR}/.release.XXXXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+cd "$stage"
 
 while read -r file; do
   echo "$file"
   mkdir -p "${RELEASE_DIR}/$(dirname "${file}")"
-  cp -a "${file}" "${RELEASE_DIR}/${file}"
+  cp -a "${BASE_DIR}/${file}" "${RELEASE_DIR}/${file}"
 done <"${SCRIPTS_DIR}/BOM.txt"
 
 find "${RELEASE_DIR}" -type d \( \
@@ -48,5 +48,4 @@ sed -i \
   "${RELEASE_DIR}/README.md"
 
 zip -r "${RELEASE_DIR}.zip" "${RELEASE_DIR}"
-
-popd >/dev/null
+mv -- "${RELEASE_DIR}.zip" "${BASE_DIR}/"

@@ -9,10 +9,12 @@ CODESTYLE = $(GO) run ./tools/codestyle
 # the pinned tools' output byte for byte; make generate-check verifies them.
 define CODESTYLE_OTHER
 	find .. -mindepth 1 -maxdepth 1 ! -name backend ! -name example_game_service ! -type l -exec $(CODESTYLE) $(1) {} +
-	find ../example_game_service/service/backend -type f -name '*.go' \
-		! -path '*/internal/adapter/primary/http/api/*' \
-		! -path '*/internal/adapter/secondary/postgres/sqlc/*' \
-		! -path '*/internal/bootstrap/wire_gen.go' -exec $(CODESTYLE) $(1) {} +
+	find -P ../example_game_service \
+		-type d \( -name '.*' -o -name docker_volumes -o -name node_modules -o -name vendor -o -name reports \) -prune -o \
+		-type f -name '*.go' \
+		! -path '../example_game_service/service/backend/internal/adapter/primary/http/api/*' \
+		! -path '../example_game_service/service/backend/internal/adapter/secondary/postgres/sqlc/*' \
+		! -path '../example_game_service/service/backend/internal/bootstrap/wire_gen.go' -exec $(CODESTYLE) $(1) {} +
 endef
 LINT_FORMAT ?= $(if $(filter true 1,$(CI)),0,1)
 GO_SOURCE_PACKAGES := ./cmd/... ./config/... ./db/... ./internal/... ./integration_test/... ./load_test ./tools/...

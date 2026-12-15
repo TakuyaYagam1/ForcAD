@@ -54,12 +54,13 @@ jobs:
           test ! -e ../api/components/schemas.yml
           git diff --exit-code -- internal/adapter/primary/http/api internal/adapter/secondary/postgres/sqlc internal/bootstrap/wire_gen.go
           test -z "$(git ls-files --others --exclude-standard internal/adapter/primary/http/api internal/adapter/secondary/postgres/sqlc internal/bootstrap/wire_gen.go)"
-      - name: Verify code generation from the standalone Skills distribution
+      - name: Verify code generation and build standalone Skills
         working-directory: .
         run: |
           service="$(mktemp -d)"
           cp -R example_game_service/service/. "$service/"
           make -C "$service" generate-check
+          make -C "$service/backend" build
       - name: Install backend linters
         run: make install-tools
       - name: Lint Go and SQL

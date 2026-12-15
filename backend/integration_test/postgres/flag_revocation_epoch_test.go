@@ -132,14 +132,29 @@ func TestFlagRevocationSurvivesRoundRollbackAfterReactivation(t *testing.T) {
 		t.Fatalf("rollback revived a still-live-by-age revoked flag: %v", err)
 	}
 
+	const freshValue = "fresh-after-rollback-replay"
+
+	receivedAt := publishAndCompleteClaimedFlag(t, repository, replayedRun, domain.Flag{
+		Value:  freshValue,
+		TeamID: teams[1],
+		TaskID: tasks[0],
+	})
 	results, err := repository.SubmitBatch(ctx, domain.FlagSubmission{
 		TeamID:     teams[0],
-		Values:     []string{value},
+		Values:     []string{value, freshValue},
 		Generation: nextGeneration,
-		ReceivedAt: replayedAt,
+		ReceivedAt: receivedAt,
 	})
 
-	if err != nil || len(results) != 1 || !errors.Is(results[0].Err, domain.ErrFlagNotFound) {
+	if err != nil || len(results) != 2 {
 		t.Fatalf("submit after rollback: %+v, %v", results, err)
+	}
+
+	if !errors.Is(results[0].Err, domain.ErrFlagNotFound) {
+		t.Fatalf("rollback revived the revoked flag: %+v", results[0])
+	}
+
+	if results[1].Err != nil || results[1].Attack.AttackerDelta <= 0 || results[1].Attack.VictimDelta >= 0 {
+		t.Fatalf("fresh replay flag was not accepted for positive points: %+v", results[1])
 	}
 }
