@@ -27,6 +27,48 @@ func TestRuntimeBounds(t *testing.T) {
 	}
 }
 
+func TestPFRHintLimit(t *testing.T) {
+	const key = "FORCAD_PFR_HINT_LIMIT_BYTES"
+
+	for _, tc := range []struct {
+		value string
+		want  int
+	}{
+		{"", 2048},
+		{"1", 1},
+		{"4096", 4096},
+		{"2097152", 2 << 20},
+		{"0", 0},
+		{"-1", 0},
+		{"2097153", 0},
+		{"2KiB", 0},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			env := map[string]string{
+				"FORCAD_ROLE": "worker",
+			}
+
+			if tc.value != "" {
+				env[key] = tc.value
+			}
+
+			cfg, err := loadTest(env)
+
+			if tc.want == 0 {
+				if err == nil || !strings.Contains(err.Error(), key) {
+					t.Fatalf("expected invalid hint limit, got %v", err)
+				}
+
+				return
+			}
+
+			if err != nil || cfg.PFRHintLimitBytes != tc.want {
+				t.Fatalf("hint limit = %d, want %d; error: %v", cfg.PFRHintLimitBytes, tc.want, err)
+			}
+		})
+	}
+}
+
 func TestHTTPInflightLimitsByRole(t *testing.T) {
 	for _, test := range []struct {
 		name, role, common, override string

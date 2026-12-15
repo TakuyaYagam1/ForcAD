@@ -37,6 +37,8 @@ preserves its existing tag combination unless you choose a different type.
 
 Checker tags are separated with underscores. If both `nfr` and `pfr` are present, `nfr` takes precedence for stored data. PFR hints are exposed through `GET /api/v1/client/attack_data/`. Keep successful PUT output free of debug lines because ForcAD stores it as retrieval data.
 
+A public PFR hint may contain up to **2048 UTF-8 bytes** by default, after trimming surrounding whitespace. An oversized hint makes that PUT `110 CHECK_FAILED`. The worker records the size and limit for the organizer and saves no flag for that PUT. It never truncates the hint. The limit does not apply to private retrieval data. The normal SLA rules below still apply.
+
 | Exit code | Meaning |
 | --- | --- |
 | `101` | UP: action succeeded |
@@ -57,7 +59,6 @@ For compatibility, NGINX rewrites these paths internally:
 - `PUT /api/flags`, `/api/flags/`, `/api/v1/flags`, and `/api/v1/flags/` route to `/flags/`.
 
 Rewrites preserve the method, body, and query string.
-
 
 ## Pre-final practice readiness
 

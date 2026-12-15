@@ -88,6 +88,7 @@ type Options struct {
 	RecoveryGrace       time.Duration
 	MaxWorkflowDuration time.Duration
 	WorkConcurrency     int
+	PFRHintLimitBytes   int
 	Observer            Observer
 	// OnDegraded stops readiness/intake when an unreaped checker is detected.
 	// The callback must return immediately.
@@ -148,6 +149,10 @@ func New(
 
 	if options.WorkConcurrency <= 0 {
 		options.WorkConcurrency = defaultActionLimit
+	}
+
+	if options.PFRHintLimitBytes <= 0 {
+		options.PFRHintLimitBytes = domain.DefaultPFRHintLimitBytes
 	}
 
 	if logger == nil {

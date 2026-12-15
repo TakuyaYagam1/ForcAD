@@ -202,6 +202,12 @@ simultaneous board WebSockets per client IP across API replicas. Shared NAT
 users share an IP budget; size for the group or preserve client IPs through a
 trusted proxy. Do not expose API or receiver ports around ingress.
 
+`FORCAD_PFR_HINT_LIMIT_BYTES` limits each new public PFR hint to 2048 bytes
+by default (valid range: 1 to 2097152). Set the same value on all workers.
+`FORCAD_CHECKER_OUTPUT_LIMIT_BYTES` still limits combined stdout and stderr
+per action before the hint is checked (default: 1048576 bytes). Existing
+flags and the `/attack_data/` response format are unchanged.
+
 Backup transfers share four slots. Nginx streams uploads to the API without
 spooling archives to disk; the API checks the admin session before decoding.
 The 256 MiB archive limit and admin VPN ACL still apply.

@@ -56,6 +56,23 @@ func (w *Worker) runAction(
 	result, err := w.runner.Run(ctx, request)
 	pendingReap = result.PendingReap
 	finished := time.Now()
+
+	// Resolve the storage protocol before logging so a rejected hint is
+	// neither persisted nor reported as a successful PUT.
+	if err == nil && action == processchecker.ActionPut && result.Status == processchecker.StatusUp {
+		stored := flagForStorage(*flag, payload.Task, result.PublicMessage, result.PrivateMessage)
+
+		if size := len(stored.PublicData); size > w.options.PFRHintLimitBytes {
+			result.Status = processchecker.StatusCheckFailed
+			result.PublicMessage = "PUT failed"
+			result.PrivateMessage = fmt.Sprintf("PFR hint is %d bytes; limit is %d bytes", size, w.options.PFRHintLimitBytes)
+			w.logger.Warn("PFR hint exceeds limit", "job_id", job.ID, "service", payload.Task.Name,
+				"bytes", size, "limit_bytes", w.options.PFRHintLimitBytes)
+		} else {
+			flag = &stored
+		}
+	}
+
 	log := checkerActionLog(job, action, flag, started, finished, result, err)
 	guard.appendCheckerLog(log)
 
@@ -67,7 +84,7 @@ func (w *Worker) runAction(
 		return checkerActionFailure(ctx, location, action, err)
 	}
 
-	return w.acceptCheckerResult(ctx, guard, job, payload, ownerToken, action, flag, result, log.PublicMessage)
+	return w.acceptCheckerResult(ctx, guard, job, ownerToken, action, flag, result, log.PublicMessage)
 }
 
 func checkerRequest(payload domain.JobPayload, action processchecker.Action, flag *domain.Flag) processchecker.Request {
@@ -180,7 +197,6 @@ func (w *Worker) acceptCheckerResult(
 	ctx context.Context,
 	guard *leaseGuard,
 	job domain.CheckerJob,
-	payload domain.JobPayload,
 	ownerToken string,
 	action processchecker.Action,
 	flag *domain.Flag,
@@ -206,11 +222,7 @@ func (w *Worker) acceptCheckerResult(
 		return v, nil
 	}
 
-	// Successful PUT stdout belongs to the checker storage protocol, never
-	// to the scoreboard. Only flagForStorage receives the unredacted output.
-	stored := flagForStorage(*flag, payload.Task, result.PublicMessage, result.PrivateMessage)
-
-	if err := w.persistPutFlag(ctx, guard, job, ownerToken, stored); err != nil {
+	if err := w.persistPutFlag(ctx, guard, job, ownerToken, *flag); err != nil {
 		return verdict{}, fmt.Errorf("%s - persist checker flag: %w", location, err)
 	}
 

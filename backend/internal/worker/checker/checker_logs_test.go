@@ -255,6 +255,81 @@ func TestSuccessfulPutLogDoesNotPublishReturnedState(t *testing.T) {
 	}
 }
 
+func TestPFRHintLimitAppliesToPublicBytesBeforeLogging(t *testing.T) {
+	boundary := strings.Repeat("я", 1024)
+	oversized := boundary + "x"
+	private := strings.Repeat("p", 4096)
+
+	for _, tc := range []struct {
+		name, tags, output string
+		limit              int
+		rejected           bool
+	}{
+		{"exact UTF-8 byte limit", "pfr", boundary, 0, false},
+		{"one byte over", "hackerdom_pfr", oversized, 0, true},
+		{"custom limit", "pfr", "abcd", 3, true},
+		{"raised limit", "pfr", oversized, 4096, false},
+		{"private stdout", "hackerdom", oversized, 0, false},
+		{"nfr takes precedence", "pfr_nfr", oversized, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			task := defaultTask()
+			task.Puts, task.CheckerType = 1, tc.tags
+			repo := newFakeRepository(payloadJSON(t, "", task), domain.JobActionPutsOnly)
+			flags := &fakeFlagStore{}
+			runner := &fakeRunner{
+				fn: func(_ context.Context, req processchecker.Request) (processchecker.Result, error) {
+					return processchecker.Result{
+						Action:         req.Action,
+						Status:         processchecker.StatusUp,
+						PublicMessage:  tc.output,
+						PrivateMessage: private,
+					}, nil
+				},
+			}
+			worker := makeWorker(t, repo, flags, runner, Options{
+				PFRHintLimitBytes: tc.limit,
+			})
+
+			if err := worker.Handle(t.Context(), testJobID); err != nil {
+				t.Fatal(err)
+			}
+
+			created, _ := flags.snapshot()
+			_, _, _, _, results := repo.snapshot()
+
+			if len(results) != 1 || len(results[0].Logs) != 1 {
+				t.Fatal("expected one completed PUT with one action log")
+			}
+
+			result := results[0]
+			log := result.Logs[0]
+
+			if tc.rejected {
+				if len(created) != 0 || result.Status != checkFailedStatus || log.Status != checkFailedStatus {
+					t.Fatalf("stored %d flags, status %d, log status %d", len(created), result.Status, log.Status)
+				}
+
+				if result.PublicMessage != "PUT failed" || log.PublicMessage != result.PublicMessage ||
+					!strings.Contains(result.PrivateMessage, "PFR") || strings.Contains(result.PrivateMessage, tc.output) ||
+					strings.Contains(result.PrivateMessage, private) {
+					t.Fatal("expected a safe public failure and a private PFR diagnostic without checker output")
+				}
+
+				return
+			}
+
+			if len(created) != 1 || result.Status != domain.TaskStatusUp || log.Status != domain.TaskStatusUp {
+				t.Fatal("valid PUT was rejected")
+			}
+
+			if tc.tags == "pfr" && (created[0].PublicData != tc.output || created[0].PrivateData != private) {
+				t.Fatal("valid PFR hint or private state was modified")
+			}
+		})
+	}
+}
+
 func TestCheckerLogRecordsTimeout(t *testing.T) {
 	task := defaultTask()
 	repo := newFakeRepository(payloadJSON(t, "", task), domain.JobActionCheckOnly)

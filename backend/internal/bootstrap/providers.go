@@ -137,6 +137,7 @@ func newChecker(
 	})
 	worker := checkerworker.New(repo, repo, game, runner, checkerworker.Options{
 		WorkConcurrency:     cfg.WorkerConcurrency,
+		PFRHintLimitBytes:   cfg.PFRHintLimitBytes,
 		LeaseDuration:       cfg.JobGrace,
 		RecoveryGrace:       cfg.JobGrace,
 		MaxWorkflowDuration: cfg.CheckerWorkflowTimeout,

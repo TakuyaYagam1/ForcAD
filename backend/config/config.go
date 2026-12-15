@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // Keep named game timezones available in minimal containers.
+
+	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 )
 
 // Config contains process settings. Game settings are stored in PostgreSQL
@@ -46,6 +48,7 @@ type Config struct {
 	WorkerConcurrency       int
 	CheckerMemoryMB         int
 	CheckerOutputBytes      int
+	PFRHintLimitBytes       int
 	CheckerWorkflowTimeout  time.Duration
 	JobGrace                time.Duration
 	FlagRate                int
@@ -178,6 +181,7 @@ func Load(lookup LookupEnv) (Config, error) {
 	c.NATSMaxAckPending = integer("NATS_MAX_ACK_PENDING", 1024, 1, 1000000)
 	c.CheckerMemoryMB = integer("FORCAD_CHECKER_MEMORY_LIMIT_MB", 1024, 0, 1048576)
 	c.CheckerOutputBytes = integer("FORCAD_CHECKER_OUTPUT_LIMIT_BYTES", 1<<20, 1024, 16<<20)
+	c.PFRHintLimitBytes = integer("FORCAD_PFR_HINT_LIMIT_BYTES", domain.DefaultPFRHintLimitBytes, 1, 2<<20)
 	c.CheckerWorkflowTimeout = duration("CHECKER_WORKFLOW_TIMEOUT", 30*time.Minute)
 	c.JobGrace = duration("CHECKER_JOB_GRACE", 30*time.Second)
 	c.ShutdownTimeout = duration("SHUTDOWN_TIMEOUT", 30*time.Second)

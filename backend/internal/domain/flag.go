@@ -25,6 +25,9 @@ var (
 	ErrInvalidCheckerResult = errors.New("checker result is invalid")
 )
 
+// DefaultPFRHintLimitBytes limits one public retrieval hint from a successful PUT.
+const DefaultPFRHintLimitBytes = 2 << 10
+
 const (
 	TaskStatusUp          int32 = 101
 	TaskStatusCheckFailed int32 = 110
