@@ -68,3 +68,11 @@ an event that has already started.
 ![Grafana monitoring dashboard](public/grafana.png)
 
 [GNU General Public License v3](LICENSE)
+
+## Credits
+
+- [@TakuyaYagam1](https://github.com/TakuyaYagam1) - maintains the fork and led the Go/TypeScript rewrite.
+- [@Zwirum](https://github.com/Zwirum) and [@Sh1ra083](https://github.com/Sh1ra083) - frontend development.
+- [@VakuumJava](https://github.com/VakuumJava) and [@danosito](https://github.com/danosito) - reported vulnerabilities and bugs.
+
+Forked from [pomo-mondreganto/ForcAD](https://github.com/pomo-mondreganto/ForcAD).

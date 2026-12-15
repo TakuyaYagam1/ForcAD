@@ -13,9 +13,8 @@ def interpolate(expression, source=None, target=None, **filters):
         escaped = regex if value is None else json.dumps(regex)[1:-1]
         plain = json.dumps(value)[1:-1] if name == "profile" and value is not None else escaped
         expression = expression.replace("${" + name + "}", plain)
-        # Regex characters need both RE2 escaping and PromQL string escaping;
-        # real dotted IPs catch a broken interpolation path.
-        expression = expression.replace("${" + name + ":regex}", escaped)
+        # Explicit :regex bypasses the Prometheus string escaping layer.
+        expression = expression.replace("${" + name + ":regex}", regex)
     return expression
 
 

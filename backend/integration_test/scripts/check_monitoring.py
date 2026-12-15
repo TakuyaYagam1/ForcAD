@@ -115,9 +115,23 @@ def main():
         "$__rate_interval": "1m", "$__interval": "15s", "$__range": "1h",
         "${__from:date:seconds}": str(end - 3600), "${__to:date:seconds}": str(end),
         "${rows:raw}": "50", "${profile}": "192.0.2.1",
-        **{f"${{{name}}}": ".*" for name in ("team", "source", "target", "component", "instance")},
-        **{f"${{{name}:regex}}": ".*" for name in ("service", "source", "target")},
+        **{f"${{{name}}}": ".*" for name in ("team", "component", "instance")},
     }
+
+    def check_expression(expression, uid):
+        for variable, value in variables.items():
+            expression = expression.replace(variable, value)
+        # Grafana's Prometheus formatter escapes IP dots for both RE2 and PromQL.
+        sources = (".*", r"192\\.0\\.2\\.2") if "${source}" in expression else (".*",)
+        targets = (".*", r"192\\.0\\.2\\.3") if "${target}" in expression else (".*",)
+        for source in sources:
+            for target in targets:
+                rendered = expression.replace("${source}", source).replace("${target}", target)
+                assert "${" not in rendered and "$__" not in rendered, (
+                    f"Unresolved Grafana variable in {uid}: {rendered}"
+                )
+                query(rendered)
+
     auth = "admin:" + os.environ["GRAFANA_ADMIN_PASSWORD"]
     for dashboard in dashboards.values():
         loaded = get_json(grafana + "/api/dashboards/uid/" + dashboard["uid"], auth)
@@ -127,18 +141,19 @@ def main():
         assert not loaded["meta"].get("folderUid"), (
             "Dashboard must be in the Grafana root"
         )
+        for variable in loaded["dashboard"]["templating"]["list"]:
+            definition = variable.get("query")
+            if isinstance(definition, dict):
+                definition = definition["query"]
+            if isinstance(definition, str) and definition.startswith("query_result("):
+                check_expression(definition.removeprefix("query_result(").removesuffix(")"), dashboard["uid"])
         panels = list(loaded["dashboard"]["panels"])
         for panel in panels:
             panels.extend(panel.get("panels", []))
             for target in panel.get("targets", []):
                 expression = target.get("expr", "")
                 if expression:
-                    for variable, value in variables.items():
-                        expression = expression.replace(variable, value)
-                    assert "${" not in expression and "$__" not in expression, (
-                        f"Unresolved Grafana variable in {dashboard['uid']}: {expression}"
-                    )
-                    query(expression)
+                    check_expression(expression, dashboard["uid"])
     main_dashboard = dashboards["forcad-monitoring"]
     table_query = next(
         panel for panel in main_dashboard["panels"] if panel["type"] == "table"

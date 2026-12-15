@@ -215,7 +215,6 @@ def main():
                     ("$__rate_interval", "1m"),
                     ("$__interval", "15s"),
                     ("$__range", "1h"),
-                    ("${team:regex}", ".*"),
                     ("${team}", ".*"),
                     ("${rows:raw}", "50"),
                     ("${source}", ".*"),
