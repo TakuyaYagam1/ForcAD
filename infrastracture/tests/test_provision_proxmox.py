@@ -39,12 +39,12 @@ class Node:
                             "type": "bridge",
                             "bridge_vlan_aware": 1,
                         }
-                        for i in (0, 1, 2, 42)
+                        for i in (0, 40, 41, 42)
                     ]
                 )
             return json.dumps(self.vms[int(args[2].split("/")[-2])])
         if args[:2] == ("pvesm", "status"):
-            return "Name Type Status\nlocal dir active\nlocal-lvm lvmthin active"
+            return "Name Type Status\nlocal dir active\nSSD-NVME zfspool active"
         if args[:2] == ("pvesm", "path"):
             return str(self.path / args[2].split("/")[-1])
         if args[0] == "openssl":
@@ -62,9 +62,9 @@ class Node:
                 "description": args[args.index("--description") + 1],
                 "status": "stopped",
             }
-            self.vms[vmid]["scsi0"] = "local-lvm:test,size=3G"
+            self.vms[vmid]["scsi0"] = "SSD-NVME:test,size=3G"
         elif args[1] == "disk":
-            self.vms[int(args[3])]["scsi0"] = "local-lvm:test,size=" + args[5]
+            self.vms[int(args[3])]["scsi0"] = "SSD-NVME:test,size=" + args[5]
         elif args[1] == "start":
             self.vms[int(args[2])]["status"] = "running"
         elif args[1] == "destroy":
@@ -137,6 +137,22 @@ class ProxmoxTests(unittest.TestCase):
         self.assertFalse(any(c[0] == "qm" for c in self.node.commands))
         self.assertEqual(previous, {f: f.read_bytes() for f in passwords})
 
+    def test_changed_template_tools_block_clones_from_the_previous_image(self):
+        self.pve.apply([], [])
+        changed = self.node.path / "customize-guest.sh"
+        changed.write_text("apt-get install kitty-terminfo\n")
+        inputs = tuple(
+            changed if item.name == changed.name else item
+            for item in proxmox.TEMPLATE_INPUTS
+        )
+        with patch.object(proxmox, "TEMPLATE_INPUTS", inputs):
+            updated = proxmox.Proxmox(
+                self.settings, self.runtime, self.state, "pve", self.node
+            )
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                updated.apply(self.vms, ["ssh-ed25519 test"])
+        self.assertEqual(list(self.node.vms), [self.settings["template_id"]])
+
     def test_edited_role_archive_does_not_reinstall(self):
         self.pve.apply(self.vms[:1], ["ssh-ed25519 test"])
         (self.runtime / "router.tar.gz").write_bytes(b"changed")
@@ -146,12 +162,16 @@ class ProxmoxTests(unittest.TestCase):
         self.assertEqual(len(self.node.vms), 2)
 
     def test_linked_clones_do_not_request_full_copy_storage(self):
-        self.settings["clone_mode"] = "linked"
-        self.pve.apply(self.vms[:1], ["ssh-ed25519 test"])
-        (clone,) = [c for c in self.node.commands if c[:2] == ("qm", "clone")]
-        self.assertEqual(clone[clone.index("--full") + 1], "0")
-        self.assertNotIn("--storage", clone)
-        self.assertTrue(self.pve.status(self.vms[:1]))
+        router, npc = self.vms[0], self.vms[-1]
+        router["clone_mode"] = "full"
+        npc["clone_mode"] = "linked"
+        self.pve.apply([router, npc], ["ssh-ed25519 test"])
+        full, linked = [c for c in self.node.commands if c[:2] == ("qm", "clone")]
+        self.assertEqual(full[full.index("--full") + 1], "1")
+        self.assertEqual(full[full.index("--storage") + 1], self.settings["storage"])
+        self.assertEqual(linked[linked.index("--full") + 1], "0")
+        self.assertNotIn("--storage", linked)
+        self.assertTrue(self.pve.status([router, npc]))
         self.assertFalse(self.pve.status(self.vms))
 
     def test_missing_vlan_support_blocks_template_creation(self):
@@ -159,7 +179,7 @@ class ProxmoxTests(unittest.TestCase):
             self.pve,
             "_get",
             return_value=[
-                {"iface": f"vmbr{i}", "type": "bridge"} for i in (0, 1, 2, 42)
+                {"iface": f"vmbr{i}", "type": "bridge"} for i in (0, 40, 41, 42)
             ],
         ):
             with self.assertRaisesRegex(ValueError, "VLAN-aware"):

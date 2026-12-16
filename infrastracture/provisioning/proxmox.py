@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .guest import configure
 from .profiles import cloud_init
-from .template import create_template
+from .template import TEMPLATE_INPUTS, create_template
 
 
 def command(*args, data=None, timeout=120):
@@ -80,6 +80,10 @@ class Proxmox:
             "vmid": settings["template_id"],
             "name": "forcad-debian13",
             "image_sha512": settings["image_sha512"],
+            "customization": {
+                path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in TEMPLATE_INPUTS
+            },
             "storage": settings["storage"],
         }
 
@@ -167,7 +171,6 @@ class Proxmox:
                 archive,
                 self.template,
                 self.settings["snippet_storage"],
-                self.settings["clone_mode"],
             ]
         )
 
@@ -181,6 +184,11 @@ class Proxmox:
                 f"VMID {vm['vmid']}: recorded VM missing; check local state"
             )
         if record and record["fingerprint"] != fingerprint:
+            if vm["role"] == "template":
+                raise ValueError(
+                    f"Template {vm['vmid']}: inputs changed; use a new template_id "
+                    "for a new deployment or reuse the original template inputs"
+                )
             raise ValueError(
                 f"VMID {vm['vmid']}: inputs changed; refusing to reconfigure a provisioned VM"
             )
@@ -261,7 +269,7 @@ class Proxmox:
             return
         print(f"{vmid} {vm['name']}: {record['phase']}", flush=True)
         if not row:
-            full = self.settings["clone_mode"] == "full"
+            full = vm["clone_mode"] == "full"
             self.run(
                 "qm",
                 "clone",

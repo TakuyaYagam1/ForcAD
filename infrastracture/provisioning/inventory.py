@@ -63,8 +63,13 @@ def validate(settings, team_count):
         spec = settings[role]
         key = "vmid_start" if role == "vulnbox" else "vmid"
         fields = [key, "cores", "memory_mb", "disk_gb"]
-        if role == "vulnbox":
-            fields.append("bridge")
+        if role == "vulnbox" and isinstance(spec, dict):
+            spec.setdefault("interface", "ens18")
+            spec.setdefault("clone_mode", settings["clone_mode"])
+            fields.extend(("bridge", "interface", "clone_mode"))
+            render.interface(spec["interface"])
+            if spec["clone_mode"] not in ("full", "linked"):
+                raise ValueError("proxmox.vulnbox.clone_mode must be full or linked")
         render.exact_keys(spec, fields, f"proxmox.{role}")
         count = team_count if role == "vulnbox" else 1
         render.integer(spec[key], 100, MAX_VMID - count + 1, f"proxmox.{role}.{key}")
@@ -124,6 +129,7 @@ def machines(config):
         vms.append(
             {
                 "role": role,
+                "clone_mode": settings[role].get("clone_mode", settings["clone_mode"]),
                 "vmid": vmid,
                 "name": name,
                 "nics": nics,
@@ -203,6 +209,7 @@ def machines(config):
         ],
         render.interfaces(config, "forcad"),
     )
+    box_interface = boxes["interface"]
     for i, team in enumerate(teams):
         address = (
             f"{team['vulnbox']}/{ipaddress.IPv4Network(team['network']).prefixlen}"
@@ -210,7 +217,8 @@ def machines(config):
         gateway = team["gateway"]
         name = f"{'npc' if team['kind'] == 'npc' else 'team'}-{team['vlan']}"
         interfaces = (
-            "auto lo\niface lo inet loopback\n\nauto ens18\niface ens18 inet static\n"
+            "auto lo\niface lo inet loopback\n\n"
+            f"auto {box_interface}\niface {box_interface} inet static\n"
             f"    address {address}\n    gateway {gateway}\n    dns-nameservers {' '.join(dns)}\n"
         )
         add(
@@ -218,7 +226,9 @@ def machines(config):
             boxes["vmid_start"] + i,
             name,
             [
-                _nic("ens18", boxes["bridge"], address, gateway, tag=team["vlan"]),
+                _nic(
+                    box_interface, boxes["bridge"], address, gateway, tag=team["vlan"]
+                ),
             ],
             interfaces,
             kind=team["kind"],

@@ -10,6 +10,21 @@ For new VMs on a Proxmox node, see [VM provisioning](COMMANDS.md#vm-provisioning
 It reuses the same settings, VLANs and installation archives. Leave
 `proxmox.enabled = false` for manual deployment on existing hosts.
 
+### Packages on new VMs
+
+- [Common Debian packages](provisioning/templates/customize-guest.sh) go into
+  the base image for Router, VPN, ForcAD, player VMs and NPCs. They include
+  OpenSSH server and client, Python 3 and venv, Git, Make, Neovim (`nvim`), tmux, and
+  `kitty-terminfo` for SSH sessions using `TERM=xterm-kitty`. The graphical
+  terminal is not needed on the server.
+- [Go](provisioning/templates/install-go.sh) is downloaded and verified once
+  per template build. `go` and `gofmt` are available in `/usr/local/bin`.
+- [Vulnbox packages](provisioning/profiles.py) add Docker, Compose and Buildx
+  on player and NPC guests. Other roles use their existing role installers.
+
+Changes to the image or its customization files require a new template.
+Provisioning does not retrofit packages onto existing VMs.
+
 Before provisioning, [size the ForcAD host](../docs/OPERATIONS.md#sizing-the-forcad-host).
 Budget Router, VPN and each team's vulnbox separately.
 

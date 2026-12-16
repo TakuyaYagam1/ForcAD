@@ -215,10 +215,10 @@ def router():
     net.link("b", "eth3.102", "10.183.102.1/24", ["10.183.102.2"])
     net.link("npc", "eth3.103", "10.183.103.1/24", ["10.183.103.2"])
     command("ip", "route", "add", "default", "via", "203.0.113.1")
-    for prefix in ("10.183.200.0/24", "10.183.201.0/24"):
+    for prefix in ("10.183.200.0/23", "10.183.202.0/24"):
         command("ip", "route", "add", prefix, "via", "10.183.1.2")
     apply("router", "game")
-    player, admin = "10.183.200.2", "10.183.201.2"
+    player, admin = "10.183.200.2", "10.183.202.2"
     box_a, box_b, gateway = "10.183.101.2", "10.183.102.2", "10.183.102.1"
     # Full TCP handshake verifies reverse NAT and established-flow handling.
     first = net.probe(
@@ -444,13 +444,13 @@ def vpn():
     net.link(
         "players",
         "wg-attack",
-        "10.183.200.1/24",
+        "10.183.200.1/23",
         ["10.183.200.2", "10.183.200.3", "10.183.200.9"],
     )
-    net.link("admins", "wg-admin", "10.183.201.1/24", ["10.183.201.2"])
+    net.link("admins", "wg-admin", "10.183.202.1/24", ["10.183.202.2"])
     command("ip", "route", "add", "default", "via", "10.183.1.1")
     apply("vpn", "firewall")
-    player, admin, box = "10.183.200.2", "10.183.201.2", "10.183.102.2"
+    player, admin, box = "10.183.200.2", "10.183.202.2", "10.183.102.2"
     net.probe("players", "transit", player, box, source_port=40000)
     net.probe(
         "transit",

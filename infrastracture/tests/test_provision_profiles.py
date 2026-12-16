@@ -142,7 +142,6 @@ class CloudInitProfileTests(unittest.TestCase):
                 self.assertTrue(user_data["disable_root"])
                 paths = {entry["path"] for entry in user_data["write_files"]}
                 self.assertNotIn("/etc/docker/daemon.json", paths)
-                self.assertNotIn("/usr/local/sbin/forcad-vulnbox-setup", paths)
                 self.assertNotIn("install_args", user_data)
 
                 sshd = next(
@@ -184,25 +183,15 @@ class CloudInitProfileTests(unittest.TestCase):
         user_data, _ = render(make_vm("vulnbox", kind="npc"))
         users = {user["name"]: user for user in user_data["users"]}
         files = {entry["path"]: entry for entry in user_data["write_files"]}
-        setup = files["/usr/local/sbin/forcad-vulnbox-setup"]
-
         self.assertEqual(set(users), {"organizator"})
         self.assertFalse(user_data["ssh_pwauth"])
         self.assertEqual(users["organizator"]["groups"], ["sudo", "docker"])
         self.assertEqual(user_data["groups"], ["docker"])
         self.assertTrue(user_data["package_update"])
-        self.assertTrue(
-            {
-                "docker.io",
-                "docker-compose",
-                "docker-buildx",
-                "make",
-                "git",
-                "diffutils",
-            }.issubset(set(user_data["packages"]))
+        self.assertEqual(
+            user_data["packages"],
+            ["docker.io", "docker-cli", "docker-compose", "docker-buildx"],
         )
-        self.assertEqual(setup["permissions"], "0755")
-        self.assertIn(["/usr/local/sbin/forcad-vulnbox-setup"], user_data["runcmd"])
         self.assertNotIn("auditd", user_data["packages"])
         self.assertNotIn("rsyslog", user_data["packages"])
         self.assertNotIn("/etc/audit/rules.d/50-forcad-exec.rules", files)

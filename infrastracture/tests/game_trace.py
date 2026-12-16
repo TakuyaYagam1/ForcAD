@@ -207,7 +207,7 @@ def fixture():
     reverse.close()
     for options in (
         {"source": "10.183.200.250"},
-        {"source": "10.183.201.2"},
+        {"source": "10.183.202.2"},
         {"source": "10.183.101.2"},
         {"target": "10.183.2.10"},
         {"port": 22},
@@ -308,5 +308,5 @@ def monitoring_fixture():
     TCP(trace, handshake=False)
 
     # A later packet advances capture time so Zeek can report the pending SYN.
-    trace.packet("10.183.201.2", "10.183.102.2", 30000, 8080, flags=16)
+    trace.packet("10.183.202.2", "10.183.102.2", 30000, 8080, flags=16)
     return trace

@@ -1,13 +1,16 @@
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from helpers import ROOT
 
 import render
+from provisioning import __main__ as cli
 from provisioning.inventory import machines
 
 
@@ -64,6 +67,43 @@ class InventoryTests(unittest.TestCase):
         config["router"]["registry"]["enabled"] = False
         self.assertTrue(all(not vm["mirror"] for vm in machines(config)[3:]))
 
+    def test_other_node_can_use_its_own_bridges_ids_and_box_interface(self):
+        text = (
+            self.enabled.replace('wan_bridge = "vmbr0"', 'wan_bridge = "public0"')
+            .replace('vpn_bridge = "vmbr40"', 'vpn_bridge = "transit0"')
+            .replace('forcad_bridge = "vmbr41"', 'forcad_bridge = "board0"')
+            .replace('bridge = "vmbr42"', 'bridge = "teams0"')
+            .replace('interface = "eth0"', 'interface = "box0"')
+            .replace("vmid_start = 410", "vmid_start = 700")
+            .replace('clone_mode = "linked"', 'clone_mode = "full"')
+        )
+        router, vpn, board, *boxes = machines(self.load(text))
+        self.assertEqual(
+            [nic["bridge"] for nic in router["nics"]],
+            ["public0", "transit0", "board0", "teams0"],
+        )
+        self.assertEqual(vpn["nics"][0]["bridge"], "transit0")
+        self.assertEqual(board["nics"][0]["bridge"], "board0")
+        self.assertEqual([box["vmid"] for box in boxes], [700, 701, 702])
+        for box in boxes:
+            self.assertEqual(box["nics"][0]["name"], "box0")
+            self.assertEqual(box["nics"][0]["bridge"], "teams0")
+            self.assertIn("iface box0 inet static", box["interfaces"])
+            self.assertEqual(box["clone_mode"], "full")
+
+    def test_box_profile_without_overrides_inherits_clone_mode(self):
+        old = self.enabled.replace('interface = "eth0"\n', "").replace(
+            'clone_mode = "linked"\n', ""
+        )
+        for mode in ("full", "linked"):
+            with self.subTest(mode=mode):
+                config = self.load(
+                    old.replace('clone_mode = "full"', f'clone_mode = "{mode}"')
+                )
+                for box in machines(config)[3:]:
+                    self.assertEqual(box["clone_mode"], mode)
+                    self.assertIn("iface ens18 inet static", box["interfaces"])
+
     def test_plan_from_settings_needs_no_node_access_or_credentials(self):
         with tempfile.TemporaryDirectory() as work:
             config = Path(work) / "settings.toml"
@@ -97,13 +137,30 @@ class InventoryTests(unittest.TestCase):
             self.assertIn("requires --confirm", refusal.stderr)
             self.assertEqual(list(Path(work).iterdir()), [config])
 
+    def test_template_accepts_no_role_and_reaches_the_node_check(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "settings.toml"
+            config.write_text(self.enabled)
+            with (
+                patch.object(
+                    sys, "argv", ["provisioning", "--config", str(config), "template"]
+                ),
+                patch.object(cli.os, "geteuid", return_value=1000),
+                patch.object(sys, "stderr", new_callable=io.StringIO) as errors,
+                self.assertRaises(SystemExit) as failure,
+            ):
+                cli.main()
+            self.assertEqual(failure.exception.code, 1)
+            self.assertIn("Run this operation as root", errors.getvalue())
+
     def test_invalid_vm_plans_fail_before_render(self):
         for old, new in (
-            ("template_id = 9000", "template_id = 100"),
-            ("vmid = 201", "vmid = 200"),
+            ("template_id = 9000", "template_id = 410"),
+            ("vmid = 401", "vmid = 402"),
             ("parallel = 5", "parallel = 0"),
-            ("vmid_start = 100", "vmid_start = 999999999"),
-            ('wan_bridge = "vmbr0"', 'wan_bridge = "vmbr1"'),
+            ("vmid_start = 410", "vmid_start = 999999999"),
+            ('wan_bridge = "vmbr0"', 'wan_bridge = "vmbr40"'),
+            ('clone_mode = "linked"', 'clone_mode = "unknown"'),
             ('bridge = "vmbr42"', 'bridge = "bad,tag=42"'),
             ('clone_mode = "full"', 'clone_mode = "auto"'),
             ("[proxmox]\nenabled = true", "[proxmox]\nenabled = 1"),

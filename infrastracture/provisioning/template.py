@@ -11,6 +11,11 @@ from urllib.parse import urlsplit
 _TEMPLATE_NAME = "forcad-debian13"
 _MAX_DISK_BYTES = 8 * 1024**3
 _TEMPLATES = Path(__file__).with_name("templates")
+TEMPLATE_INPUTS = (
+    _TEMPLATES / "99-forcad-eni.cfg",
+    _TEMPLATES / "customize-guest.sh",
+    _TEMPLATES / "install-go.sh",
+)
 
 
 def validate_image(image: str) -> bool:
@@ -116,13 +121,9 @@ def create_template(settings, description, run: Callable[..., str]) -> None:
             raise ValueError("Debian image SHA-512 does not match image_sha512")
 
         _validate_qcow(staged_image, run)
-        eni_config = (
-            f"{_TEMPLATES / '99-forcad-eni.cfg'}:"
-            "/etc/cloud/cloud.cfg.d/99-forcad-eni.cfg"
-        )
-        guest_customizer = (
-            f"{_TEMPLATES / 'customize-guest.sh'}:/root/forcad-customize-guest.sh"
-        )
+        eni_config, guest_customizer, go_installer = TEMPLATE_INPUTS
+        guest_customizer_path = "/root/forcad-customize-guest.sh"
+        go_installer_path = "/root/forcad-install-go.sh"
         run(
             "virt-customize",
             "-a",
@@ -132,11 +133,13 @@ def create_template(settings, description, run: Callable[..., str]) -> None:
             "--memsize",
             "2048",
             "--upload",
-            eni_config,
+            f"{eni_config}:/etc/cloud/cloud.cfg.d/99-forcad-eni.cfg",
             "--upload",
-            guest_customizer,
+            f"{guest_customizer}:{guest_customizer_path}",
+            "--upload",
+            f"{go_installer}:{go_installer_path}",
             "--run-command",
-            "bash /root/forcad-customize-guest.sh",
+            f"bash {guest_customizer_path}",
             timeout=3600,
         )
 

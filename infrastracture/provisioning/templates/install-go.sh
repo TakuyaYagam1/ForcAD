@@ -44,4 +44,3 @@ for tool in go gofmt; do
         ln -s "$target" "$link"
     fi
 done
-

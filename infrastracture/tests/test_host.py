@@ -70,7 +70,7 @@ class HostTests(unittest.TestCase):
             repeated.install()
             self.assertEqual(old.stat().st_mtime_ns, before)
             self.assertEqual(len(list(backups[0].parent.glob("install-*"))), 1)
-        self.assertIn("ens20", old.read_text())
+        self.assertIn("ens18", old.read_text())
 
     def test_failure_restores_overwritten_files_and_removes_new_files(self):
         old = self.write("/etc/network/interfaces", "iface lo inet loopback\n", 0o640)
@@ -162,9 +162,16 @@ class HostTests(unittest.TestCase):
         installer, directory = self.vpn_configs()
         path = directory / "wg-attack.conf"
         good = path.read_text()
+        attack = installer.config["wireguard"]["wg-attack"]
         for bad in (
-            good.replace("10.183.200.1/24", "10.200.0.1/24"),
-            good.replace("10.183.200.2/32", "10.200.0.2/32"),
+            good.replace(
+                f"Address = {attack['address']}", "Address = 10.200.0.1/24"
+            ),
+            good.replace(
+                f"AllowedIPs = {attack['peers'][0]}",
+                "AllowedIPs = 10.200.0.2/32",
+                1,
+            ),
             good.replace("[Interface]", "[Interface]\nPostUp = iptables -F"),
         ):
             with self.subTest(content=bad):
@@ -383,13 +390,13 @@ class HostTests(unittest.TestCase):
         addresses = json.dumps(
             [
                 {
-                    "ifname": "ens19",
+                    "ifname": "ens18",
                     "addr_info": [{"local": "10.183.2.10", "prefixlen": 24}],
                 }
             ]
         )
         routes = json.dumps(
-            [{"dst": "default", "gateway": "10.183.2.1", "dev": "ens19"}]
+            [{"dst": "default", "gateway": "10.183.2.1", "dev": "ens18"}]
         )
         with (
             patch.object(host_base, "run", side_effect=[addresses, routes, ""]),

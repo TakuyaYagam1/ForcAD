@@ -622,7 +622,7 @@ class RenderTests(unittest.TestCase):
                 "round_time = 60", "round_time = 13"
             ),
             example.replace(
-                'wan_interface = "ens19"', 'wan_interface = "ens19; reboot"'
+                'wan_interface = "ens18"', 'wan_interface = "ens18; reboot"'
             ),
             example.replace('team_trunk = "ens21"', 'team_trunk = "ens19"'),
             example.replace("members_per_team = 5", "members_per_team = 14"),
@@ -634,11 +634,11 @@ class RenderTests(unittest.TestCase):
             example.replace("203.0.113.", "10.183.1."),
             example.replace("203.0.113.", "10.183.200."),
             example.replace(
-                'admin_vpn = "10.183.201.0/24"',
+                'admin_vpn = "10.183.202.0/24"',
                 'admin_vpn = "10.183.200.0/24"',
             ),
             example.replace(
-                'participant_vpn = "10.183.200.0/24"',
+                'participant_vpn = "10.183.200.0/23"',
                 'participant_vpn = "10.183.200.0/29"',
             ),
             example.replace("team_vlan_start = 101", "team_vlan_start = 4094"),
@@ -666,7 +666,7 @@ class RenderTests(unittest.TestCase):
             path.write_text(
                 example.replace("members_per_team = 5", "members_per_team = 7")
                 .replace(
-                    'participant_vpn = "10.183.200.0/24"',
+                    'participant_vpn = "10.183.200.0/23"',
                     'participant_vpn = "10.183.200.0/27"',
                 )
             )
@@ -760,8 +760,8 @@ class RenderTests(unittest.TestCase):
             example.replace("10.183.1.0/30", "192.168.10.0/30")
             .replace("10.183.2.0/24", "172.25.2.0/24")
             .replace('public_host = "10.183.2.10"', 'public_host = "172.25.2.20"')
-            .replace("10.183.200.0/24", "172.26.200.0/24")
-            .replace("10.183.201.0/24", "172.26.201.0/24")
+            .replace("10.183.200.0/23", "172.26.200.0/24")
+            .replace("10.183.202.0/24", "172.26.201.0/24")
             .replace("10.183.101.0/24", "172.27.101.0/24")
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -1675,11 +1675,11 @@ class RenderTests(unittest.TestCase):
         self.assertIn("--discard-backups", files["forcad/uninstall.sh"])
         self.assertNotIn("update.sh", files)
         self.assertIn(
-            "down ip route del 10.183.200.0/24 via 10.183.1.2 dev ens20 || true",
+            "down ip route del 10.183.200.0/23 via 10.183.1.2 dev ens19 || true",
             files["router/interfaces"],
         )
         self.assertIn(
-            "down ip route del 10.183.201.0/24 via 10.183.1.2 dev ens20 || true",
+            "down ip route del 10.183.202.0/24 via 10.183.1.2 dev ens19 || true",
             files["router/interfaces"],
         )
         bundle = render.host_bundle(self.config)

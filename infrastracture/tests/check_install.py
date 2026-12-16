@@ -50,7 +50,7 @@ def main():
     without_registry = Path("/work/without-registry")
     render.write_bundle(without_registry, render.render(config))
     run("nft", "-c", "-f", str(without_registry / "router/common.nft"))
-    for number in range(19, 23):
+    for number in range(18, 22):
         run(
             "ip",
             "link",

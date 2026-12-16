@@ -47,9 +47,12 @@ use the manual installation below. The provisioner never edits host bridges.
    transit, isolated ForcAD LAN, and a private VLAN-aware bridge permitting
    all team VLANs. Only Router gets a trunk. The team order determines the
    VLAN, IP and consecutive VMID, including the NPC. Do not reorder after
-   provisioning. Use `clone_mode = "full"` or `"linked"` with storage that
-   supports linked clones. Enable **Snippets** on the configured directory
-   storage without removing its existing content types.
+   provisioning. The example uses full infrastructure clones and linked team
+   clones on `SSD-NVME`. Replace that storage name and the bridge names with
+   your node's actual values. Set `proxmox.vulnbox.clone_mode = "full"` for
+   independent disks or omit it to inherit `proxmox.clone_mode`. Keep the
+   template while linked clones exist. Enable **Snippets** on the configured
+   directory storage without removing its existing content types.
 3. On the workstation, check the plan and render once:
 
    ```sh
@@ -94,9 +97,15 @@ private and backed up on the node: `<VMID>.password` contains that team's
 password, and the JSON receipts bind VM ownership to Proxmox descriptions.
 Distribute each password separately. Players have administrative access to
 their own guest. Keep snippets private too: they contain password hashes.
-Vulnboxes include Go on PATH, Docker, Compose and the configured Docker Hub
-mirror when enabled. Deploy game services separately. No audit collector
-or forwarding is installed.
+Every VM includes the [common tools](README.md#packages-on-new-vms), including
+Go on PATH and `xterm-kitty` terminfo. Vulnboxes also include Docker, Compose,
+Buildx and the Docker Hub mirror when enabled. Deploy game services separately.
+No audit collector or forwarding is installed.
+
+For a **new deployment** with changed template packages, use a free
+`template_id` and new guest VMIDs. Keep the previous deployment's settings
+and provisioning files for managing its guests. `make template` does not
+replace an existing template or update running guests.
 
 Re-run the same command with the **same inputs** after interruption.
 Completed VMs are not reinstalled, stopped guests are not silently replaced,

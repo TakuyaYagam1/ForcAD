@@ -184,12 +184,29 @@ chmod 0600 -- "$state"
 chown 0:0 -- "$state"
 """
 
-_VULNBOX_CHECK_SCRIPT = r"""set -eu
-command -v docker >/dev/null
-docker info >/dev/null 2>&1
-docker compose version >/dev/null 2>&1
-command -v go >/dev/null
-go version >/dev/null 2>&1"""
+_GUEST_RUNTIME_CHECK_SCRIPT = r"""set -eu
+role=$1
+for command in python3 go git make diff infocmp nvim; do
+    command -v "$command" >/dev/null 2>&1 || {
+        printf 'missing required command: %s\n' "$command" >&2
+        exit 1
+    }
+done
+go version >/dev/null
+infocmp xterm-kitty >/dev/null 2>&1 || {
+    printf 'missing xterm-kitty terminfo\n' >&2
+    exit 1
+}
+systemctl is-active --quiet ssh.service || {
+    printf 'ssh.service is not active\n' >&2
+    exit 1
+}
+if [ "$role" = vulnbox ]; then
+    command -v docker >/dev/null 2>&1
+    docker info >/dev/null 2>&1
+    docker compose version >/dev/null 2>&1
+    docker buildx version >/dev/null 2>&1
+fi"""
 
 
 _SCRIPT_LABELS = {
@@ -198,7 +215,7 @@ _SCRIPT_LABELS = {
     "append": "guest-provision-append",
     "verify": "guest-provision-verify",
     "install": "guest-provision-install",
-    "vulnbox": "guest-provision-vulnbox-check",
+    "runtime": "guest-provision-runtime-check",
 }
 
 
@@ -529,15 +546,16 @@ def _install_role(
         )
 
 
-def _check_vulnbox(vmid: int, run: Callable[..., str]) -> None:
+def _check_guest_runtime(vmid: int, role: str, run: Callable[..., str]) -> None:
     _guest_exec(
         vmid,
         run,
         _script_args(
-            _VULNBOX_CHECK_SCRIPT,
-            _SCRIPT_LABELS["vulnbox"],
+            _GUEST_RUNTIME_CHECK_SCRIPT,
+            _SCRIPT_LABELS["runtime"],
+            role,
         ),
-        stage="vulnbox-runtime-check",
+        stage=_SCRIPT_LABELS["runtime"],
     )
 
 
@@ -554,8 +572,8 @@ def configure(vm: dict, runtime: Path, run: Callable[..., str]) -> None:
         stage="cloud-init-wait",
     )
     _check_guest_identity(vmid, name, nics, run)
+    _check_guest_runtime(vmid, role, run)
 
     if role == "vulnbox":
-        _check_vulnbox(vmid, run)
         return
     _install_role(runtime, run, role, vmid, install_args)

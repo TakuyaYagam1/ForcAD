@@ -36,11 +36,11 @@ def operator_keys(path):
 
 def show_plan(settings, vms):
     print(
-        f"Template {settings['template_id']} | {settings['storage']} | {settings['clone_mode']} clones | {len(vms)} VMs"
+        f"Template {settings['template_id']} | {settings['storage']} | {len(vms)} VMs"
     )
     for vm in vms:
         print(
-            f"{vm['vmid']} {vm['name']}  {vm['cores']} vCPU  {vm['memory_mb']} MiB  {vm['disk_gb']} GiB",
+            f"{vm['vmid']} {vm['name']}  {vm['clone_mode']}  {vm['cores']} vCPU  {vm['memory_mb']} MiB  {vm['disk_gb']} GiB",
             vm.get("team", ""),
         )
         for nic in vm["nics"]:
@@ -110,6 +110,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=render.ROOT / "settings.toml")
     parser.add_argument("--runtime", type=Path, default=render.ROOT / "runtime")
+    parser.set_defaults(role=None)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("template", help="create or reuse the managed Debian template")
     for action in ("plan", "apply", "status", "destroy"):

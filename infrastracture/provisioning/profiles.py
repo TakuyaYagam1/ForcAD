@@ -2,17 +2,14 @@
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 VULNBOX_PACKAGES = (
     "docker.io",
+    "docker-cli",
     "docker-compose",
     "docker-buildx",
-    "make",
-    "git",
-    "diffutils",
 )
 SHA512_CRYPT = re.compile(
     r"\$6\$(?:rounds=\d+\$)?[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}\Z"
@@ -88,11 +85,6 @@ def _daemon_config(mirror: str) -> dict[str, Any]:
 
 def _json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
-
-
-def _vulnbox_setup() -> str:
-    script = Path(__file__).parent / "profiles" / "vulnbox.sh"
-    return script.read_text(encoding="utf-8")
 
 
 def cloud_init(
@@ -191,25 +183,17 @@ def cloud_init(
         ["systemctl", "restart", "networking.service"],
     ]
     if is_vulnbox:
-        write_files.extend(
-            (
-                {
-                    "path": "/etc/docker/daemon.json",
-                    "permissions": "0644",
-                    "content": _json_text(_daemon_config(vm["mirror"])),
-                },
-                {
-                    "path": "/usr/local/sbin/forcad-vulnbox-setup",
-                    "permissions": "0755",
-                    "content": _vulnbox_setup(),
-                },
-            )
+        write_files.append(
+            {
+                "path": "/etc/docker/daemon.json",
+                "permissions": "0644",
+                "content": _json_text(_daemon_config(vm["mirror"])),
+            }
         )
         runcmd.extend(
             (
                 ["systemctl", "enable", "docker.service"],
                 ["systemctl", "restart", "docker.service"],
-                ["/usr/local/sbin/forcad-vulnbox-setup"],
             )
         )
 

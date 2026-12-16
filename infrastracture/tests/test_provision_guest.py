@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ class GuestRunner:
         cloud_init_exit=0,
         ping_failures=0,
         cloud_init_pid=False,
+        missing_runtime_tool=None,
     ):
         self.calls = []
         self.hostname = hostname
@@ -43,9 +45,10 @@ class GuestRunner:
         self.cloud_init_exit = cloud_init_exit
         self.ping_failures = ping_failures
         self.cloud_init_pid = cloud_init_pid
+        self.missing_runtime_tool = missing_runtime_tool
         self.chunks = []
         self.install_count = 0
-        self.vulnbox_checked = False
+        self.runtime_roles = []
 
     @staticmethod
     def result(output="", exitcode=0, error=""):
@@ -97,8 +100,13 @@ class GuestRunner:
             if label == "guest-provision-install":
                 self.install_count += 1
                 return self.result()
-            if label == "guest-provision-vulnbox-check":
-                self.vulnbox_checked = True
+            if label == "guest-provision-runtime-check":
+                self.runtime_roles.append(command[4])
+                if self.missing_runtime_tool is not None:
+                    return self.result(
+                        exitcode=1,
+                        error=f"{self.missing_runtime_tool}: command not found",
+                    )
                 return self.result()
 
         raise AssertionError(f"unexpected guest command: {command!r}")
@@ -133,7 +141,7 @@ class GuestProvisioningTests(unittest.TestCase):
             guest._APPEND_SCRIPT,
             guest._VERIFY_SCRIPT,
             guest._INSTALL_SCRIPT,
-            guest._VULNBOX_CHECK_SCRIPT,
+            guest._GUEST_RUNTIME_CHECK_SCRIPT,
         )
         for script in scripts:
             with self.subTest(script=script[:24]):
@@ -185,6 +193,12 @@ class GuestProvisioningTests(unittest.TestCase):
         cloud_init_index = guest_commands.index(("cloud-init", "status", "--wait"))
         hostname_index = guest_commands.index(("hostnamectl", "--static"))
         addresses_index = guest_commands.index(("ip", "-j", "address", "show"))
+        runtime_index = next(
+            index
+            for index, command in enumerate(guest_commands)
+            if command[:2] == ("bash", "-c")
+            and command[3] == "guest-provision-runtime-check"
+        )
         state_index = next(
             index
             for index, command in enumerate(guest_commands)
@@ -192,7 +206,8 @@ class GuestProvisioningTests(unittest.TestCase):
         )
         self.assertLess(cloud_init_index, hostname_index)
         self.assertLess(hostname_index, addresses_index)
-        self.assertLess(addresses_index, state_index)
+        self.assertLess(addresses_index, runtime_index)
+        self.assertLess(runtime_index, state_index)
         append_calls = [
             call
             for call in calls
@@ -228,20 +243,76 @@ class GuestProvisioningTests(unittest.TestCase):
         self.assertEqual(runner.chunks, [])
         self.assertEqual(runner.install_count, 1)
 
-    def test_vulnbox_checks_runtime_without_staging_an_archive(self):
+    def test_runtime_check_runs_for_all_roles(self):
         with tempfile.TemporaryDirectory() as directory:
-            runner = GuestRunner(hostname="box1")
-            guest.configure(make_vm("vulnbox"), Path(directory), runner)
+            runtime = Path(directory)
+            for role in ("router", "vpn", "forcad", "vulnbox"):
+                if role != "vulnbox":
+                    (runtime / f"{role}.tar.gz").write_bytes(b"bundle")
+                hostname = "router1" if role == "router" else "box1"
+                runner = GuestRunner(hostname=hostname)
 
-        self.assertTrue(runner.vulnbox_checked)
-        self.assertEqual(runner.chunks, [])
+                with self.subTest(role=role):
+                    guest.configure(make_vm(role), runtime, runner)
+
+                self.assertEqual(runner.runtime_roles, [role])
+                runtime_index = next(
+                    index
+                    for index, call in enumerate(runner.calls)
+                    if guest_command(call)[:2] == ("bash", "-c")
+                    and guest_command(call)[3] == "guest-provision-runtime-check"
+                )
+                if role == "vulnbox":
+                    self.assertEqual(runner.chunks, [])
+                    self.assertEqual(runner.install_count, 0)
+                else:
+                    status_index = next(
+                        index
+                        for index, call in enumerate(runner.calls)
+                        if guest_command(call)[:2] == ("bash", "-c")
+                        and guest_command(call)[3] == "guest-provision-status"
+                    )
+                    self.assertLess(runtime_index, status_index)
+
+    def test_missing_common_tool_aborts_before_role_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = Path(directory)
+            (runtime / "router.tar.gz").write_bytes(b"bundle")
+            runner = GuestRunner(missing_runtime_tool="python3")
+
+            with self.assertRaises(guest.GuestProvisioningError) as raised:
+                guest.configure(make_vm(), runtime, runner)
+
+        self.assertIn("guest-provision-runtime-check", str(raised.exception))
+        self.assertEqual(runner.runtime_roles, ["router"])
         self.assertEqual(runner.install_count, 0)
-        labels = [
-            command[3]
-            for call in runner.calls
-            if (command := guest_command(call))[:2] == ("bash", "-c")
-        ]
-        self.assertEqual(labels, ["guest-provision-vulnbox-check"])
+        self.assertFalse(runner.chunks)
+        self.assertFalse(
+            any(
+                guest_command(call)[:2] == ("bash", "-c")
+                and guest_command(call)[3] == "guest-provision-status"
+                for call in runner.calls
+            )
+        )
+
+    def test_runtime_script_fails_when_a_common_tool_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [
+                    shutil.which("bash"),
+                    "-c",
+                    guest._GUEST_RUNTIME_CHECK_SCRIPT,
+                    "guest-provision-runtime-check",
+                    "router",
+                ],
+                env={"PATH": directory},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing required command: python3", result.stderr)
 
     def test_matching_success_digest_skips_transfer_and_install(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -265,7 +336,10 @@ class GuestProvisioningTests(unittest.TestCase):
             for call in runner.calls
             if (command := guest_command(call))[:2] == ("bash", "-c")
         ]
-        self.assertEqual(labels, ["guest-provision-status"])
+        self.assertEqual(
+            labels,
+            ["guest-provision-runtime-check", "guest-provision-status"],
+        )
 
     def test_cloud_init_failure_stops_before_guest_identity_checks(self):
         with tempfile.TemporaryDirectory() as directory:

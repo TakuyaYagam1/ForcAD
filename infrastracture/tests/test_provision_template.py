@@ -8,7 +8,7 @@ from pathlib import Path
 
 from helpers import ROOT  # noqa: F401
 
-from provisioning.template import create_template, validate_image
+from provisioning.template import TEMPLATE_INPUTS, create_template, validate_image
 
 
 class FakeRunner:
@@ -92,8 +92,22 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(runner.calls[-1][0], ("qm", "template", "9000"))
 
         customizer = runner.calls[1][0]
-        self.assertIn("--run-command", customizer)
-        self.assertTrue(any("99-forcad-eni.cfg" in item for item in customizer))
+        uploads = [
+            customizer[index + 1].split(":", 1)
+            for index, option in enumerate(customizer[:-1])
+            if option == "--upload"
+        ]
+        self.assertEqual(len(uploads), len(TEMPLATE_INPUTS))
+        self.assertEqual(
+            {Path(source) for source, _ in uploads},
+            set(TEMPLATE_INPUTS),
+        )
+        self.assertTrue(
+            all(
+                Path(source).is_file() and Path(target).is_absolute()
+                for source, target in uploads
+            )
+        )
         source_image = Path(runner.calls[0][0][-1])
         self.assertFalse(source_image.exists())
         self.assertEqual(self.image.read_bytes(), self.image_bytes)
