@@ -6,13 +6,21 @@ PYTHON ?= $(or $(wildcard $(abspath ../api/.venv/bin/python)),python3)
 .PHONY: deploy-router deploy-vpn deploy-forcad deploy-vulnboxes
 
 PROVISION = $(PYTHON) -B -m provisioning
-GUEST_FILTER = $(if $(VMID),--vmid "$$VMID")
+# Only a command-line assignment selects a guest. An inherited VMID still
+# blocks operations that would otherwise ignore it and affect the whole batch.
+ifeq ($(origin VMID),command line)
+GUEST_FILTER = $(if $(strip $(value VMID)),--vmid "$$VMID",$(error VMID must not be empty))
+VMID_SET := yes
+else
+GUEST_FILTER :=
+VMID_SET := $(value VMID)
+endif
 
 provision-plan:
 	$(PROVISION) plan $(GUEST_FILTER)
 
 template:
-	$(if $(VMID),$(error template does not support VMID; set proxmox.template_id instead))
+	$(if $(VMID_SET),$(error template does not support VMID; set proxmox.template_id instead))
 	$(PROVISION) template
 
 provision:
@@ -28,7 +36,7 @@ provision-status:
 	$(PROVISION) status $(GUEST_FILTER)
 
 provision-destroy:
-	$(if $(VMID),$(error provision-destroy does not support VMID; refusing batch removal))
+	$(if $(VMID_SET),$(error provision-destroy does not support VMID; refusing batch removal))
 	$(PROVISION) destroy --confirm "$$CONFIRM"
 
 render:

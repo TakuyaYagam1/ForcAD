@@ -211,6 +211,69 @@ class RenderTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "router.wan_ssh_sources"):
                     render.load_config(path)
 
+    def test_role_updates_after_clone_mode_overrides_keep_existing_peers(self):
+        original = (ROOT / "settings.example.toml").read_text().replace(
+            "[proxmox]\nenabled = false", "[proxmox]\nenabled = true"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            settings = Path(directory) / "settings.toml"
+            output = Path(directory) / "runtime"
+            settings.write_text(original)
+            config = render.load_config(settings)
+            files = render.render(config)
+            files["settings.toml"] = original
+            render.write_bundle(output, files)
+            render.generate_wireguard(config, output)
+            admin = output / "wireguard/admins/admin-01.conf"
+            attack = output / "vpn/server/wg-attack.conf"
+            previous = (admin.read_bytes(), attack.read_bytes())
+
+            # A single failed clone was retried without re-rendering runtime.
+            updated = original.replace("admins = 1", "admins = 2")
+            settings.write_text(
+                updated + '\n[proxmox.vulnbox.clone_modes]\n"411" = "full"\n'
+            )
+            render.extend_admins(render.load_config(settings), settings, output)
+            self.assertTrue((output / "wireguard/admins/admin-02.conf").is_file())
+            snapshot = output / "settings.toml"
+            self.assertEqual(snapshot.read_bytes(), settings.read_bytes())
+            vpn_archive = (output / "vpn.tar.gz").read_bytes()
+
+            # Remove the override, change both defaults and update only the router.
+            settings.write_text(
+                updated.replace('clone_mode = "linked"', 'clone_mode = "full"')
+                .replace('clone_mode = "full"', 'clone_mode = "linked"', 1)
+                .replace("wan_ssh_sources = []", 'wan_ssh_sources = ["192.0.2.10"]')
+            )
+            render.refresh_router(render.load_config(settings), settings, output)
+            self.assertIn("192.0.2.10", (output / "router/common.nft").read_text())
+            self.assertEqual(snapshot.read_bytes(), settings.read_bytes())
+            self.assertEqual((output / "vpn.tar.gz").read_bytes(), vpn_archive)
+            self.assertEqual((admin.read_bytes(), attack.read_bytes()), previous)
+
+    def test_clone_override_does_not_authorize_other_vm_changes(self):
+        original = (ROOT / "settings.example.toml").read_text().replace(
+            "[proxmox]\nenabled = false", "[proxmox]\nenabled = true"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "runtime"
+            settings = Path(directory) / "settings.toml"
+            (output / "router").mkdir(parents=True)
+            firewall = output / "router/common.nft"
+            firewall.write_text("unchanged\n")
+            snapshot = output / "settings.toml"
+            snapshot.write_text(original)
+            changed = original.replace('vpn_bridge = "vmbr40"', 'vpn_bridge = "vmbr70"')
+            changed += '\n[proxmox.vulnbox.clone_modes]\n"411" = "full"\n'
+            settings.write_text(changed)
+            with self.assertRaisesRegex(ValueError, "Only router"):
+                render.refresh_router(render.load_config(settings), settings, output)
+            settings.write_text(changed.replace("admins = 1", "admins = 2"))
+            with self.assertRaisesRegex(ValueError, "Only an increase"):
+                render.extend_admins(render.load_config(settings), settings, output)
+            self.assertEqual(snapshot.read_text(), original)
+            self.assertEqual(firewall.read_text(), "unchanged\n")
+
     def test_refresh_router_preserves_wireguard_and_other_archives(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

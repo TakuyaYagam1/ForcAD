@@ -26,8 +26,13 @@ peers without rotating keys, updates `host.json` and the snapshot, and rebuilds
 only `vpn.tar.gz`; it does not change live hosts. `--refresh-router` changes
 only `router.wan_ssh_sources`, `router.wan_ssh_public` or
 `[router.registry]`. It updates the Router bundle, archive and settings
-snapshot without rotating keys. Both update modes require
-the existing runtime directory. `make test` uses the API virtualenv when
+snapshot without rotating keys. Both update modes require the existing
+runtime directory. Like `provisioning apply`, they allow changes to
+`proxmox.clone_mode`, `proxmox.vulnbox.clone_mode` and
+`proxmox.vulnbox.clone_modes` because these options do not affect role
+archives. Other unrelated changes are rejected.
+
+`make test` uses the API virtualenv when
 present, otherwise `python3`; set `PYTHON` to select another interpreter with
 PyYAML.
 
@@ -137,6 +142,11 @@ make provision-plan VMID=411
 make deploy-vulnboxes VMID=411
 make provision-status VMID=411
 ```
+
+Only `VMID` passed on the Make command line selects a guest. An inherited
+environment variable does not narrow the plan, deployment or status check.
+An empty explicit `VMID=` is an error. For safety, `provision-destroy` also
+refuses a nonempty `VMID` inherited from the environment.
 
 `plan`, `apply` and `status` also accept `--vmid 411` directly via
 `python3 -m provisioning`. A role filter must match the selected guest.
@@ -393,6 +403,8 @@ scrape targets independently; they do not enable the monitoring stack.
 The installed `.forcad-monitoring` record takes precedence. Only older
 checkouts without this record infer the mode from a nonempty
 `GRAFANA_ADMIN_PASSWORD` in `deployment/docker/.env`.
+An unquoted value beginning immediately after `=` with `#` is literal.
+Whitespace before an unquoted `#` starts a comment.
 
 The monitoring add-on preserves passwords and does not restart game services.
 It requires a compatible managed checkout and does not migrate the game schema

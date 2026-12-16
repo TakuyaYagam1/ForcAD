@@ -49,15 +49,9 @@ def show_plan(settings, vms):
 
 
 def _check_runtime(config, runtime):
-    snapshot = render.load_config(runtime / "settings.toml", require_assets=False)
-    # Copy vs linked affects only qm clone, not the rendered role archives.
-    # Existing guests still require an exact match against their own receipts.
-    previous = snapshot["proxmox"]
-    if previous["enabled"]:
-        previous["clone_mode"] = config["proxmox"]["clone_mode"]
-        current_box = config["proxmox"]["vulnbox"]
-        previous["vulnbox"]["clone_mode"] = current_box["clone_mode"]
-        previous["vulnbox"]["clone_modes"] = current_box["clone_modes"]
+    snapshot = render.load_runtime_snapshot(
+        runtime / "settings.toml", config, require_assets=False
+    )
     if snapshot != config:
         raise ValueError(
             "settings.toml differs from the rendered runtime; check the deployment before continuing"

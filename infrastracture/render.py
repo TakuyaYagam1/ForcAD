@@ -1657,6 +1657,18 @@ def _write_refresh_file(path, content):
         temporary.unlink(missing_ok=True)
 
 
+def load_runtime_snapshot(path, config, *, require_assets=True):
+    """Load the snapshot for comparison, ignoring settings used only by qm clone."""
+    snapshot = load_config(path, require_assets=require_assets)
+    previous = snapshot["proxmox"]
+    current = config["proxmox"]
+    if "vulnbox" in previous and "vulnbox" in current:
+        previous["clone_mode"] = current["clone_mode"]
+        for key in ("clone_mode", "clone_modes"):
+            previous["vulnbox"][key] = current["vulnbox"][key]
+    return snapshot
+
+
 def refresh_router(config, settings, output):
     output = Path(output)
     snapshot = output / "settings.toml"
@@ -1676,7 +1688,7 @@ def refresh_router(config, settings, output):
         or (archive.exists() and not archive.is_file())
     ):
         raise ValueError("Router refresh requires an existing, regular runtime bundle")
-    original = load_config(snapshot)
+    original = load_runtime_snapshot(snapshot, config)
     original["router"]["wan_ssh_sources"] = config["router"]["wan_ssh_sources"]
     original["router"]["wan_ssh_public"] = config["router"]["wan_ssh_public"]
     # Bundles predating the size limit also need the new installer when
@@ -1722,7 +1734,7 @@ def extend_admins(config, settings, output):
 
     output = Path(output)
     snapshot = output / "settings.toml"
-    existing = load_config(snapshot)
+    existing = load_runtime_snapshot(snapshot, config)
     previous_count = existing["admins"]
     existing["admins"] = config["admins"]
     if existing != config or config["admins"] <= previous_count:

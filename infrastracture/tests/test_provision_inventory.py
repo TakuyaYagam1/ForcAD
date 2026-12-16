@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -320,3 +322,104 @@ class InventoryTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "proxmox"),
             ):
                 self.load(self.enabled.replace(old, new))
+
+
+@unittest.skipUnless(shutil.which("make"), "GNU make is not installed")
+class MakeProvisionTests(unittest.TestCase):
+    TARGETS = {
+        "provision-plan": ["plan"],
+        "provision": ["apply"],
+        "deploy-router": ["apply", "--role", "router"],
+        "deploy-vpn": ["apply", "--role", "vpn"],
+        "deploy-forcad": ["apply", "--role", "forcad"],
+        "deploy-vulnboxes": ["apply", "--role", "vulnbox"],
+        "provision-status": ["status"],
+    }
+
+    def run_make(self, target, *, environment=None, assignments=(), flags=()):
+        # Substitute a shell builtin for the provisioner; never contact a node.
+        result = subprocess.run(
+            [
+                "make",
+                "-s",
+                "--no-print-directory",
+                *flags,
+                "-f",
+                str(ROOT / "Makefile"),
+                r"PROVISION=printf '%s\n'",
+                *assignments,
+                target,
+            ],
+            env={"PATH": os.environ["PATH"], **(environment or {})},
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        return result, result.stdout.splitlines() or None
+
+    def test_inherited_vmid_does_not_filter_even_with_make_e(self):
+        for target, expected in self.TARGETS.items():
+            for flags in ((), ("-e",)):
+                with self.subTest(target=target, flags=flags):
+                    result, arguments = self.run_make(
+                        target, environment={"VMID": "411"}, flags=flags
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(arguments, expected)
+
+    def test_command_line_vmid_filters_all_provision_targets(self):
+        for target, expected in self.TARGETS.items():
+            with self.subTest(target=target):
+                result, arguments = self.run_make(
+                    target,
+                    environment={"VMID": "999"},
+                    assignments=("VMID=411",),
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(arguments, [*expected, "--vmid", "411"])
+
+    def test_empty_command_line_vmid_fails_instead_of_widening(self):
+        for target in self.TARGETS:
+            with self.subTest(target=target):
+                result, arguments = self.run_make(target, assignments=("VMID=",))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("VMID must not be empty", result.stderr)
+                self.assertIsNone(arguments)
+
+    def test_vmid_is_one_shell_argument(self):
+        vmid = "411 with spaces"
+        result, arguments = self.run_make("provision", assignments=(f"VMID={vmid}",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(arguments, ["apply", "--vmid", vmid])
+
+    def test_template_and_destroy_reject_explicit_vmid_including_empty(self):
+        for target, message in (
+            ("template", "template does not support VMID"),
+            ("provision-destroy", "provision-destroy does not support VMID"),
+        ):
+            for vmid in ("411", ""):
+                with self.subTest(target=target, vmid=vmid):
+                    result, arguments = self.run_make(
+                        target, assignments=(f"VMID={vmid}",)
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(message, result.stderr)
+                    self.assertIsNone(arguments)
+
+    def test_destroy_refuses_inherited_nonempty_vmid(self):
+        for flags in ((), ("-e",)):
+            with self.subTest(flags=flags):
+                result, arguments = self.run_make(
+                    "provision-destroy",
+                    environment={"VMID": "411"},
+                    flags=flags,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("provision-destroy does not support VMID", result.stderr)
+                self.assertIsNone(arguments)
+
+    def test_template_keeps_refusing_inherited_nonempty_vmid(self):
+        result, arguments = self.run_make("template", environment={"VMID": "411"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("template does not support VMID", result.stderr)
+        self.assertIsNone(arguments)

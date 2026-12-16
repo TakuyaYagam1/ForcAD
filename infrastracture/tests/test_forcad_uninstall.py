@@ -209,10 +209,8 @@ class ForcadUninstallTests(unittest.TestCase):
         self.remove_monitoring_record()
         environment = self.target / "deployment/docker/.env"
         environment.parent.mkdir(parents=True)
-        secret = "legacy-secret-not-for-logs"
-        environment.write_text(
-            f" export GRAFANA_ADMIN_PASSWORD \t = \t '{secret}'\n"
-        )
+        secret = "# disabled"
+        environment.write_text(f"export GRAFANA_ADMIN_PASSWORD={secret}\n")
 
         result = self.uninstall("n\n")
 
@@ -220,6 +218,7 @@ class ForcadUninstallTests(unittest.TestCase):
         calls = self.log.read_text()
         self.assertIn("control monitoring down -v --remove-orphans", calls)
         self.assertNotIn(secret, result.stdout + result.stderr)
+        self.assertNotIn(secret, calls)
 
     def test_recorded_disabled_mode_overrides_legacy_env(self):
         self.remove_monitoring_record()

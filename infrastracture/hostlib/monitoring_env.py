@@ -9,9 +9,7 @@ from .common import regular
 
 
 def _credential_values(original: bytes, key: bytes) -> list[bytes]:
-    pattern = (
-        rb"(?m)^[ \t]*(?:export[ \t]+)?" + re.escape(key) + rb"[ \t]*=[ \t]*([^\r\n]*)"
-    )
+    pattern = rb"(?m)^[ \t]*(?:export[ \t]+)?" + re.escape(key) + rb"[ \t]*=([^\r\n]*)"
     return [_without_env_comment(value) for value in re.findall(pattern, original)]
 
 
@@ -23,8 +21,8 @@ def _without_env_comment(value: bytes) -> bytes:
                 quote = None
         elif character in (ord('"'), ord("'")):
             quote = character
-        elif character == ord("#") and (index == 0 or value[index - 1] in b" \t"):
-            return value[:index].rstrip()
+        elif character == ord("#") and index > 0 and value[index - 1] in b" \t":
+            return value[:index].strip()
     return value.strip()
 
 

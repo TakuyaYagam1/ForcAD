@@ -57,8 +57,11 @@ class MonitoringAddons(unittest.TestCase):
             b" ",
             b'""',
             b"''",
-            b'# configured later',
+            b' # configured later',
+            b'\t# configured later',
             b'"" # configured later',
+            b'  "" # configured later',
+            b"\t'' # configured later",
         )
 
         for value in invalid_values:
@@ -74,10 +77,34 @@ class MonitoringAddons(unittest.TestCase):
 
         environment = (
             b' export GRAFANA_ADMIN_PASSWORD \t = \t "kept" # operator note\n'
-            b"export GRAFANA_CHECKER_DB_PASSWORD = " + b"a" * 32 + b"\n"
+            b"export GRAFANA_CHECKER_DB_PASSWORD = " + b"a" * 32 + b" # note\n"
         )
 
         self.assertEqual(credentials(environment, create=False), environment)
+
+    def test_credentials_preserve_hash_literals_and_inline_comments(self):
+        from hostlib.monitoring_env import _credential_values, credentials
+
+        checker_password = b"GRAFANA_CHECKER_DB_PASSWORD=" + b"a" * 32 + b"\n"
+        values = (
+            (b"#abc", b"#abc"),
+            (b"# disabled", b"# disabled"),
+            (b'"# disabled"', b'"# disabled"'),
+            (b"VAL#literal", b"VAL#literal"),
+            (b"VAL # comment", b"VAL"),
+            (b'  "hash # in quotes" # comment', b'"hash # in quotes"'),
+        )
+
+        for value, expected in values:
+            with self.subTest(value=value):
+                environment = (
+                    b"GRAFANA_ADMIN_PASSWORD=" + value + b"\n" + checker_password
+                )
+                self.assertEqual(
+                    _credential_values(environment, b"GRAFANA_ADMIN_PASSWORD"),
+                    [expected],
+                )
+                self.assertEqual(credentials(environment, create=False), environment)
 
     def test_managed_install_rejects_wrong_inventory_before_any_write(self):
         from forcad.monitoring import prepare

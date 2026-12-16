@@ -442,14 +442,39 @@ class HostTests(unittest.TestCase):
             ("quoted empty", b'GRAFANA_ADMIN_PASSWORD=""\n', "compose"),
             ("single-quoted empty", b"GRAFANA_ADMIN_PASSWORD=''\n", "compose"),
             (
-                "comment-only value",
+                "comment-only value with leading space",
                 b"GRAFANA_ADMIN_PASSWORD= # disabled\n",
                 "compose",
             ),
             (
-                "comment-only value without whitespace",
-                b"GRAFANA_ADMIN_PASSWORD=# disabled\n",
+                "comment-only value with leading tab",
+                b"GRAFANA_ADMIN_PASSWORD=\t# disabled\n",
                 "compose",
+            ),
+            (
+                "hash-prefixed literal",
+                b"GRAFANA_ADMIN_PASSWORD=#abc\n",
+                "monitoring",
+            ),
+            (
+                "hash-prefixed literal with spaces",
+                b"GRAFANA_ADMIN_PASSWORD=# disabled\n",
+                "monitoring",
+            ),
+            (
+                "quoted hash literal",
+                b'GRAFANA_ADMIN_PASSWORD="# disabled"\n',
+                "monitoring",
+            ),
+            (
+                "hash inside value",
+                b"GRAFANA_ADMIN_PASSWORD=VAL#literal\n",
+                "monitoring",
+            ),
+            (
+                "comment after value",
+                b"GRAFANA_ADMIN_PASSWORD=VAL # comment\n",
+                "monitoring",
             ),
             (
                 "comment line",
