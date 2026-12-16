@@ -16,6 +16,7 @@ from hostlib.common import (
     regular,
     run,
 )
+from hostlib.monitoring_env import legacy_monitoring_enabled
 
 HEALTH_CHECK_TIMEOUT = 120
 HEALTH_CHECK_INTERVAL = 5
@@ -119,12 +120,7 @@ class Bundle(BundleBase):
                 raise ValueError(f"Invalid monitoring record: {monitoring_record}")
             monitoring = mode == b"true\n"
         else:
-            # Older manual checkouts used the Grafana password as their marker.
-            environment = regular(repo / "deployment/docker/.env")
-            monitoring = environment.exists() and any(
-                line.startswith(b"GRAFANA_ADMIN_PASSWORD=")
-                for line in environment.read_bytes().splitlines()
-            )
+            monitoring = legacy_monitoring_enabled(repo / "deployment/docker/.env")
         command = "monitoring" if monitoring else "compose"
         expected = {"api", "receiver", "worker", "ticker", "nginx"}
         if command == "monitoring":

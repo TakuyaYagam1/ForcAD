@@ -35,9 +35,8 @@ def operator_keys(path):
 
 
 def show_plan(settings, vms):
-    print(
-        f"Template {settings['template_id']} | {settings['storage']} | {len(vms)} VMs"
-    )
+    count = f"{len(vms)} VM" if len(vms) == 1 else f"{len(vms)} VMs"
+    print(f"Template {settings['template_id']} | {settings['storage']} | {count}")
     for vm in vms:
         print(
             f"{vm['vmid']} {vm['name']}  {vm['clone_mode']}  {vm['cores']} vCPU  {vm['memory_mb']} MiB  {vm['disk_gb']} GiB",
@@ -56,7 +55,9 @@ def _check_runtime(config, runtime):
     previous = snapshot["proxmox"]
     if previous["enabled"]:
         previous["clone_mode"] = config["proxmox"]["clone_mode"]
-        previous["vulnbox"]["clone_mode"] = config["proxmox"]["vulnbox"]["clone_mode"]
+        current_box = config["proxmox"]["vulnbox"]
+        previous["vulnbox"]["clone_mode"] = current_box["clone_mode"]
+        previous["vulnbox"]["clone_modes"] = current_box["clone_modes"]
     if snapshot != config:
         raise ValueError(
             "settings.toml differs from the rendered runtime; check the deployment before continuing"
@@ -67,7 +68,14 @@ def execute(args):
     config = render.load_config(args.config, require_assets=False)
     vms = machines(config)
     settings = config["proxmox"]
-    if args.role:
+    if args.vmid is not None:
+        vm = next((vm for vm in vms if vm["vmid"] == args.vmid), None)
+        if vm is None:
+            raise ValueError(f"Unknown VMID {args.vmid}")
+        if args.role and vm["role"] != args.role:
+            raise ValueError(f"VMID {args.vmid} has role {vm['role']}, not {args.role}")
+        vms = [vm]
+    elif args.role:
         vms = [vm for vm in vms if vm["role"] == args.role]
     if args.action == "plan":
         if args.json:
@@ -118,12 +126,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=render.ROOT / "settings.toml")
     parser.add_argument("--runtime", type=Path, default=render.ROOT / "runtime")
-    parser.set_defaults(role=None)
+    parser.set_defaults(role=None, vmid=None)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("template", help="create or reuse the managed Debian template")
     for action in ("plan", "apply", "status", "destroy"):
         sub = commands.add_parser(action)
         sub.add_argument("--role", choices=ROLES)
+        if action in ("plan", "apply", "status"):
+            sub.add_argument("--vmid", type=int)
         if action == "plan":
             sub.add_argument("--json", action="store_true")
         if action == "destroy":

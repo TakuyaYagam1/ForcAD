@@ -66,13 +66,31 @@ def validate(settings, team_count):
         if role == "vulnbox" and isinstance(spec, dict):
             spec.setdefault("interface", "ens18")
             spec.setdefault("clone_mode", settings["clone_mode"])
-            fields.extend(("bridge", "interface", "clone_mode"))
+            spec.setdefault("clone_modes", {})
+            fields.extend(("bridge", "interface", "clone_mode", "clone_modes"))
             render.interface(spec["interface"])
             if spec["clone_mode"] not in ("full", "linked"):
                 raise ValueError("proxmox.vulnbox.clone_mode must be full or linked")
         render.exact_keys(spec, fields, f"proxmox.{role}")
         count = team_count if role == "vulnbox" else 1
         render.integer(spec[key], 100, MAX_VMID - count + 1, f"proxmox.{role}.{key}")
+        if role == "vulnbox":
+            overrides = spec["clone_modes"]
+            location = "proxmox.vulnbox.clone_modes"
+            if not isinstance(overrides, dict):
+                raise ValueError(f"{location} must be a mapping")
+            first_vmid = spec[key]
+            for vmid, mode in overrides.items():
+                if (
+                    not isinstance(vmid, str)
+                    or not re.fullmatch(r"[1-9][0-9]{0,8}", vmid)
+                    or not first_vmid <= int(vmid) < first_vmid + count
+                ):
+                    raise ValueError(
+                        f"{location}: VMIDs must be canonical IDs in the vulnbox range"
+                    )
+                if mode not in ("full", "linked"):
+                    raise ValueError(f"{location}[{vmid!r}] must be full or linked")
         render.integer(spec["cores"], 1, 128, f"proxmox.{role}.cores")
         render.integer(spec["memory_mb"], 512, 16_777_216, f"proxmox.{role}.memory_mb")
         render.integer(spec["disk_gb"], 8, 65536, f"proxmox.{role}.disk_gb")
@@ -210,7 +228,9 @@ def machines(config):
         render.interfaces(config, "forcad"),
     )
     box_interface = boxes["interface"]
+    clone_modes = boxes["clone_modes"]
     for i, team in enumerate(teams):
+        vmid = boxes["vmid_start"] + i
         address = (
             f"{team['vulnbox']}/{ipaddress.IPv4Network(team['network']).prefixlen}"
         )
@@ -223,7 +243,7 @@ def machines(config):
         )
         add(
             "vulnbox",
-            boxes["vmid_start"] + i,
+            vmid,
             name,
             [
                 _nic(
@@ -231,6 +251,7 @@ def machines(config):
                 ),
             ],
             interfaces,
+            clone_mode=clone_modes.get(str(vmid), boxes["clone_mode"]),
             kind=team["kind"],
             team=team["name"],
             mirror=f"http://{gateway}:5000" if router["registry"]["enabled"] else "",

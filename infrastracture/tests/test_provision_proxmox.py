@@ -22,6 +22,10 @@ class Node:
         self.vms = {}
         self.commands = []
         self.features = {"clone", "copy"}
+        self.storage_type = "zfspool"
+        self.volumes = set()
+        self.interrupt_before_base = False
+        self.skip_conversion = False
 
     def __call__(self, *args, **kwargs):
         self.commands.append(args)
@@ -44,6 +48,10 @@ class Node:
                         for i in (0, 40, 41, 42)
                     ]
                 )
+            if args[2].endswith("/storage/SSD-NVME/content"):
+                return json.dumps([{"volid": name} for name in self.volumes])
+            if args[2].endswith("/storage/SSD-NVME/status"):
+                return json.dumps({"type": self.storage_type})
             if args[2].endswith("/feature"):
                 feature = args[args.index("--feature") + 1]
                 return json.dumps({"hasFeature": feature in self.features})
@@ -80,6 +88,7 @@ class Node:
                         raise AssertionError("attempted to replace an attached volume")
                     storage = args[args.index("--" + key) + 1].split(":")[0]
                     cfg[key] = f"{storage}:vm-{vmid}-{suffix},size=3G"
+                    self.volumes.add(cfg[key].split(",")[0])
             if "--boot" in args:
                 cfg["boot"] = args[args.index("--boot") + 1]
         elif args[1] == "template":
@@ -90,7 +99,17 @@ class Node:
                 and cfg.get("boot") == "order=scsi0"
             ):
                 raise AssertionError("cannot convert incomplete template")
+            if cfg.get("template") and args[3:] != ("--disk", "scsi0"):
+                raise AssertionError("PVE refuses to convert a template without --disk")
             cfg["template"] = 1
+            if self.interrupt_before_base:
+                self.interrupt_before_base = False
+                raise subprocess.TimeoutExpired(args, 300)
+            if self.storage_type != "lvm" and not self.skip_conversion:
+                source = cfg["scsi0"].split(",")[0]
+                self.volumes.remove(source)
+                cfg["scsi0"] = cfg["scsi0"].replace(":vm-", ":base-")
+                self.volumes.add(cfg["scsi0"].split(",")[0])
         elif args[1] == "clone":
             vmid = int(args[3])
             if vmid in self.vms:
@@ -119,6 +138,7 @@ class ProxmoxTests(unittest.TestCase):
         root = Path(tmp.name)
         self.node = Node(root)
         config = render.load_config(ROOT / "settings.example.toml")
+        self.config = config
         self.settings = config["proxmox"]
         self.settings["enabled"] = True
         image = root / "debian.qcow2"
@@ -187,6 +207,66 @@ class ProxmoxTests(unittest.TestCase):
         self.assertTrue(self.pve.status([]))
         self.assertFalse(any(cmd[0] == "qm" for cmd in self.node.commands))
 
+    def test_interrupted_base_conversion_only_retries_the_existing_disk(self):
+        self.node.interrupt_before_base = True
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.pve.apply([], [])
+        cfg = self.node.vms[self.settings["template_id"]]
+        self.assertEqual(cfg["template"], 1)
+        self.assertFalse(self.pve.status([]))
+        self.node.commands.clear()
+        Path(self.settings["image"]).unlink()
+        self.pve.apply([], [])
+        self.assertTrue(self.pve.status([]))
+        self.assertIn(":base-", cfg["scsi0"])
+        self.assertEqual(
+            [cmd for cmd in self.node.commands if cmd[0] == "qm"],
+            [("qm", "template", str(self.settings["template_id"]), "--disk", "scsi0")],
+        )
+
+    def test_template_flag_without_base_never_permits_cloning(self):
+        self.node.skip_conversion = True
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, "scsi0"):
+                self.pve.apply(self.vms, ["ssh-ed25519 test"])
+            self.assertFalse(self.pve.status([]))
+            self.assertEqual(list(self.node.vms), [self.settings["template_id"]])
+        self.assertFalse(any(cmd[:2] == ("qm", "clone") for cmd in self.node.commands))
+
+    def test_missing_disk_after_rename_is_not_recreated(self):
+        self.node.interrupt_before_base = True
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.pve.apply([], [])
+        self.node.volumes = {
+            name.replace(":vm-", ":base-") for name in self.node.volumes
+        }
+        self.node.commands.clear()
+        with self.assertRaisesRegex(ValueError, "scsi0"):
+            self.pve.apply([], [])
+        self.assertFalse(any(cmd[0] == "qm" for cmd in self.node.commands))
+
+    def test_ready_template_rechecks_disk_ownership_and_layout(self):
+        self.pve.apply([], [])
+        cfg = self.node.vms[self.settings["template_id"]]
+        self.node.commands.clear()
+        for change in (
+            {"scsi0": "SSD-NVME:base-999-disk-0"},
+            {"scsi0": "SSD-NVME:base-9000-disk-2"},
+            {"boot": "order=ide2"},
+            {"scsi1": "SSD-NVME:vm-9000-disk-1"},
+        ):
+            with self.subTest(change=change), patch.dict(cfg, change):
+                with self.assertRaises(ValueError):
+                    self.pve.apply([], [])
+        self.assertFalse(any(cmd[0] == "qm" for cmd in self.node.commands))
+
+    def test_classic_lvm_full_clone_needs_no_base_rename(self):
+        self.node.storage_type = "lvm"
+        self.node.features = {"copy"}
+        self.pve.apply(self.vms[:1], ["ssh-ed25519 test"])
+        self.assertTrue(self.pve.status(self.vms[:1]))
+        self.assertEqual(self.configured, ["router"])
+
     def test_only_stopped_owned_partial_template_can_resume_or_be_removed(self):
         cfg = self.interrupt_template("--scsi0")
         for change in (
@@ -233,6 +313,31 @@ class ProxmoxTests(unittest.TestCase):
         self.pve.apply([box], ["ssh-ed25519 test"])
         self.assertTrue(self.pve.status([box]))
         self.assertEqual(self.configured, ["vulnbox"])
+
+    def test_retry_one_failed_box_and_reapply_mixed_batch(self):
+        boxes = self.vms[3:]
+        failed_id = boxes[1]["vmid"]
+
+        def fail_one(*args, **kwargs):
+            if args[:2] == ("qm", "clone") and args[3] == str(failed_id):
+                raise subprocess.CalledProcessError(1, args)
+            return self.node(*args, **kwargs)
+
+        with patch.object(self.pve, "run", side_effect=fail_one):
+            with self.assertRaises(RuntimeError):
+                self.pve.apply(boxes, ["ssh-ed25519 test"])
+        self.settings["vulnbox"]["clone_modes"] = {str(failed_id): "full"}
+        updated = machines(self.config)[3:]
+        self.node.commands.clear()
+        self.pve.apply(
+            [vm for vm in updated if vm["vmid"] == failed_id], ["ssh-ed25519 test"]
+        )
+        self.pve.apply(updated, ["ssh-ed25519 test"])
+        (clone,) = [cmd for cmd in self.node.commands if cmd[:2] == ("qm", "clone")]
+        self.assertEqual(clone[3], str(failed_id))
+        self.assertEqual(clone[clone.index("--full") + 1], "1")
+        self.assertEqual(len(self.configured), len(boxes))
+        self.assertTrue(self.pve.status(updated))
 
     def test_existing_guest_at_reserved_id_is_never_replaced(self):
         box = self.vms[3]

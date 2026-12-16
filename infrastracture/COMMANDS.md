@@ -111,6 +111,11 @@ Re-run the same command with the **same inputs** after interruption. For a
 stopped, managed template the provisioner checks the attached disks and
 continues from the last completed step. It refuses unexpected disks, locks,
 unknown VMIDs or changed ownership. Do not delete receipts or edit descriptions.
+If Proxmox marked the VM as a template before converting `scsi0`, a retry
+finishes just that disk. The configured volume must still exist in storage.
+If the volume was renamed but the configuration was not updated, stop and
+inspect the storage and VM configuration instead of importing another disk.
+Classic LVM keeps the original volume name and supports full copies only.
 
 Before cloning any guests, provisioning checks whether the template supports
 all requested clone modes. If linked clones are unavailable, switch the affected
@@ -118,6 +123,25 @@ uncreated guests to `full` in `settings.toml` and retry without regenerating
 the runtime or WireGuard keys. Existing guests keep their original clone mode;
 a changed mode for an existing guest is rejected. Removal can also release a
 reservation that never created a VM, without running `qm destroy` for it.
+
+If only one team VM failed before creation, keep the fleet defaults and add
+its VMID to `settings.toml` on the node and in the workstation configuration:
+
+```toml
+[proxmox.vulnbox.clone_modes]
+"411" = "full"
+```
+
+```sh
+make provision-plan VMID=411
+make deploy-vulnboxes VMID=411
+make provision-status VMID=411
+```
+
+`plan`, `apply` and `status` also accept `--vmid 411` directly via
+`python3 -m provisioning`. A role filter must match the selected guest.
+Keep the override for subsequent full runs. This does not convert an existing
+VM. `destroy` does not accept a VMID filter.
 
 Completed VMs are not reinstalled and stopped guests are not silently replaced.
 Check `cloud-init status --long` and
@@ -318,7 +342,10 @@ including file overshoot. Startup requires about 377 GiB / 405 GB for a new
 ring, including 512 MiB for exports and a 10 GiB reserve. On restart, the
 initial space check counts reclaimable blocks from expired segments and
 keeps the newest 96 files. If that still falls short, nothing is deleted.
-After rotation the service checks actual free space again before starting.
+Exports and restart cleanup use the same lock, so cleanup waits for an active
+export to close its readers. After rotation the service checks actual free
+space again. If it still falls short, capture stays stopped; expired files
+already removed are not restored.
 
 Export one TCP/UDP 5-tuple using inclusive UTC epoch milliseconds (six hours maximum):
 
@@ -363,6 +390,9 @@ resources. The live address and gateway must match settings; installation does
 not restart networking. Fresh `[env] monitoring = true` starts Prometheus and
 Grafana and requires them in the live check. Router metrics settings select
 scrape targets independently; they do not enable the monitoring stack.
+The installed `.forcad-monitoring` record takes precedence. Only older
+checkouts without this record infer the mode from a nonempty
+`GRAFANA_ADMIN_PASSWORD` in `deployment/docker/.env`.
 
 The monitoring add-on preserves passwords and does not restart game services.
 It requires a compatible managed checkout and does not migrate the game schema

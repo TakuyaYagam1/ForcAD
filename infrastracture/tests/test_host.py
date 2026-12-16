@@ -415,31 +415,95 @@ class HostTests(unittest.TestCase):
                     self.assertEqual(wait.call_args.args[2], expected_command)
                     self.assertEqual(wait.call_args.args[3], expected_services)
 
-    def test_forcad_live_check_preserves_legacy_mode_detection(self):
+    def test_forcad_live_check_parses_legacy_monitoring_values(self):
         bundle = self.make("forcad")
         repo = self.work / "legacy-forcad"
         repo.mkdir()
         environment = repo / "deployment/docker/.env"
         environment.parent.mkdir(parents=True)
         cases = (
-            (b"GRAFANA_ADMIN_PASSWORD=legacy\n", False, False, "monitoring"),
-            (None, True, True, "compose"),
+            ("plain value", b"GRAFANA_ADMIN_PASSWORD=legacy\n", "monitoring"),
+            (
+                "export and whitespace",
+                b" export GRAFANA_ADMIN_PASSWORD \t = \t legacy \n",
+                "monitoring",
+            ),
+            (
+                "quoted value",
+                b'GRAFANA_ADMIN_PASSWORD="legacy"\n',
+                "monitoring",
+            ),
+            (
+                "quoted value with comment",
+                b'GRAFANA_ADMIN_PASSWORD="legacy" # retained\n',
+                "monitoring",
+            ),
+            ("empty", b"GRAFANA_ADMIN_PASSWORD=\n", "compose"),
+            ("quoted empty", b'GRAFANA_ADMIN_PASSWORD=""\n', "compose"),
+            ("single-quoted empty", b"GRAFANA_ADMIN_PASSWORD=''\n", "compose"),
+            (
+                "comment-only value",
+                b"GRAFANA_ADMIN_PASSWORD= # disabled\n",
+                "compose",
+            ),
+            (
+                "comment-only value without whitespace",
+                b"GRAFANA_ADMIN_PASSWORD=# disabled\n",
+                "compose",
+            ),
+            (
+                "comment line",
+                b"# GRAFANA_ADMIN_PASSWORD=legacy\n",
+                "compose",
+            ),
+            ("malformed assignment", b"GRAFANA_ADMIN_PASSWORD\n", "compose"),
+            (
+                "duplicate assignments",
+                b"GRAFANA_ADMIN_PASSWORD=first\nGRAFANA_ADMIN_PASSWORD=second\n",
+                "compose",
+            ),
+            ("missing file", None, "compose"),
         )
 
-        for contents, network_metrics, game_metrics, expected_command in cases:
-            with self.subTest(
-                contents=contents,
-                network_metrics=network_metrics,
-                game_metrics=game_metrics,
-            ):
+        for case, contents, expected_command in cases:
+            with self.subTest(case=case):
                 if contents is None:
                     environment.unlink(missing_ok=True)
                 else:
                     environment.write_bytes(contents)
                 bundle.options = {
                     "repo": str(repo),
-                    "network_metrics": network_metrics,
-                    "game_metrics": game_metrics,
+                    "network_metrics": True,
+                    "game_metrics": False,
+                }
+                with (
+                    patch.object(forcad_host, "run"),
+                    patch.object(bundle, "wait_for_containers") as wait,
+                    patch.object(bundle, "http"),
+                ):
+                    bundle.test_live_role()
+
+                self.assertEqual(wait.call_args.args[2], expected_command)
+
+    def test_forcad_live_check_prefers_explicit_monitoring_record(self):
+        bundle = self.make("forcad")
+        repo = self.work / "marked-forcad"
+        repo.mkdir()
+        environment = repo / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        cases = (
+            (b"false\n", b"GRAFANA_ADMIN_PASSWORD=legacy\n", "compose"),
+            (b"true\n", b"# GRAFANA_ADMIN_PASSWORD=legacy\n", "monitoring"),
+        )
+
+        for marker, contents, expected_command in cases:
+            with self.subTest(marker=marker, contents=contents):
+                (repo / ".forcad-monitoring").write_bytes(marker)
+                environment.write_bytes(contents)
+                bundle.options = {
+                    "repo": str(repo),
+                    "network_metrics": False,
+                    "game_metrics": False,
                 }
                 with (
                     patch.object(forcad_host, "run"),

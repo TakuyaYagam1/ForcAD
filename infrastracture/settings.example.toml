@@ -218,3 +218,7 @@ cores = 4
 memory_mb = 8192
 disk_gb = 50
 bridge = "vmbr42"
+
+# Optional: override only an uncreated team VM or NPC, not the entire batch.
+# [proxmox.vulnbox.clone_modes]
+# "411" = "full"

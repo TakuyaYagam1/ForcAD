@@ -111,6 +111,12 @@ class Proxmox:
             raise ValueError(
                 f"VMID {vmid}: occupied or on another node; ownership not established"
             )
+        if vm["role"] == "template" and row["status"] != "stopped":
+            raise ValueError(f"VMID {vmid}: template must be stopped")
+        return self._config_phase(vm, record)
+
+    def _config_phase(self, vm, record):
+        vmid = vm["vmid"]
         cfg = self._get(f"/nodes/{self.node}/qemu/{vmid}/config")
         if (
             cfg.get("description", "").strip() != record["marker"]
@@ -122,11 +128,25 @@ class Proxmox:
         if cfg.get("lock"):
             raise ValueError(f"VMID {vmid}: locked by Proxmox")
         if vm["role"] == "template":
-            if row["status"] != "stopped":
-                raise ValueError(f"VMID {vmid}: template must be stopped")
-            if cfg.get("template"):
+            phase = template_phase(self.settings, cfg, record["phase"])
+            if "scsi0" not in cfg:
+                return phase
+            storage = f"/nodes/{self.node}/storage/{self.settings['storage']}"
+            disk = cfg["scsi0"].partition(",")[0].removeprefix("file=")
+            volumes = self._get(
+                f"{storage}/content", "--content", "images", "--vmid", str(vmid)
+            )
+            if not any(item["volid"] == disk for item in volumes):
+                raise ValueError(
+                    f"VMID {vmid}: scsi0 volume missing from storage; inspect before retrying"
+                )
+            # Classic LVM supports full copies only and never renames vm-* to base-*.
+            if (
+                phase == "convert-disk"
+                and self._get(f"{storage}/status")["type"] == "lvm"
+            ):
                 return "ready"
-            return template_phase(self.settings, cfg, record["phase"])
+            return phase
         if cfg.get("template"):
             raise ValueError(f"VMID {vmid}: unexpected template instead of a guest")
         return record["phase"]
@@ -356,6 +376,11 @@ class Proxmox:
                 phase=phase,
                 checkpoint=lambda step: self._phase(self.template, record, step),
             )
+            if self._config_phase(self.template, record) != "ready":
+                raise ValueError(
+                    f"Template {self.template['vmid']}: scsi0 conversion incomplete; "
+                    "check storage before cloning"
+                )
         if record["phase"] != "ready":
             self._phase(self.template, record, "ready")
         self._check_clone_modes(vms, inventory)

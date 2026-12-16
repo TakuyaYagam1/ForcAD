@@ -38,7 +38,7 @@ class MonitoringAddons(unittest.TestCase):
         self.assertEqual(bundle.preflight_uninstall(force=True)['installed'], True)
 
     def test_new_secrets_only_when_missing_and_no_target_clobber(self):
-        from forcad.monitoring import credentials
+        from hostlib.monitoring_env import credentials
 
         original = b'# operator settings\nGRAFANA_ADMIN_PASSWORD="keep"\nFOO=unchanged\n'
         updated = credentials(original)
@@ -47,6 +47,37 @@ class MonitoringAddons(unittest.TestCase):
         self.assertEqual(credentials(updated), updated)
         with self.assertRaises(ValueError):
             credentials(original + b'GRAFANA_ADMIN_PASSWORD="other"\n')
+
+    def test_credentials_reject_empty_and_comment_only_values(self):
+        from hostlib.monitoring_env import credentials
+
+        checker_password = b"GRAFANA_CHECKER_DB_PASSWORD=" + b"a" * 32 + b"\n"
+        invalid_values = (
+            b"",
+            b" ",
+            b'""',
+            b"''",
+            b'# configured later',
+            b'"" # configured later',
+        )
+
+        for value in invalid_values:
+            with self.subTest(value=value):
+                environment = (
+                    b"GRAFANA_ADMIN_PASSWORD=" + value + b"\n" + checker_password
+                )
+                with self.assertRaisesRegex(ValueError, "GRAFANA_ADMIN_PASSWORD"):
+                    credentials(environment, create=False)
+
+    def test_credentials_accept_export_whitespace_and_quoted_nonempty_values(self):
+        from hostlib.monitoring_env import credentials
+
+        environment = (
+            b' export GRAFANA_ADMIN_PASSWORD \t = \t "kept" # operator note\n'
+            b"export GRAFANA_CHECKER_DB_PASSWORD = " + b"a" * 32 + b"\n"
+        )
+
+        self.assertEqual(credentials(environment, create=False), environment)
 
     def test_managed_install_rejects_wrong_inventory_before_any_write(self):
         from forcad.monitoring import prepare

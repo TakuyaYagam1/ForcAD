@@ -109,8 +109,10 @@ def template_phase(settings, config, recorded):
     """Recover a lost qm reply without replacing a disk or adopting extra devices."""
     vmid = settings["template_id"]
     phases = ("reserved", "created", "imported", "bootable")
-    unexpected = f"VMID {vmid}: unexpected partial template configuration"
-    if recorded not in phases:
+    marked = bool(config.get("template"))
+    base_disk = False
+    unexpected = f"VMID {vmid}: unexpected template configuration"
+    if recorded not in phases and not (marked and recorded == "ready"):
         raise ValueError(unexpected)
     for device, value in config.items():
         if not re.fullmatch(
@@ -121,9 +123,15 @@ def template_phase(settings, config, recorded):
             raise ValueError(unexpected)
         volume = value.partition(",")[0].removeprefix("file=")
         storage, _, path = volume.partition(":")
-        suffix = r"disk-\d+" if device == "scsi0" else "cloudinit"
+        if device == "scsi0":
+            base_disk = Path(path).name.startswith("base-")
+            if base_disk and not marked:
+                raise ValueError(unexpected)
+            name = rf"{'base' if base_disk else 'vm'}-{vmid}-disk-\d+"
+        else:
+            name = f"vm-{vmid}-cloudinit"
         if storage != settings["storage"] or not re.fullmatch(
-            rf"(?:{vmid}/)?vm-{vmid}-{suffix}(?:\.(?:qcow2|raw|vmdk))?", path
+            rf"(?:{vmid}/)?{name}(?:\.(?:qcow2|raw|vmdk))?", path
         ):
             raise ValueError(unexpected)
     if "ide2" in config:
@@ -134,6 +142,11 @@ def template_phase(settings, config, recorded):
         actual = "imported"
     else:
         actual = "created"
+    # qm records the template flag before converting the attached disks.
+    if marked:
+        if actual != "bootable":
+            raise ValueError(unexpected)
+        return "ready" if base_disk else "convert-disk"
     if phases.index(actual) < phases.index(recorded):
         raise ValueError(unexpected)
     return actual
@@ -224,6 +237,9 @@ def create_template(
 ) -> None:
     """Resume at the last verified Proxmox operation, never reimport an attached disk."""
     vmid = str(settings["template_id"])
+    if phase == "convert-disk":
+        run("qm", "template", vmid, "--disk", "scsi0", timeout=300)
+        return
     if phase in ("reserved", "created"):
         _import_disk(settings, description, run, phase, checkpoint)
         if checkpoint:

@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -460,6 +461,20 @@ def _private_directory(path):
     return path
 
 
+@contextmanager
+def _capture_lock(directory):
+    exports = _private_directory(Path(directory) / "exports")
+    lock_path = exports / ".extract.lock"
+    lock_path.touch(mode=0o600, exist_ok=True)
+    lock_path.chmod(0o600)
+    with lock_path.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
 def _capture_file_records(directory):
     directory = Path(directory)
     if not directory.exists() or directory.is_symlink():
@@ -530,9 +545,13 @@ def _remove_capture_candidates(candidates):
 
 def prune_capture_files(directory, keep=MAX_CAPTURE_FILES - RING_CAPTURE_FILES):
     """Keep restart leftovers below the global ring-buffer file budget."""
-    records = _capture_file_records(directory)
-    candidates = _capture_prune_candidates(records, keep)
-    return _remove_capture_candidates(candidates)
+    directory = Path(directory)
+    if directory.is_symlink() or not directory.is_dir():
+        return 0
+    with _capture_lock(directory):
+        records = _capture_file_records(directory)
+        candidates = _capture_prune_candidates(records, keep)
+        return _remove_capture_candidates(candidates)
 
 
 def _capture_timestamp(path):
@@ -664,6 +683,112 @@ def _stop_process(process):
             process.wait()
 
 
+def _write_flow_export(
+    capture_directory, files, expression, name, mergecap, tshark
+):
+    if len(files) > MAX_CAPTURE_FILES:
+        raise ValueError("Observer: selected capture segments exceed the bounded source limit")
+    if not Path(mergecap).is_file() or not Path(tshark).is_file():
+        raise OSError("Flow export tools are unavailable")
+    if shutil.disk_usage(capture_directory).free < MAX_EXPORT_FILE_BYTES + CAPTURE_RESERVE_BYTES:
+        raise ValueError(
+            "Observer: insufficient free space for this export and 10 GiB filesystem reserve"
+        )
+
+    exports = capture_directory / "exports"
+    for partial in exports.glob(".partial-*.pcap"):
+        try:
+            if stat.S_ISREG(partial.lstat().st_mode):
+                partial.unlink()
+        except FileNotFoundError:
+            pass
+    existing = _managed_exports(exports)
+    final_path = exports / f"flow-{name}.pcap"
+    if final_path.exists() or final_path.is_symlink():
+        raise ValueError("Observer: flow export name already exists")
+    if len(existing) >= MAX_EXPORT_FILES:
+        raise ValueError("Observer: flow export retention limit reached")
+    used = sum(path.stat().st_size for path in existing)
+    if used + MAX_EXPORT_FILE_BYTES > MAX_EXPORT_BYTES:
+        raise ValueError("Observer: flow export storage limit reached")
+    descriptor, partial_name = tempfile.mkstemp(
+        prefix=".partial-", suffix=".pcap", dir=exports
+    )
+    partial_path = Path(partial_name)
+    merge = None
+    tshark_process = None
+    output = None
+    try:
+        merge = subprocess.Popen(
+            [mergecap, "-w", "-", *(str(path) for path in files)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        if merge.stdout is None:
+            raise OSError("Capture merge could not be started")
+        output = os.fdopen(descriptor, "wb", buffering=0)
+        descriptor = None
+        tshark_process = subprocess.Popen(
+            [
+                tshark,
+                "-n",
+                "-M",
+                str(MAX_DISSECTION_PACKETS),
+                "-r",
+                "-",
+                "-Y",
+                expression,
+                "-F",
+                "pcap",
+                "-w",
+                "-",
+            ],
+            stdin=merge.stdout,
+            stdout=output,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            cwd="/",
+            env={
+                "HOME": "/nonexistent",
+                "LC_ALL": "C",
+                "PATH": "/usr/bin:/bin",
+                "TZ": "UTC",
+            },
+            preexec_fn=_export_child_setup,
+        )
+        merge.stdout.close()
+        tshark_status = tshark_process.wait()
+        merge_status = merge.wait()
+        output.close()
+        output = None
+        size = partial_path.stat().st_size
+        if tshark_status != 0 or merge_status != 0:
+            if size >= MAX_EXPORT_FILE_BYTES:
+                raise ValueError("Observer: flow export reached its 64 MiB file limit")
+            raise OSError("Flow export failed")
+        if size <= 24:
+            raise ValueError("Observer: no packets matched the requested flow and time range")
+        if size > MAX_EXPORT_FILE_BYTES:
+            raise ValueError("Observer: flow export exceeded its per-file storage limit")
+        os.chmod(partial_path, 0o600)
+        partial_path.replace(final_path)
+    except BaseException:
+        if tshark_process is not None:
+            _stop_process(tshark_process)
+        if merge is not None:
+            if merge.stdout is not None:
+                merge.stdout.close()
+            _stop_process(merge)
+        if output is not None:
+            output.close()
+        elif descriptor is not None:
+            os.close(descriptor)
+        partial_path.unlink(missing_ok=True)
+        raise
+    return final_path
+
+
 def extract_flow(
     capture_directory,
     protocol,
@@ -694,117 +819,14 @@ def extract_flow(
         or stat.S_IMODE(directory_info.st_mode) & 0o077
     ):
         raise ValueError("Observer: capture storage directory is not private")
-    files = select_capture_files(capture_directory, from_ms, to_ms)
-    if not files:
-        raise ValueError("Observer: no retained capture segments overlap this time range")
-    if len(files) > MAX_CAPTURE_FILES:
-        raise ValueError("Observer: selected capture segments exceed the bounded source limit")
-    if not Path(mergecap).is_file() or not Path(tshark).is_file():
-        raise OSError("Flow export tools are unavailable")
-    if shutil.disk_usage(capture_directory).free < MAX_EXPORT_FILE_BYTES + CAPTURE_RESERVE_BYTES:
-        raise ValueError(
-            "Observer: insufficient free space for this export and 10 GiB filesystem reserve"
-        )
 
-    exports = _private_directory(capture_directory / "exports")
-    lock_path = exports / ".extract.lock"
-    lock_path.touch(mode=0o600, exist_ok=True)
-    lock_path.chmod(0o600)
-    with lock_path.open("rb") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        for partial in exports.glob(".partial-*.pcap"):
-            try:
-                if stat.S_ISREG(partial.lstat().st_mode):
-                    partial.unlink()
-            except FileNotFoundError:
-                pass
-        existing = _managed_exports(exports)
-        final_path = exports / f"flow-{name}.pcap"
-        if final_path.exists() or final_path.is_symlink():
-            raise ValueError("Observer: flow export name already exists")
-        if len(existing) >= MAX_EXPORT_FILES:
-            raise ValueError("Observer: flow export retention limit reached")
-        used = sum(path.stat().st_size for path in existing)
-        if used + MAX_EXPORT_FILE_BYTES > MAX_EXPORT_BYTES:
-            raise ValueError("Observer: flow export storage limit reached")
-        descriptor, partial_name = tempfile.mkstemp(
-            prefix=".partial-", suffix=".pcap", dir=exports
+    with _capture_lock(capture_directory):
+        files = select_capture_files(capture_directory, from_ms, to_ms)
+        if not files:
+            raise ValueError("Observer: no retained capture segments overlap this time range")
+        return _write_flow_export(
+            capture_directory, files, expression, name, mergecap, tshark
         )
-        partial_path = Path(partial_name)
-        merge = None
-        tshark_process = None
-        output = None
-        try:
-            merge = subprocess.Popen(
-                [mergecap, "-w", "-", *(str(path) for path in files)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                close_fds=True,
-            )
-            if merge.stdout is None:
-                raise OSError("Capture merge could not be started")
-            output = os.fdopen(descriptor, "wb", buffering=0)
-            descriptor = None
-            tshark_process = subprocess.Popen(
-                [
-                    tshark,
-                    "-n",
-                    "-M",
-                    str(MAX_DISSECTION_PACKETS),
-                    "-r",
-                    "-",
-                    "-Y",
-                    expression,
-                    "-F",
-                    "pcap",
-                    "-w",
-                    "-",
-                ],
-                stdin=merge.stdout,
-                stdout=output,
-                stderr=subprocess.DEVNULL,
-                close_fds=True,
-                cwd="/",
-                env={
-                    "HOME": "/nonexistent",
-                    "LC_ALL": "C",
-                    "PATH": "/usr/bin:/bin",
-                    "TZ": "UTC",
-                },
-                preexec_fn=_export_child_setup,
-            )
-            merge.stdout.close()
-            tshark_status = tshark_process.wait()
-            merge_status = merge.wait()
-            output.close()
-            output = None
-            size = partial_path.stat().st_size
-            if tshark_status != 0 or merge_status != 0:
-                if size >= MAX_EXPORT_FILE_BYTES:
-                    raise ValueError("Observer: flow export reached its 64 MiB file limit")
-                raise OSError("Flow export failed")
-            if size <= 24:
-                raise ValueError(
-                    "Observer: no packets matched the requested flow and time range"
-                )
-            if size > MAX_EXPORT_FILE_BYTES:
-                raise ValueError("Observer: flow export exceeded its per-file storage limit")
-            os.chmod(partial_path, 0o600)
-            partial_path.replace(final_path)
-        except BaseException:
-            if tshark_process is not None:
-                _stop_process(tshark_process)
-            if merge is not None:
-                if merge.stdout is not None:
-                    merge.stdout.close()
-                _stop_process(merge)
-            if output is not None:
-                output.close()
-            elif descriptor is not None:
-                os.close(descriptor)
-            partial_path.unlink(missing_ok=True)
-            raise
-    return final_path
 
 
 def parse_drop_summary(lines):
@@ -931,45 +953,46 @@ def pcap_capture(inventory_path, directory):
     capture_filter = build_capture_filter(teams)
     directory = _private_directory(directory)
     keep = MAX_CAPTURE_FILES - RING_CAPTURE_FILES
-    records = _capture_file_records(directory)
-    candidates = _capture_prune_candidates(records, keep)
-    _capture_preflight(directory, candidates)
-    if candidates:
-        _remove_capture_candidates(candidates)
+    with _capture_lock(directory):
         records = _capture_file_records(directory)
-        if len(records) > keep:
-            raise ValueError(
-                "Observer: capture cleanup left more files than the retention limit"
-            )
-        _capture_preflight(directory)
-    used_prefixes = {path.name.split("_", 2)[1] for path, _ in records}
-    run_id = time.time_ns()
-    while str(run_id) in used_prefixes:
-        run_id += 1
-    output = directory / f"capture_{run_id}.pcap"
-    command = [
-        "/usr/bin/dumpcap",
-        "-i",
-        "wg-attack",
-        "-p",
-        "-B",
-        "8",
-        "-s",
-        str(CAPTURE_SNAPLEN),
-        "-f",
-        capture_filter,
-        "-F",
-        "pcap",
-        "-w",
-        str(output),
-        "-b",
-        f"interval:{CAPTURE_INTERVAL_SECONDS}",
-        "-b",
-        f"filesize:{CAPTURE_FILE_KB}",
-        "-b",
-        f"files:{RING_CAPTURE_FILES}",
-        "-q",
-    ]
+        candidates = _capture_prune_candidates(records, keep)
+        _capture_preflight(directory, candidates)
+        if candidates:
+            _remove_capture_candidates(candidates)
+            records = _capture_file_records(directory)
+            if len(records) > keep:
+                raise ValueError(
+                    "Observer: capture cleanup left more files than the retention limit"
+                )
+            _capture_preflight(directory)
+        used_prefixes = {path.name.split("_", 2)[1] for path, _ in records}
+        run_id = time.time_ns()
+        while str(run_id) in used_prefixes:
+            run_id += 1
+        output = directory / f"capture_{run_id}.pcap"
+        command = [
+            "/usr/bin/dumpcap",
+            "-i",
+            "wg-attack",
+            "-p",
+            "-B",
+            "8",
+            "-s",
+            str(CAPTURE_SNAPLEN),
+            "-f",
+            capture_filter,
+            "-F",
+            "pcap",
+            "-w",
+            str(output),
+            "-b",
+            f"interval:{CAPTURE_INTERVAL_SECONDS}",
+            "-b",
+            f"filesize:{CAPTURE_FILE_KB}",
+            "-b",
+            f"files:{RING_CAPTURE_FILES}",
+            "-q",
+        ]
     os.execv(command[0], command)
 
 

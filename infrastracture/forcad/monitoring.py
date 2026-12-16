@@ -4,32 +4,15 @@ import fcntl
 import hashlib
 import json
 import os
-import re
-import secrets
 import subprocess
 import sys
 from pathlib import Path
 
 from hostlib.common import dump_yaml, merge_targets, read_yaml, regular
+from hostlib.monitoring_env import credentials
 
 DASHBOARDS = ('forcad', 'traffic', 'ddos', 'relay')
 ASSETS = tuple(f'grafana/dashboards/{name}.json' for name in DASHBOARDS) + ('rules/game.yml',)
-
-
-def credentials(original: bytes, *, create=True) -> bytes:
-    additions = []
-    for key in (b"GRAFANA_ADMIN_PASSWORD", b"GRAFANA_CHECKER_DB_PASSWORD"):
-        values = re.findall(rb"(?m)^[ \t]*(?:export[ \t]+)?" + key + rb"[ \t]*=[ \t]*([^\r\n]*)", original)
-        if not values and create:
-            additions.append(key + b'="' + secrets.token_hex(32).encode() + b'"\n')
-            continue
-        if len(values) != 1 or values[0].strip() in (b"", b'""', b"''"):
-            raise ValueError(f"Missing, empty or duplicate {key.decode()} in deployment/docker/.env")
-        if key == b"GRAFANA_CHECKER_DB_PASSWORD" and not re.fullmatch(rb"([\"']?)[0-9a-f]{32,}\1", values[0].strip()):
-            raise ValueError("GRAFANA_CHECKER_DB_PASSWORD must be a literal lowercase hex secret (32+ characters)")
-    if not additions:
-        return original
-    return original + (b"\n" if original and not original.endswith(b"\n") else b"") + b"".join(additions)
 
 
 def check_asset(project, relative, content, expected_hash):

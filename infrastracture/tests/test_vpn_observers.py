@@ -246,6 +246,16 @@ class VpnObserverDataTests(unittest.TestCase):
         ):
             yield disk_usage, execv
 
+    def _assert_capture_lock_held(self, directory):
+        with self.assertRaises(BlockingIOError):
+            self._assert_capture_lock_available(directory)
+
+    def _assert_capture_lock_available(self, directory):
+        import fcntl
+
+        with (Path(directory) / "exports" / ".extract.lock").open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def test_capture_filter_is_exact_bidirectional_inventory_pairing(self):
         from vpn.vpnlib.observers import build_capture_filter
 
@@ -305,6 +315,80 @@ class VpnObserverDataTests(unittest.TestCase):
         self.assertIn("files:96", command)
         self.assertIn("262144", command)
         self.assertEqual(command[command.index("-F") + 1], "pcap")
+
+    def test_capture_restart_excludes_readers_and_releases_lock(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import vpn.vpnlib.observers as observers
+
+        required = self._capture_required(2)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inventory, captures, _ = self._capture_ring(root)
+            list_records = observers._capture_file_records
+            remove_candidates = observers._remove_capture_candidates
+
+            def locked_records(path):
+                self._assert_capture_lock_held(root)
+                return list_records(path)
+
+            def locked_remove(candidates):
+                self._assert_capture_lock_held(root)
+                return remove_candidates(candidates)
+
+            def enough_space(_):
+                self._assert_capture_lock_held(root)
+                return SimpleNamespace(free=required)
+
+            def fail_space_check(_):
+                self._assert_capture_lock_held(root)
+                raise OSError("space check failed")
+
+            def execv(_executable, _command):
+                self._assert_capture_lock_available(root)
+
+            with (
+                patch.multiple(
+                    observers,
+                    RING_CAPTURE_FILES=2,
+                    MAX_CAPTURE_FILES=4,
+                    CAPTURE_FILE_LIMIT_BYTES=1024,
+                    CAPTURE_RESERVE_BYTES=128 * 1024,
+                    MAX_EXPORT_BYTES=64 * 1024,
+                ),
+                patch(
+                    "vpn.vpnlib.observers._capture_file_records",
+                    side_effect=locked_records,
+                ),
+                patch(
+                    "vpn.vpnlib.observers._remove_capture_candidates",
+                    side_effect=locked_remove,
+                ),
+                patch(
+                    "vpn.vpnlib.observers.shutil.disk_usage",
+                    side_effect=enough_space,
+                ) as disk_usage,
+                patch(
+                    "vpn.vpnlib.observers.os.execv", side_effect=execv
+                ) as execv_mock,
+            ):
+                observers.pcap_capture(inventory, root)
+
+                self.assertEqual(disk_usage.call_count, 2)
+                self.assertEqual(execv_mock.call_count, 1)
+                self.assertEqual(
+                    [capture.exists() for capture in captures],
+                    [False, False, True, True],
+                )
+                self._assert_capture_lock_available(root)
+
+                disk_usage.side_effect = fail_space_check
+                with self.assertRaisesRegex(OSError, "space check failed"):
+                    observers.pcap_capture(inventory, root)
+                self.assertEqual(execv_mock.call_count, 1)
+                self._assert_capture_lock_available(root)
 
     def test_wireguard_snapshot_uses_exact_authenticated_inventory_and_venue_cidrs(self):
         from vpn.vpnlib.observers import parse_venue_cidrs, parse_wireguard_snapshot
@@ -695,6 +779,90 @@ class VpnObserverDataTests(unittest.TestCase):
                 self.assertTrue(external_link.exists())
                 self.assertTrue(retained.exists())
                 execv.assert_not_called()
+
+    def test_flow_export_locks_selection_and_reader_teardown_on_failure(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import vpn.vpnlib.observers as observers
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            capture = root / "capture_1_00001_20261122000000.pcap"
+            capture.write_bytes(b"capture")
+            mergecap = root / "mergecap"
+            tshark = root / "tshark"
+            mergecap.touch()
+            tshark.touch()
+            select_files = observers.select_capture_files
+            processes = []
+
+            class FakeStream:
+                def close(_self):
+                    self._assert_capture_lock_held(root)
+
+            class FakeProcess:
+                def __init__(_self, command, **kwargs):
+                    self._assert_capture_lock_held(root)
+                    _self.command = command
+                    _self.wait_count = 0
+                    _self.returncode = None
+                    _self.stdout = FakeStream() if command[0] == str(mergecap) else None
+                    processes.append(_self)
+                    if command[0] == str(tshark):
+                        kwargs["stdout"].write(b"p" * 25)
+
+                def wait(_self, *args, **kwargs):
+                    self._assert_capture_lock_held(root)
+                    _self.wait_count += 1
+                    if _self.command[0] == str(tshark) and _self.wait_count == 1:
+                        raise OSError("reader failed")
+                    return 0
+
+                def poll(_self):
+                    self._assert_capture_lock_held(root)
+                    return None
+
+                def terminate(_self):
+                    self._assert_capture_lock_held(root)
+
+                def kill(_self):
+                    self._assert_capture_lock_held(root)
+
+            def locked_selection(*args):
+                self._assert_capture_lock_held(root)
+                return select_files(*args)
+
+            with (
+                patch(
+                    "vpn.vpnlib.observers.select_capture_files",
+                    side_effect=locked_selection,
+                ),
+                patch(
+                    "vpn.vpnlib.observers.subprocess.Popen", side_effect=FakeProcess
+                ),
+                patch(
+                    "vpn.vpnlib.observers.shutil.disk_usage",
+                    return_value=SimpleNamespace(free=11 * 1024**3),
+                ),
+            ):
+                with self.assertRaisesRegex(OSError, "reader failed"):
+                    observers.extract_flow(
+                        root,
+                        "udp",
+                        "10.30.0.2",
+                        49152,
+                        "10.20.0.2",
+                        53,
+                        1795310000123,
+                        1795310000999,
+                        "failed",
+                        mergecap=str(mergecap),
+                        tshark=str(tshark),
+                    )
+
+            self.assertEqual(len(processes), 2)
+            self._assert_capture_lock_available(root)
 
     def test_empty_flow_result_is_not_published(self):
         import io

@@ -11,7 +11,7 @@ from helpers import ROOT
 
 import render
 from provisioning import __main__ as cli
-from provisioning.inventory import machines
+from provisioning.inventory import machines, validate
 
 
 class InventoryTests(unittest.TestCase):
@@ -104,6 +104,35 @@ class InventoryTests(unittest.TestCase):
                     self.assertEqual(box["clone_mode"], mode)
                     self.assertIn("iface ens18 inet static", box["interfaces"])
 
+    def test_vulnbox_clone_modes_override_selected_vms_only(self):
+        config = self.load(
+            self.enabled
+            + '\n[proxmox.vulnbox.clone_modes]\n"410" = "full"\n"412" = "full"\n'
+        )
+        vms = machines(config)
+
+        self.assertEqual(
+            [vm["clone_mode"] for vm in vms],
+            ["full", "full", "full", "full", "linked", "full"],
+        )
+        self.assertEqual(vms[-1]["kind"], "npc")
+
+    def test_clone_mode_overrides_reject_invalid_ids_and_modes(self):
+        invalid = (
+            {"0410": "full"},
+            {"413": "full"},
+            {410: "full"},
+            {"410": 1},
+            {"410": "snapshot"},
+            [],
+        )
+        for clone_modes in invalid:
+            with self.subTest(clone_modes=clone_modes):
+                config = self.load(self.enabled)
+                config["proxmox"]["vulnbox"]["clone_modes"] = clone_modes
+                with self.assertRaisesRegex(ValueError, "clone_modes"):
+                    validate(config["proxmox"], len(render.teams(config)))
+
     def test_plan_from_settings_needs_no_node_access_or_credentials(self):
         with tempfile.TemporaryDirectory() as work:
             config = Path(work) / "settings.toml"
@@ -137,6 +166,96 @@ class InventoryTests(unittest.TestCase):
             self.assertIn("requires --confirm", refusal.stderr)
             self.assertEqual(list(Path(work).iterdir()), [config])
 
+    def test_plan_filters_to_one_vmid(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "settings.toml"
+            config.write_text(self.enabled)
+            vmid = machines(self.load(self.enabled))[-1]["vmid"]
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "provisioning",
+                    "--config",
+                    str(config),
+                    "plan",
+                    "--role",
+                    "vulnbox",
+                    "--vmid",
+                    str(vmid),
+                    "--json",
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        plan = json.loads(result.stdout)
+        self.assertEqual(len(plan), 1)
+        self.assertEqual(plan[0]["vmid"], vmid)
+        self.assertEqual(plan[0]["kind"], "npc")
+
+    def test_unknown_vmid_and_role_mismatch_fail_before_pve_operations(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "settings.toml"
+            config.write_text(self.enabled)
+            box_vmid = machines(self.load(self.enabled))[-1]["vmid"]
+            cases = (
+                ("status", "1", None, "Unknown VMID"),
+                ("apply", "1", None, "Unknown VMID"),
+                ("status", str(box_vmid), "router", "role"),
+            )
+            for action, vmid, role, message in cases:
+                with self.subTest(action=action, vmid=vmid, role=role):
+                    argv = [
+                        "provisioning",
+                        "--config",
+                        str(config),
+                        action,
+                        "--vmid",
+                        vmid,
+                    ]
+                    if role:
+                        argv.extend(("--role", role))
+                    with (
+                        patch.object(sys, "argv", argv),
+                        patch.object(cli, "Proxmox") as proxmox,
+                        patch.object(cli.os, "geteuid") as geteuid,
+                        patch.object(sys, "stderr", new_callable=io.StringIO) as errors,
+                        self.assertRaises(SystemExit) as failure,
+                    ):
+                        cli.main()
+
+                    self.assertEqual(failure.exception.code, 1)
+                    self.assertIn(message, errors.getvalue())
+                    proxmox.assert_not_called()
+                    geteuid.assert_not_called()
+
+    def test_vmid_is_not_available_for_template_or_destroy(self):
+        for argv in (
+            ["provisioning", "template", "--vmid", "410"],
+            [
+                "provisioning",
+                "destroy",
+                "--confirm",
+                "forcad",
+                "--vmid",
+                "410",
+            ],
+        ):
+            with self.subTest(argv=argv):
+                with (
+                    patch.object(sys, "argv", argv),
+                    patch.object(sys, "stderr", new_callable=io.StringIO) as errors,
+                    self.assertRaises(SystemExit) as failure,
+                ):
+                    cli.main()
+
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn("unrecognized arguments", errors.getvalue())
+
     def test_template_accepts_no_role_and_reaches_the_node_check(self):
         with tempfile.TemporaryDirectory() as work:
             config = Path(work) / "settings.toml"
@@ -152,6 +271,22 @@ class InventoryTests(unittest.TestCase):
                 cli.main()
             self.assertEqual(failure.exception.code, 1)
             self.assertIn("Run this operation as root", errors.getvalue())
+
+    def test_retry_can_change_clone_mode_overrides_without_changing_runtime(self):
+        with tempfile.TemporaryDirectory() as work:
+            runtime = Path(work)
+            snapshot = runtime / "settings.toml"
+            snapshot.write_text(self.enabled)
+            changed = self.load(
+                self.enabled + '\n[proxmox.vulnbox.clone_modes]\n"411" = "full"\n'
+            )
+
+            cli._check_runtime(changed, runtime)
+            self.assertEqual(snapshot.read_text(), self.enabled)
+
+            changed["network"]["team_vlan_start"] += 1
+            with self.assertRaisesRegex(ValueError, "differs from"):
+                cli._check_runtime(changed, runtime)
 
     def test_retry_can_switch_clone_mode_without_regenerating_wireguard(self):
         with tempfile.TemporaryDirectory() as work:

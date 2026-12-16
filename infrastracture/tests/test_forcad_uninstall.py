@@ -3,6 +3,7 @@
 import hashlib
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,6 +35,10 @@ class ForcadUninstallTests(unittest.TestCase):
         self.log = self.root / "calls"
         self.bundle = self.root / "bundle"
         (self.bundle / "host").mkdir(parents=True)
+        hostlib = self.bundle / "hostlib"
+        hostlib.mkdir()
+        for name in ("__init__.py", "common.py", "monitoring_env.py"):
+            (hostlib / name).write_bytes((ROOT / "hostlib" / name).read_bytes())
         (self.bundle / "host/uninstall.sh").write_text(
             'printf "host %s\\n" "$*" >> "$CALL_LOG"\n'
         )
@@ -87,6 +92,7 @@ class ForcadUninstallTests(unittest.TestCase):
             'printf "python-env BUILDX_CONFIG=%s BUILDX_BUILDER=%s\\n" '
             '"${BUILDX_CONFIG:-}" "${BUILDX_BUILDER:-}" >> "$CALL_LOG"\n'
             'case "$*" in\n'
+            '    "-m hostlib.monitoring_env "*) exec "$REAL_PYTHON" "$@" ;;\n'
             "    \"-m hostlib.docker_state capture\") printf '{}\\n' ;;\n"
             '    "-m hostlib.docker_state restore "*) ;;\n'
             '    "-m hostlib.docker_resources cleanup "*) exit "${PYTHON_EXIT:-0}" ;;\n'
@@ -97,6 +103,7 @@ class ForcadUninstallTests(unittest.TestCase):
             os.environ,
             PATH=f"{self.fake_bin}:{os.environ['PATH']}",
             CALL_LOG=str(self.log),
+            REAL_PYTHON=sys.executable,
         )
         config = render.load_config(ROOT / "settings.example.toml")
         config["forcad"]["install_path"] = str(self.target)
@@ -121,6 +128,15 @@ class ForcadUninstallTests(unittest.TestCase):
         digest = hashlib.sha256(content.encode()).hexdigest()
         with self.marker.open("a") as stream:
             stream.write(f"{key or name}_sha256={digest}\n")
+
+    def remove_monitoring_record(self):
+        (self.target / ".forcad-monitoring").unlink()
+        lines = [
+            line
+            for line in self.marker.read_text().splitlines()
+            if not line.startswith("monitoring_sha256=")
+        ]
+        self.marker.write_text("\n".join(lines) + "\n")
 
     def replace_packages(self, content):
         package_file = self.target / ".forcad-managed-packages"
@@ -188,6 +204,66 @@ class ForcadUninstallTests(unittest.TestCase):
             env=self.env,
             check=False,
         )
+
+    def test_legacy_env_detection_stops_monitoring_without_monitoring_assets(self):
+        self.remove_monitoring_record()
+        environment = self.target / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        secret = "legacy-secret-not-for-logs"
+        environment.write_text(
+            f" export GRAFANA_ADMIN_PASSWORD \t = \t '{secret}'\n"
+        )
+
+        result = self.uninstall("n\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text()
+        self.assertIn("control monitoring down -v --remove-orphans", calls)
+        self.assertNotIn(secret, result.stdout + result.stderr)
+
+    def test_recorded_disabled_mode_overrides_legacy_env(self):
+        self.remove_monitoring_record()
+        self.record("monitoring", "false\n")
+        environment = self.target / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        environment.write_text("export GRAFANA_ADMIN_PASSWORD = 'legacy'\n")
+
+        result = self.uninstall("n\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+
+    def test_legacy_env_detection_ignores_comment_only_value(self):
+        self.remove_monitoring_record()
+        environment = self.target / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        environment.write_text("GRAFANA_ADMIN_PASSWORD= # not configured\n")
+
+        result = self.uninstall("n\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+
+    def test_legacy_missing_env_uses_base_compose_mode(self):
+        self.remove_monitoring_record()
+
+        result = self.uninstall("n\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+
+    def test_monitoring_mode_helper_failure_aborts_uninstall(self):
+        self.remove_monitoring_record()
+        environment = self.target / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        environment.write_text("GRAFANA_ADMIN_PASSWORD=legacy\n")
+        (self.bundle / "hostlib/monitoring_env.py").unlink()
+
+        result = self.uninstall("n\n")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.target.exists())
+        self.assertNotIn("control down", self.log.read_text())
 
     def test_yes_stops_monitoring_and_services_before_purging_packages(self):
         self.add_resource_snapshots()

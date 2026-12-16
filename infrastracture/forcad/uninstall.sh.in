@@ -109,8 +109,15 @@ if [[ -e "$target/.forcad-monitoring" || -L "$target/.forcad-monitoring" ]]; the
     verify_record monitoring
     monitoring="$(<"$target/.forcad-monitoring")"
     [[ "$monitoring" == true || "$monitoring" == false ]] || { echo "Invalid monitoring record" >&2; exit 1; }
-elif grep -q '^GRAFANA_ADMIN_PASSWORD=' "$target/deployment/docker/.env" 2>/dev/null; then
-    monitoring=true
+elif [[ -e "$target/deployment/docker/.env" || -L "$target/deployment/docker/.env" ]]; then
+    if ! legacy_monitoring="$(cd "$bundle_dir" && python3 -m hostlib.monitoring_env "$target/deployment/docker/.env")"; then
+        echo "Could not determine legacy monitoring mode" >&2
+        exit 1
+    fi
+    case "$legacy_monitoring" in
+        true|false) monitoring="$legacy_monitoring" ;;
+        *) echo "Invalid legacy monitoring result" >&2; exit 1 ;;
+    esac
 fi
 firewall_recorded=false
 if [[ -e "$target/.forcad-firewall-before" || -L "$target/.forcad-firewall-before" ]]; then
