@@ -186,27 +186,39 @@ chown 0:0 -- "$state"
 
 _GUEST_RUNTIME_CHECK_SCRIPT = r"""set -eu
 role=$1
-for command in python3 go git make diff infocmp nvim; do
-    command -v "$command" >/dev/null 2>&1 || {
-        printf 'missing required command: %s\n' "$command" >&2
-        exit 1
-    }
-done
-go version >/dev/null
-infocmp xterm-kitty >/dev/null 2>&1 || {
-    printf 'missing xterm-kitty terminfo\n' >&2
-    exit 1
-}
-systemctl is-active --quiet ssh.service || {
-    printf 'ssh.service is not active\n' >&2
-    exit 1
-}
+command -v python3 >/dev/null 2>&1 || exit 11
+command -v go >/dev/null 2>&1 || exit 12
+command -v git >/dev/null 2>&1 || exit 13
+command -v make >/dev/null 2>&1 || exit 14
+command -v diff >/dev/null 2>&1 || exit 15
+command -v infocmp >/dev/null 2>&1 || exit 16
+command -v nvim >/dev/null 2>&1 || exit 17
+go version >/dev/null 2>&1 || exit 18
+infocmp xterm-kitty >/dev/null 2>&1 || exit 19
+systemctl is-active --quiet ssh.service >/dev/null 2>&1 || exit 20
 if [ "$role" = vulnbox ]; then
-    command -v docker >/dev/null 2>&1
-    docker info >/dev/null 2>&1
-    docker compose version >/dev/null 2>&1
-    docker buildx version >/dev/null 2>&1
+    command -v docker >/dev/null 2>&1 || exit 21
+    docker info >/dev/null 2>&1 || exit 22
+    docker compose version >/dev/null 2>&1 || exit 23
+    docker buildx version >/dev/null 2>&1 || exit 24
 fi"""
+
+_RUNTIME_CHECK_FAILURES = {
+    11: "required Python interpreter 'python3' is missing",
+    12: "required Go command 'go' is missing",
+    13: "required Git command 'git' is missing",
+    14: "required Make command 'make' is missing",
+    15: "required command 'diff' is missing",
+    16: "required command 'infocmp' is missing",
+    17: "required Neovim command 'nvim' is missing",
+    18: "Go version check failed",
+    19: "xterm-kitty terminfo entry is missing",
+    20: "ssh.service is not active",
+    21: "Docker command is missing",
+    22: "Docker daemon is unavailable",
+    23: "Docker Compose is unavailable",
+    24: "Docker Buildx is unavailable",
+}
 
 
 _SCRIPT_LABELS = {
@@ -263,6 +275,10 @@ def _finish_guest_command(response: dict, stage: str) -> str:
     if not isinstance(output, str):
         raise GuestProvisioningError(f"{stage}: command returned invalid output")
     if exitcode != 0:
+        if stage == _SCRIPT_LABELS["runtime"]:
+            reason = _RUNTIME_CHECK_FAILURES.get(exitcode)
+            if reason is not None:
+                raise GuestProvisioningError(f"{stage}: {reason}")
         raise GuestProvisioningError(
             f"{stage}: guest command failed with exit code {exitcode}"
         )
@@ -347,7 +363,7 @@ def _wait_for_guest_agent(vmid: int, run: Callable[..., str]) -> None:
             if attempt + 1 == _PING_ATTEMPTS:
                 break
             time.sleep(_PING_INTERVAL)
-    raise GuestProvisioningError("Guest agent did not become ready")
+    raise GuestProvisioningError(f"Guest agent did not become ready for VMID {vmid}")
 
 
 def _validate_vm(vm: dict) -> tuple[str, int, str, list[dict], list[str]]:
@@ -547,16 +563,19 @@ def _install_role(
 
 
 def _check_guest_runtime(vmid: int, role: str, run: Callable[..., str]) -> None:
-    _guest_exec(
-        vmid,
-        run,
-        _script_args(
-            _GUEST_RUNTIME_CHECK_SCRIPT,
-            _SCRIPT_LABELS["runtime"],
-            role,
-        ),
-        stage=_SCRIPT_LABELS["runtime"],
-    )
+    try:
+        _guest_exec(
+            vmid,
+            run,
+            _script_args(
+                _GUEST_RUNTIME_CHECK_SCRIPT,
+                _SCRIPT_LABELS["runtime"],
+                role,
+            ),
+            stage=_SCRIPT_LABELS["runtime"],
+        )
+    except GuestProvisioningError as exc:
+        raise GuestProvisioningError(f"VMID {vmid}: {exc}") from None
 
 
 def configure(vm: dict, runtime: Path, run: Callable[..., str]) -> None:

@@ -26,7 +26,8 @@ class GuestRunner:
         cloud_init_exit=0,
         ping_failures=0,
         cloud_init_pid=False,
-        missing_runtime_tool=None,
+        runtime_failure_code=None,
+        runtime_stderr="private runtime diagnostic",
     ):
         self.calls = []
         self.hostname = hostname
@@ -45,7 +46,8 @@ class GuestRunner:
         self.cloud_init_exit = cloud_init_exit
         self.ping_failures = ping_failures
         self.cloud_init_pid = cloud_init_pid
-        self.missing_runtime_tool = missing_runtime_tool
+        self.runtime_failure_code = runtime_failure_code
+        self.runtime_stderr = runtime_stderr
         self.chunks = []
         self.install_count = 0
         self.runtime_roles = []
@@ -102,10 +104,10 @@ class GuestRunner:
                 return self.result()
             if label == "guest-provision-runtime-check":
                 self.runtime_roles.append(command[4])
-                if self.missing_runtime_tool is not None:
+                if self.runtime_failure_code is not None:
                     return self.result(
-                        exitcode=1,
-                        error=f"{self.missing_runtime_tool}: command not found",
+                        exitcode=self.runtime_failure_code,
+                        error=self.runtime_stderr,
                     )
                 return self.result()
 
@@ -278,12 +280,26 @@ class GuestProvisioningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             runtime = Path(directory)
             (runtime / "router.tar.gz").write_bytes(b"bundle")
-            runner = GuestRunner(missing_runtime_tool="python3")
+            result = subprocess.run(
+                [
+                    shutil.which("bash"),
+                    "-c",
+                    guest._GUEST_RUNTIME_CHECK_SCRIPT,
+                    "guest-provision-runtime-check",
+                    "router",
+                ],
+                env={"PATH": str(runtime)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            runner = GuestRunner(runtime_failure_code=result.returncode)
 
             with self.assertRaises(guest.GuestProvisioningError) as raised:
                 guest.configure(make_vm(), runtime, runner)
 
-        self.assertIn("guest-provision-runtime-check", str(raised.exception))
+        self.assertIn("VMID 101", str(raised.exception))
+        self.assertIn("Python interpreter", str(raised.exception))
         self.assertEqual(runner.runtime_roles, ["router"])
         self.assertEqual(runner.install_count, 0)
         self.assertFalse(runner.chunks)
@@ -312,7 +328,145 @@ class GuestProvisioningTests(unittest.TestCase):
             )
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("missing required command: python3", result.stderr)
+        self.assertEqual(result.stderr, "")
+
+    def test_runtime_failures_have_vmids_and_safe_reasons(self):
+        cases = (
+            ("router", "python3", None, "Python interpreter"),
+            ("router", "go", None, "Go command"),
+            ("router", "git", None, "Git command"),
+            ("router", "make", None, "Make command"),
+            ("router", "diff", None, "diff"),
+            ("router", "infocmp", None, "infocmp"),
+            ("router", "nvim", None, "Neovim"),
+            ("router", None, "go", "Go version check"),
+            ("router", None, "infocmp", "xterm-kitty terminfo"),
+            ("router", None, "systemctl", "ssh.service"),
+            ("vulnbox", "docker", None, "Docker command"),
+            ("vulnbox", None, "docker-info", "Docker daemon"),
+            ("vulnbox", None, "docker-compose", "Docker Compose"),
+            ("vulnbox", None, "docker-buildx", "Docker Buildx"),
+        )
+        commands = (
+            "python3",
+            "go",
+            "git",
+            "make",
+            "diff",
+            "infocmp",
+            "nvim",
+            "systemctl",
+            "docker",
+        )
+        for role, missing, failing, reason in cases:
+            with self.subTest(role=role, missing=missing, failing=failing):
+                with tempfile.TemporaryDirectory() as directory:
+                    for command in commands:
+                        if command == missing:
+                            continue
+                        if failing == command:
+                            script = "#!/bin/sh\nexit 1\n"
+                        elif (
+                            failing
+                            and failing.startswith("docker-")
+                            and command == "docker"
+                        ):
+                            subcommand = failing.removeprefix("docker-")
+                            script = f'#!/bin/sh\n[ "$1" != "{subcommand}" ]\n'
+                        else:
+                            script = "#!/bin/sh\nexit 0\n"
+                        tool = Path(directory) / command
+                        tool.write_text(script)
+                        tool.chmod(0o755)
+
+                    result = subprocess.run(
+                        [
+                            shutil.which("bash"),
+                            "-c",
+                            guest._GUEST_RUNTIME_CHECK_SCRIPT,
+                            "guest-provision-runtime-check",
+                            role,
+                        ],
+                        env={"PATH": directory},
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    runner = GuestRunner(
+                        runtime_failure_code=result.returncode,
+                        runtime_stderr="private guest diagnostic",
+                    )
+                    with self.assertRaises(guest.GuestProvisioningError) as raised:
+                        guest._check_guest_runtime(101, role, runner)
+
+                message = str(raised.exception)
+                self.assertIn(reason, message)
+                self.assertIn("VMID 101", message)
+                self.assertNotIn("private guest diagnostic", message)
+
+    def test_unknown_runtime_exit_code_stays_generic(self):
+        runner = GuestRunner(
+            runtime_failure_code=97,
+            runtime_stderr="untrusted runtime output",
+        )
+
+        with self.assertRaises(guest.GuestProvisioningError) as raised:
+            guest._check_guest_runtime(101, "router", runner)
+
+        self.assertIn("VMID 101", str(raised.exception))
+        self.assertIn(
+            "guest command failed with exit code 97",
+            str(raised.exception),
+        )
+        self.assertNotIn("untrusted runtime output", str(raised.exception))
+
+    def test_runtime_script_checks_docker_only_for_vulnbox(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for command in (
+                "python3",
+                "go",
+                "git",
+                "make",
+                "diff",
+                "infocmp",
+                "nvim",
+                "systemctl",
+            ):
+                tool = Path(directory) / command
+                tool.write_text("#!/bin/sh\nexit 0\n")
+                tool.chmod(0o755)
+
+            results = {}
+            for role in ("router", "vulnbox"):
+                results[role] = subprocess.run(
+                    [
+                        shutil.which("bash"),
+                        "-c",
+                        guest._GUEST_RUNTIME_CHECK_SCRIPT,
+                        "guest-provision-runtime-check",
+                        role,
+                    ],
+                    env={"PATH": directory},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+        self.assertEqual(results["router"].returncode, 0)
+        self.assertNotEqual(results["vulnbox"].returncode, 0)
+
+    def test_runtime_failure_redacts_guest_stderr(self):
+        runner = GuestRunner(
+            runtime_failure_code=18,
+            runtime_stderr="credential=guest-secret",
+        )
+
+        with self.assertRaises(guest.GuestProvisioningError) as raised:
+            guest._check_guest_runtime(101, "router", runner)
+
+        self.assertIn("VMID 101", str(raised.exception))
+        self.assertIn("Go version check failed", str(raised.exception))
+        self.assertNotIn("credential=guest-secret", str(raised.exception))
 
     def test_matching_success_digest_skips_transfer_and_install(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -434,9 +588,13 @@ class GuestProvisioningTests(unittest.TestCase):
             patch.object(guest, "_PING_ATTEMPTS", 2),
             patch.object(guest.time, "sleep"),
         ):
-            with self.assertRaises(guest.GuestProvisioningError):
+            with self.assertRaises(guest.GuestProvisioningError) as raised:
                 guest.configure(make_vm(), Path(directory), failed)
 
+        self.assertEqual(
+            str(raised.exception),
+            "Guest agent did not become ready for VMID 101",
+        )
         self.assertEqual(failed.ping_failures, 0)
         self.assertFalse(any(guest_command(call) for call in failed.calls))
 

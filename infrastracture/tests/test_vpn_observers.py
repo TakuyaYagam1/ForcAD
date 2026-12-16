@@ -4,6 +4,7 @@ import base64
 import json
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 from helpers import small_config, source_bundle
@@ -182,6 +183,69 @@ class VpnObserverTests(unittest.TestCase):
 
 
 class VpnObserverDataTests(unittest.TestCase):
+    @staticmethod
+    def _write_capture_inventory(root):
+        inventory = root / "inventory.json"
+        inventory.write_text(
+            json.dumps(
+                {
+                    "teams": [
+                        {
+                            "name": "alpha",
+                            "vulnbox": "10.20.0.2",
+                            "peers": ["10.30.0.2"],
+                        }
+                    ]
+                }
+            )
+        )
+        return inventory
+
+    def _capture_ring(self, root, ring_files=2):
+        inventory = self._write_capture_inventory(root)
+        captures = []
+        for number in range(1, ring_files * 2 + 1):
+            capture = root / (
+                f"capture_1_{number:05d}_202611220000{number:02d}.pcap"
+            )
+            capture.write_bytes(b"p" * 4096)
+            captures.append(capture)
+        reclaimable = sum(
+            path.lstat().st_blocks * 512 for path in captures[:ring_files]
+        )
+        return inventory, captures, reclaimable
+
+    @staticmethod
+    def _capture_required(ring_files):
+        return ring_files * 1024 + 128 * 1024 + 64 * 1024
+
+    @contextmanager
+    def _capture_start_mocks(self, free_before, free_after=None, ring_files=2):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import vpn.vpnlib.observers as observers
+
+        free_values = [SimpleNamespace(free=free_before)]
+        if free_after is not None:
+            free_values.append(SimpleNamespace(free=free_after))
+        with (
+            patch.multiple(
+                observers,
+                RING_CAPTURE_FILES=ring_files,
+                MAX_CAPTURE_FILES=2 * ring_files,
+                CAPTURE_FILE_LIMIT_BYTES=1024,
+                CAPTURE_RESERVE_BYTES=128 * 1024,
+                MAX_EXPORT_BYTES=64 * 1024,
+            ),
+            patch(
+                "vpn.vpnlib.observers.shutil.disk_usage",
+                side_effect=free_values,
+            ) as disk_usage,
+            patch("vpn.vpnlib.observers.os.execv") as execv,
+        ):
+            yield disk_usage, execv
+
     def test_capture_filter_is_exact_bidirectional_inventory_pairing(self):
         from vpn.vpnlib.observers import build_capture_filter
 
@@ -472,38 +536,165 @@ class VpnObserverDataTests(unittest.TestCase):
             MAX_CAPTURE_FILES * CAPTURE_FILE_LIMIT_BYTES,
         )
 
-    def test_capture_preflight_failure_preserves_historic_segments(self):
+    def test_pcap_status_reports_restart_reclaimable_space(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from vpn.vpnlib.observers import pcap_capture
+        import vpn.vpnlib.observers as observers
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            inventory = root / "inventory.json"
-            inventory.write_text(
-                json.dumps(
-                    {
-                        "teams": [
-                            {
-                                "name": "alpha",
-                                "vulnbox": "10.20.0.2",
-                                "peers": ["10.30.0.2"],
-                            }
-                        ]
-                    }
-                )
-            )
-            old = root / "capture_1_00001_20261122000000.pcap"
-            old.write_bytes(b"historic evidence")
-            with patch(
-                "vpn.vpnlib.observers.shutil.disk_usage",
-                return_value=SimpleNamespace(free=0),
+            _, _, reclaimable = self._capture_ring(root)
+            output = StringIO()
+            with (
+                patch.multiple(
+                    observers, RING_CAPTURE_FILES=2, MAX_CAPTURE_FILES=4
+                ),
+                patch(
+                    "vpn.vpnlib.observers.shutil.disk_usage",
+                    return_value=SimpleNamespace(free=123),
+                ),
+                patch("vpn.vpnlib.observers._service_active", return_value=False),
+                patch("vpn.vpnlib.observers._last_drop_report", return_value=None),
+                redirect_stdout(output),
             ):
-                with self.assertRaisesRegex(ValueError, "insufficient free space"):
-                    pcap_capture(inventory, root)
+                observers.pcap_status(root)
+            expected = f"{reclaimable / 1024:.1f} KiB"
+            self.assertIn(
+                f"Restart cleanup: 2 obsolete segments; {expected} reclaimable",
+                output.getvalue(),
+            )
+            self.assertIn(
+                "Start free-space requirement after cleanup:", output.getvalue()
+            )
 
-            self.assertEqual(old.read_bytes(), b"historic evidence")
+    def test_capture_start_accounts_for_restart_space(self):
+        import vpn.vpnlib.observers as observers
+
+        required = self._capture_required(2)
+        cases = (
+            ("exact", 0, 0),
+            ("predicted shortage", -1, None),
+            ("post-prune shortage", 0, -1),
+        )
+        for name, before_delta, after_delta in cases:
+            with self.subTest(case=name):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    inventory, captures, reclaimable = self._capture_ring(root)
+                    contents = [path.read_bytes() for path in captures]
+                    unrelated = root / "keep.txt"
+                    unrelated.write_text("keep")
+                    free_before = required - reclaimable + before_delta
+                    free_after = (
+                        None if after_delta is None else required + after_delta
+                    )
+
+                    with self._capture_start_mocks(
+                        free_before, free_after
+                    ) as (disk_usage, execv):
+                        if name == "exact":
+                            observers.pcap_capture(inventory, root)
+                        else:
+                            with self.assertRaisesRegex(
+                                ValueError, "insufficient free space"
+                            ):
+                                observers.pcap_capture(inventory, root)
+
+                        removed = name != "predicted shortage"
+                        self.assertEqual(
+                            [path.exists() for path in captures],
+                            [not removed, not removed, True, True],
+                        )
+                        if not removed:
+                            self.assertEqual(
+                                [path.read_bytes() for path in captures], contents
+                            )
+                        self.assertTrue(unrelated.exists())
+                        self.assertEqual(
+                            disk_usage.call_count,
+                            1 if name == "predicted shortage" else 2,
+                        )
+                        if name == "exact":
+                            execv.assert_called_once()
+                        else:
+                            execv.assert_not_called()
+
+    def test_capture_start_stops_if_cleanup_leaves_too_many_segments(self):
+        from unittest.mock import patch
+
+        import vpn.vpnlib.observers as observers
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inventory, captures, _ = self._capture_ring(root)
+            required = self._capture_required(2)
+            remove_candidates = observers._remove_capture_candidates
+
+            def change_candidate(candidates):
+                with candidates[0][0].open("ab") as stream:
+                    stream.write(b"x" * 1_000_000)
+                return remove_candidates(candidates)
+
+            with self._capture_start_mocks(required, required) as (
+                disk_usage,
+                execv,
+            ):
+                with patch(
+                    "vpn.vpnlib.observers._remove_capture_candidates",
+                    side_effect=change_candidate,
+                ):
+                    with self.assertRaisesRegex(ValueError, "retention limit"):
+                        observers.pcap_capture(inventory, root)
+
+                self.assertEqual(disk_usage.call_count, 1)
+                self.assertEqual(
+                    sum(path.exists() for path in captures), 3
+                )
+                execv.assert_not_called()
+
+    def test_capture_preflight_does_not_overcredit_sparse_or_hardlinked_files(self):
+        import os
+
+        import vpn.vpnlib.observers as observers
+
+        ring_files = 1
+        required = self._capture_required(ring_files)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inventory = self._write_capture_inventory(root)
+            sparse = root / "capture_1_00001_20261122000001.pcap"
+            with sparse.open("wb") as stream:
+                stream.seek(1_000_000)
+                stream.write(b"x")
+            hardlinked = root / "capture_1_00002_20261122000002.pcap"
+            hardlinked.write_bytes(b"h" * 256_000)
+            external_link = root / "outside-link"
+            os.link(hardlinked, external_link)
+            retained = root / "capture_1_00003_20261122000003.pcap"
+            retained.write_bytes(b"recent")
+            for number, path in enumerate((sparse, hardlinked, retained), start=1):
+                os.utime(path, ns=(number * 1_000_000_000, number * 1_000_000_000))
+
+            sparse_info = sparse.lstat()
+            hardlinked_info = hardlinked.lstat()
+            self.assertLess(sparse_info.st_blocks * 512, sparse_info.st_size)
+            self.assertEqual(hardlinked_info.st_nlink, 2)
+            self.assertGreater(hardlinked_info.st_blocks, 0)
+            free_before = required - sparse_info.st_blocks * 512 - 1
+            with self._capture_start_mocks(
+                free_before, ring_files=ring_files
+            ) as (disk_usage, execv):
+                with self.assertRaisesRegex(ValueError, "insufficient free space"):
+                    observers.pcap_capture(inventory, root)
+                self.assertEqual(disk_usage.call_count, 1)
+                self.assertTrue(sparse.exists())
+                self.assertTrue(hardlinked.exists())
+                self.assertTrue(external_link.exists())
+                self.assertTrue(retained.exists())
+                execv.assert_not_called()
 
     def test_empty_flow_result_is_not_published(self):
         import io

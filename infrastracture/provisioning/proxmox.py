@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .guest import configure
 from .profiles import cloud_init
-from .template import TEMPLATE_INPUTS, create_template
+from .template import TEMPLATE_INPUTS, create_template, template_phase
 
 
 def command(*args, data=None, timeout=120):
@@ -121,10 +121,15 @@ class Proxmox:
             raise ValueError(f"VMID {vmid}: ownership does not match local state")
         if cfg.get("lock"):
             raise ValueError(f"VMID {vmid}: locked by Proxmox")
-        if bool(cfg.get("template")) != (vm["role"] == "template"):
-            raise ValueError(
-                f"VMID {vmid}: unexpected template state; inspect before retrying"
-            )
+        if vm["role"] == "template":
+            if row["status"] != "stopped":
+                raise ValueError(f"VMID {vmid}: template must be stopped")
+            if cfg.get("template"):
+                return "ready"
+            return template_phase(self.settings, cfg, record["phase"])
+        if cfg.get("template"):
+            raise ValueError(f"VMID {vmid}: unexpected template instead of a guest")
+        return record["phase"]
 
     def _preflight(self, vms):
         for content, key in [("images", "storage"), ("snippets", "snippet_storage")]:
@@ -154,6 +159,21 @@ class Proxmox:
                     ):
                         raise ValueError(f"{bridge}: team bridge must be VLAN-aware")
 
+    def _check_clone_modes(self, vms, inventory):
+        # The storage's content types do not tell us whether this particular
+        # template can be cloned. Check all requested modes before the first VM.
+        modes = {vm["clone_mode"] for vm in vms if vm["vmid"] not in inventory}
+        vmid = self.template["vmid"]
+        for mode in sorted(modes):
+            feature = "clone" if mode == "linked" else "copy"
+            result = self._get(
+                f"/nodes/{self.node}/qemu/{vmid}/feature", "--feature", feature
+            )
+            if result.get("hasFeature") not in (True, 1):
+                raise ValueError(
+                    f"Template {vmid}: {mode} clone unsupported (missing {feature} feature)"
+                )
+
     def _fingerprint(self, vm, keys):
         if vm["role"] == "template":
             return _digest(vm)
@@ -177,13 +197,14 @@ class Proxmox:
     def _check(self, vm, inventory, fingerprint):
         record = self._record(vm)
         row = inventory.get(vm["vmid"])
-        if row:
-            self._owned(vm, row, record)
-        elif record and record["phase"] != "reserved":
-            raise ValueError(
-                f"VMID {vm['vmid']}: recorded VM missing; check local state"
-            )
-        if record and record["fingerprint"] != fingerprint:
+        if not row:
+            if record and not self._empty_reservation(vm, record):
+                raise ValueError(
+                    f"VMID {vm['vmid']}: recorded VM missing; check local state"
+                )
+            return "reserved"
+        phase = self._owned(vm, row, record)
+        if record["fingerprint"] != fingerprint:
             if vm["role"] == "template":
                 raise ValueError(
                     f"Template {vm['vmid']}: inputs changed; use a new template_id "
@@ -192,27 +213,30 @@ class Proxmox:
             raise ValueError(
                 f"VMID {vm['vmid']}: inputs changed; refusing to reconfigure a provisioned VM"
             )
-        if (
-            row
-            and vm["role"] != "template"
-            and record["phase"] == "ready"
-            and row["status"] != "running"
-        ):
+        if vm["role"] != "template" and phase == "ready" and row["status"] != "running":
             raise ValueError(
                 f"VMID {vm['vmid']} is provisioned but stopped; start it explicitly"
             )
-        if (
-            row
-            and record["phase"] in ("reserved", "cloned")
-            and row["status"] != "stopped"
-        ):
+        if phase in ("reserved", "cloned") and row["status"] != "stopped":
             raise ValueError(
                 f"VMID {vm['vmid']}: incomplete VM must be stopped before setup"
             )
+        return phase
+
+    def _empty_reservation(self, vm, record):
+        return (
+            record["phase"] == "reserved"
+            and record["role"] == vm["role"]
+            and record["name"] == vm["name"]
+            and not record.get("snippets")
+            and not (self.state / f"{vm['vmid']}.password").exists()
+        )
 
     def _reserve(self, vm, fingerprint):
         record = self._record(vm)
-        if not record:
+        # _check permits changed inputs only for an empty reservation whose
+        # VMID is absent. Never change the marker of an existing VM.
+        if not record or record["fingerprint"] != fingerprint:
             record = {
                 "role": vm["role"],
                 "name": vm["name"],
@@ -284,8 +308,9 @@ class Proxmox:
                 *(["--storage", self.settings["storage"]] if full else []),
                 timeout=1800,
             )
+        if record["phase"] == "reserved":
             self._phase(vm, record, "cloned")
-        if record["phase"] in ("reserved", "cloned"):
+        if record["phase"] == "cloned":
             snippets = self._snippets(vm, record, keys)
             args = [
                 "--cores",
@@ -315,17 +340,25 @@ class Proxmox:
     def apply(self, vms, keys):
         self._preflight(vms)
         inventory = self._inventory()
+        template_hash = self._fingerprint(self.template, keys)
+        phase = self._check(self.template, inventory, template_hash)
         fingerprints = {}
-        for vm in [self.template, *vms]:
+        for vm in vms:
             fingerprint = self._fingerprint(vm, keys)
             self._check(vm, inventory, fingerprint)
             fingerprints[vm["vmid"]] = fingerprint
-        template_id = self.template["vmid"]
-        record = self._reserve(self.template, fingerprints[template_id])
-        if template_id not in inventory:
-            create_template(self.settings, record["marker"], self.run)
+        record = self._reserve(self.template, template_hash)
+        if phase != "ready":
+            create_template(
+                self.settings,
+                record["marker"],
+                self.run,
+                phase=phase,
+                checkpoint=lambda step: self._phase(self.template, record, step),
+            )
         if record["phase"] != "ready":
             self._phase(self.template, record, "ready")
+        self._check_clone_modes(vms, inventory)
         boxes = []
         for vm in vms:
             if vm["role"] == "vulnbox":
@@ -368,8 +401,9 @@ class Proxmox:
             row = inventory.get(vm["vmid"])
             record = self._record(vm)
             if row:
-                self._owned(vm, row, record)
-            phase = record["phase"] if record else "not managed"
+                phase = self._owned(vm, row, record)
+            else:
+                phase = record["phase"] if record else "not managed"
             status = row["status"] if row else "absent"
             print(vm["vmid"], vm["name"], status, phase)
             if (
@@ -383,6 +417,7 @@ class Proxmox:
     def destroy(self, vms):
         inventory = self._inventory()
         selected = []
+        reservations = []
         for vm in reversed(vms):
             vmid = vm["vmid"]
             row = inventory.get(vmid)
@@ -390,6 +425,9 @@ class Proxmox:
             if not record and not row:
                 continue
             if not row:
+                if self._empty_reservation(vm, record):
+                    reservations.append(vm)
+                    continue
                 raise ValueError(f"VMID {vmid}: missing VM; inspect its receipt")
             self._owned(vm, row, record)
             if row["status"] != "stopped":
@@ -406,6 +444,16 @@ class Proxmox:
                     raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
                 paths.append(path)
             selected.append((vm, record, paths))
+        if reservations:
+            current = self._inventory()
+            for vm in reservations:
+                if vm["vmid"] in current:
+                    raise ValueError(
+                        f"VMID {vm['vmid']}: no longer free; retry removal"
+                    )
+            for vm in reservations:
+                self._path(vm).unlink()
+                print(f"{vm['vmid']} {vm['name']}: released unused reservation")
         for vm, record, paths in selected:
             self._owned(vm, inventory[vm["vmid"]], record)
             self.run("qm", "destroy", str(vm["vmid"]), timeout=600)

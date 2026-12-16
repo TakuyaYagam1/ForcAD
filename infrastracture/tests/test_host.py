@@ -378,6 +378,95 @@ class HostTests(unittest.TestCase):
         self.assertIn("grafana failed to load provisioning", str(error.exception))
         self.assertIn("logs", " ".join(run.call_args_list[-1].args))
 
+    def test_forcad_live_check_uses_installed_mode_for_all_metric_combinations(self):
+        bundle = self.make("forcad")
+        repo = self.work / "managed-forcad"
+        repo.mkdir()
+        environment = repo / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        environment.write_text("GRAFANA_ADMIN_PASSWORD=legacy\n")
+        mode = repo / ".forcad-monitoring"
+        metrics = ((False, False), (True, False), (False, True), (True, True))
+
+        for monitoring in (False, True):
+            mode.write_bytes(b"true\n" if monitoring else b"false\n")
+            for network_metrics, game_metrics in metrics:
+                with self.subTest(
+                    monitoring=monitoring,
+                    network_metrics=network_metrics,
+                    game_metrics=game_metrics,
+                ):
+                    bundle.options = {
+                        "repo": str(repo),
+                        "network_metrics": network_metrics,
+                        "game_metrics": game_metrics,
+                    }
+                    expected_command = "monitoring" if monitoring else "compose"
+                    expected_services = {"api", "receiver", "worker", "ticker", "nginx"}
+                    if monitoring:
+                        expected_services |= {"prometheus", "grafana"}
+                    with (
+                        patch.object(forcad_host, "run"),
+                        patch.object(bundle, "wait_for_containers") as wait,
+                        patch.object(bundle, "http"),
+                    ):
+                        bundle.test_live_role()
+
+                    self.assertEqual(wait.call_args.args[2], expected_command)
+                    self.assertEqual(wait.call_args.args[3], expected_services)
+
+    def test_forcad_live_check_preserves_legacy_mode_detection(self):
+        bundle = self.make("forcad")
+        repo = self.work / "legacy-forcad"
+        repo.mkdir()
+        environment = repo / "deployment/docker/.env"
+        environment.parent.mkdir(parents=True)
+        cases = (
+            (b"GRAFANA_ADMIN_PASSWORD=legacy\n", False, False, "monitoring"),
+            (None, True, True, "compose"),
+        )
+
+        for contents, network_metrics, game_metrics, expected_command in cases:
+            with self.subTest(
+                contents=contents,
+                network_metrics=network_metrics,
+                game_metrics=game_metrics,
+            ):
+                if contents is None:
+                    environment.unlink(missing_ok=True)
+                else:
+                    environment.write_bytes(contents)
+                bundle.options = {
+                    "repo": str(repo),
+                    "network_metrics": network_metrics,
+                    "game_metrics": game_metrics,
+                }
+                with (
+                    patch.object(forcad_host, "run"),
+                    patch.object(bundle, "wait_for_containers") as wait,
+                    patch.object(bundle, "http"),
+                ):
+                    bundle.test_live_role()
+
+                self.assertEqual(wait.call_args.args[2], expected_command)
+
+    def test_forcad_live_check_rejects_invalid_monitoring_record(self):
+        bundle = self.make("forcad")
+        repo = self.work / "invalid-forcad"
+        repo.mkdir()
+        (repo / ".forcad-monitoring").write_bytes(b"enabled\n")
+        bundle.options = {
+            "repo": str(repo),
+            "network_metrics": True,
+            "game_metrics": True,
+        }
+
+        with (
+            patch.object(forcad_host, "run"),
+            self.assertRaisesRegex(ValueError, "Invalid monitoring record"),
+        ):
+            bundle.test_live_role()
+
     def test_forcad_live_check_reads_monitoring_targets_from_compose_config(self):
         bundle = self.make("forcad")
         repo = self.root / "srv/ForcAD"

@@ -107,10 +107,20 @@ For a **new deployment** with changed template packages, use a free
 and provisioning files for managing its guests. `make template` does not
 replace an existing template or update running guests.
 
-Re-run the same command with the **same inputs** after interruption.
-Completed VMs are not reinstalled, stopped guests are not silently replaced,
-and changed inputs or unknown VMIDs require operator review. Do not delete
-receipts or edit VM descriptions. Check `cloud-init status --long` and
+Re-run the same command with the **same inputs** after interruption. For a
+stopped, managed template the provisioner checks the attached disks and
+continues from the last completed step. It refuses unexpected disks, locks,
+unknown VMIDs or changed ownership. Do not delete receipts or edit descriptions.
+
+Before cloning any guests, provisioning checks whether the template supports
+all requested clone modes. If linked clones are unavailable, switch the affected
+uncreated guests to `full` in `settings.toml` and retry without regenerating
+the runtime or WireGuard keys. Existing guests keep their original clone mode;
+a changed mode for an existing guest is rejected. Removal can also release a
+reservation that never created a VM, without running `qm destroy` for it.
+
+Completed VMs are not reinstalled and stopped guests are not silently replaced.
+Check `cloud-init status --long` and
 `/var/log/cloud-init-output.log` in a failed guest; cloud-init first boot is
 not replayed by rerunning the provisioner. Role installation logs and extracted
 archives are private to root under `/var/lib/forcad-provisioning/` **inside**
@@ -304,9 +314,11 @@ both directions on `wg-attack` only between known peers and exact inventory
 vulnboxes. The root-only ring in `/var/lib/forcad-vpn-pcap/` keeps up to 96
 current and 96 prior files; it rotates every 300 seconds or at 4,000,000 kB per file. At 100 Mbit/s
 it can store 3.75 GB per five minutes; total use can reach 786.5 GB / 732 GiB,
-including file overshoot. Preflight requires about 377 GiB / 405 GB free,
-including 512 MiB for exports and a 10 GiB reserve. Failure neither starts
-capture nor prunes segments.
+including file overshoot. Startup requires about 377 GiB / 405 GB for a new
+ring, including 512 MiB for exports and a 10 GiB reserve. On restart, the
+initial space check counts reclaimable blocks from expired segments and
+keeps the newest 96 files. If that still falls short, nothing is deleted.
+After rotation the service checks actual free space again before starting.
 
 Export one TCP/UDP 5-tuple using inclusive UTC epoch milliseconds (six hours maximum):
 
@@ -349,7 +361,8 @@ Uninstall preserves captures and `/var/lib/forcad-wg-endpoints/history.sqlite3`.
 The install path must be unused; Docker must have no `forcad` project
 resources. The live address and gateway must match settings; installation does
 not restart networking. Fresh `[env] monitoring = true` starts Prometheus and
-Grafana; Router metrics settings add targets, not exporters.
+Grafana and requires them in the live check. Router metrics settings select
+scrape targets independently; they do not enable the monitoring stack.
 
 The monitoring add-on preserves passwords and does not restart game services.
 It requires a compatible managed checkout and does not migrate the game schema

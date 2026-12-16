@@ -5,10 +5,12 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from helpers import ROOT, source_bundle
 
 import render
+from forcad import host as forcad_host
 
 
 class MonitoringAddons(unittest.TestCase):
@@ -106,6 +108,15 @@ class MonitoringAddons(unittest.TestCase):
         self.assertFalse(bundle.preflight_uninstall()['conflicts'])
         self.assertEqual((project / '.forcad-monitoring').read_bytes(), b'true\n')
         self.assertIn(hashlib.sha256(b'true\n').hexdigest(), (project / '.forcad-fresh-install').read_text())
+        with (
+            patch.dict(bundle.config["checks"], forcad_url="http://10.0.0.2"),
+            patch.dict(bundle.options, repo=str(project), network_metrics=False, game_metrics=False),
+            patch.object(forcad_host, "run"),
+            patch.object(bundle, "wait_for_containers") as wait,
+            patch.object(bundle, "http"),
+        ):
+            bundle.test_live_role()
+        self.assertEqual(wait.call_args.args[2], "monitoring")
         for target in ('10.0.0.8:9109', '10.0.0.1:9109'):
             self.assertIn(target, (project / 'deployment/monitoring/file_sd/routers.yml').read_text())
         for name in ASSETS:

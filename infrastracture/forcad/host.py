@@ -112,11 +112,20 @@ class Bundle(BundleBase):
         repo = Path(self.options["repo"])
         binary = str(repo / "backend/bin/forcad")
         run(binary, "control", "--project-root", str(repo), "validate", "--full")
-        command = (
-            "monitoring"
-            if self.options["network_metrics"] or self.options["game_metrics"]
-            else "compose"
-        )
+        monitoring_record = regular(repo / ".forcad-monitoring")
+        if monitoring_record.exists():
+            mode = monitoring_record.read_bytes()
+            if mode not in (b"true\n", b"false\n"):
+                raise ValueError(f"Invalid monitoring record: {monitoring_record}")
+            monitoring = mode == b"true\n"
+        else:
+            # Older manual checkouts used the Grafana password as their marker.
+            environment = regular(repo / "deployment/docker/.env")
+            monitoring = environment.exists() and any(
+                line.startswith(b"GRAFANA_ADMIN_PASSWORD=")
+                for line in environment.read_bytes().splitlines()
+            )
+        command = "monitoring" if monitoring else "compose"
         expected = {"api", "receiver", "worker", "ticker", "nginx"}
         if command == "monitoring":
             expected |= {"prometheus", "grafana"}

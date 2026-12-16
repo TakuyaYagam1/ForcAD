@@ -460,7 +460,7 @@ def _private_directory(path):
     return path
 
 
-def capture_files(directory):
+def _capture_file_records(directory):
     directory = Path(directory)
     if not directory.exists() or directory.is_symlink():
         return []
@@ -473,21 +473,66 @@ def capture_files(directory):
         except FileNotFoundError:
             continue
         if stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid():
-            files.append(path)
+            files.append((path, info))
     return files
+
+
+def capture_files(directory):
+    return [path for path, _ in _capture_file_records(directory)]
+
+
+def _capture_prune_candidates(records, keep):
+    if keep < 0 or keep > MAX_CAPTURE_FILES:
+        raise ValueError("Invalid capture retention limit")
+    records.sort(key=lambda record: (record[1].st_mtime_ns, record[0].name))
+    return records[: max(0, len(records) - keep)]
+
+
+def _capture_reclaimable_bytes(candidates):
+    """Count allocated blocks that unlinking candidates will release."""
+    links = {}
+    for _, info in candidates:
+        # st_blocks is per inode; count it once only when all links are candidates.
+        inode = (info.st_dev, info.st_ino)
+        count, representative = links.get(inode, (0, info))
+        links[inode] = (count + 1, representative)
+    return sum(
+        info.st_blocks * 512
+        for count, info in links.values()
+        if info.st_nlink == count
+    )
+
+
+def _remove_capture_candidates(candidates):
+    removed = 0
+    for path, planned in candidates:
+        try:
+            current = path.lstat()
+        except FileNotFoundError:
+            continue
+        # Keep the plan bound to the regular file that was inspected.
+        if (
+            not _CAPTURE_NAME.fullmatch(path.name)
+            or not stat.S_ISREG(current.st_mode)
+            or current.st_uid != os.geteuid()
+            or (current.st_dev, current.st_ino) != (planned.st_dev, planned.st_ino)
+            or current.st_blocks != planned.st_blocks
+            or (planned.st_nlink == 1 and current.st_nlink != 1)
+        ):
+            continue
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            continue
+        removed += 1
+    return removed
 
 
 def prune_capture_files(directory, keep=MAX_CAPTURE_FILES - RING_CAPTURE_FILES):
     """Keep restart leftovers below the global ring-buffer file budget."""
-    if keep < 0 or keep > MAX_CAPTURE_FILES:
-        raise ValueError("Invalid capture retention limit")
-    files = capture_files(directory)
-    files.sort(key=lambda path: (path.stat().st_mtime_ns, path.name))
-    removed = 0
-    for path in files[: max(0, len(files) - keep)]:
-        path.unlink()
-        removed += 1
-    return removed
+    records = _capture_file_records(directory)
+    candidates = _capture_prune_candidates(records, keep)
+    return _remove_capture_candidates(candidates)
 
 
 def _capture_timestamp(path):
@@ -810,25 +855,33 @@ def _human_bytes(value):
 
 def pcap_status(directory=CAPTURE_DIRECTORY):
     directory = Path(directory)
-    files = capture_files(directory)
-    used = sum(path.stat().st_size for path in files)
+    records = _capture_file_records(directory)
+    candidates = _capture_prune_candidates(
+        records, MAX_CAPTURE_FILES - RING_CAPTURE_FILES
+    )
+    used = sum(info.st_size for _, info in records)
+    reclaimable = _capture_reclaimable_bytes(candidates)
     if directory.exists() and not directory.is_symlink():
         free = shutil.disk_usage(directory).free
     else:
         free = shutil.disk_usage(directory.parent).free
     print(
         f"Capture storage: {_human_bytes(used)} used; "
-        f"{len(files)}/{MAX_CAPTURE_FILES} files; "
+        f"{len(records)}/{MAX_CAPTURE_FILES} files; "
         f"budget <= {_human_bytes(CAPTURE_STORAGE_LIMIT_BYTES)}; "
         f"filesystem free {_human_bytes(free)}"
     )
     print(
-        "Start free-space requirement: "
+        f"Restart cleanup: {len(candidates)} obsolete segments; "
+        f"{_human_bytes(reclaimable)} reclaimable"
+    )
+    print(
+        "Start free-space requirement after cleanup: "
         f"{_human_bytes(RING_CAPTURE_FILES * CAPTURE_FILE_LIMIT_BYTES)} ring + "
         f"{_human_bytes(MAX_EXPORT_BYTES)} exports + "
         f"{_human_bytes(CAPTURE_RESERVE_BYTES)} reserve"
     )
-    timestamps = [(_capture_timestamp(path), path.name) for path in files]
+    timestamps = [(_capture_timestamp(path), path.name) for path, _ in records]
     timestamps = [(stamp, name) for stamp, name in timestamps if stamp is not None]
     if timestamps:
         oldest, name = min(timestamps)
@@ -859,14 +912,14 @@ def load_inventory(path):
     return normalize_inventory(value["teams"])
 
 
-def _capture_preflight(directory):
+def _capture_preflight(directory, candidates=()):
     required = (
         RING_CAPTURE_FILES * CAPTURE_FILE_LIMIT_BYTES
         + CAPTURE_RESERVE_BYTES
         + MAX_EXPORT_BYTES
     )
     free = shutil.disk_usage(directory).free
-    if free < required:
+    if free + _capture_reclaimable_bytes(candidates) < required:
         raise ValueError(
             "Observer: insufficient free space for the full capture ring, "
             "export allowance, and 10 GiB filesystem reserve"
@@ -877,9 +930,19 @@ def pcap_capture(inventory_path, directory):
     teams = load_inventory(inventory_path)
     capture_filter = build_capture_filter(teams)
     directory = _private_directory(directory)
-    _capture_preflight(directory)
-    prune_capture_files(directory)
-    used_prefixes = {path.name.split("_", 2)[1] for path in capture_files(directory)}
+    keep = MAX_CAPTURE_FILES - RING_CAPTURE_FILES
+    records = _capture_file_records(directory)
+    candidates = _capture_prune_candidates(records, keep)
+    _capture_preflight(directory, candidates)
+    if candidates:
+        _remove_capture_candidates(candidates)
+        records = _capture_file_records(directory)
+        if len(records) > keep:
+            raise ValueError(
+                "Observer: capture cleanup left more files than the retention limit"
+            )
+        _capture_preflight(directory)
+    used_prefixes = {path.name.split("_", 2)[1] for path, _ in records}
     run_id = time.time_ns()
     while str(run_id) in used_prefixes:
         run_id += 1

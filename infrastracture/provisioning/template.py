@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -104,11 +105,42 @@ def _validate_qcow(path, run):
         raise ValueError("QCOW2 template disk must not exceed 8 GiB")
 
 
-def create_template(settings, description, run: Callable[..., str]) -> None:
-    """Verify, customize, and import the source image as a Proxmox template."""
-    if not callable(run):
-        raise TypeError("run must be callable")
-    template_id = settings["template_id"]
+def template_phase(settings, config, recorded):
+    """Recover a lost qm reply without replacing a disk or adopting extra devices."""
+    vmid = settings["template_id"]
+    phases = ("reserved", "created", "imported", "bootable")
+    unexpected = f"VMID {vmid}: unexpected partial template configuration"
+    if recorded not in phases:
+        raise ValueError(unexpected)
+    for device, value in config.items():
+        if not re.fullmatch(
+            r"(?:ide|scsi|sata|virtio|unused|net|efidisk|tpmstate)\d+", device
+        ):
+            continue
+        if device not in ("scsi0", "ide2"):
+            raise ValueError(unexpected)
+        volume = value.partition(",")[0].removeprefix("file=")
+        storage, _, path = volume.partition(":")
+        suffix = r"disk-\d+" if device == "scsi0" else "cloudinit"
+        if storage != settings["storage"] or not re.fullmatch(
+            rf"(?:{vmid}/)?vm-{vmid}-{suffix}(?:\.(?:qcow2|raw|vmdk))?", path
+        ):
+            raise ValueError(unexpected)
+    if "ide2" in config:
+        if "scsi0" not in config or config.get("boot") != "order=scsi0":
+            raise ValueError(unexpected)
+        actual = "bootable"
+    elif "scsi0" in config:
+        actual = "imported"
+    else:
+        actual = "created"
+    if phases.index(actual) < phases.index(recorded):
+        raise ValueError(unexpected)
+    return actual
+
+
+def _import_disk(settings, description, run, phase, checkpoint):
+    vmid = str(settings["template_id"])
     storage = settings["storage"]
     image = settings["image"]
     expected_digest = settings["image_sha512"].lower()
@@ -143,35 +175,37 @@ def create_template(settings, description, run: Callable[..., str]) -> None:
             timeout=3600,
         )
 
-        vmid = str(template_id)
-        run(
-            "qm",
-            "create",
-            vmid,
-            "--name",
-            _TEMPLATE_NAME,
-            "--description",
-            description,
-            "--ostype",
-            "l26",
-            "--machine",
-            "q35",
-            "--bios",
-            "seabios",
-            "--cpu",
-            "host",
-            "--scsihw",
-            "virtio-scsi-single",
-            "--agent",
-            "enabled=1",
-            "--serial0",
-            "socket",
-            "--vga",
-            "serial0",
-            "--citype",
-            "nocloud",
-            timeout=300,
-        )
+        if phase == "reserved":
+            run(
+                "qm",
+                "create",
+                vmid,
+                "--name",
+                _TEMPLATE_NAME,
+                "--description",
+                description,
+                "--ostype",
+                "l26",
+                "--machine",
+                "q35",
+                "--bios",
+                "seabios",
+                "--cpu",
+                "host",
+                "--scsihw",
+                "virtio-scsi-single",
+                "--agent",
+                "enabled=1",
+                "--serial0",
+                "socket",
+                "--vga",
+                "serial0",
+                "--citype",
+                "nocloud",
+                timeout=300,
+            )
+            if checkpoint:
+                checkpoint("created")
         disk_spec = (
             f"{storage}:0,import-from={staged_image},discard=on,iothread=1,ssd=1"
         )
@@ -183,14 +217,31 @@ def create_template(settings, description, run: Callable[..., str]) -> None:
             disk_spec,
             timeout=300,
         )
+
+
+def create_template(
+    settings, description, run: Callable[..., str], *, phase="reserved", checkpoint=None
+) -> None:
+    """Resume at the last verified Proxmox operation, never reimport an attached disk."""
+    vmid = str(settings["template_id"])
+    if phase in ("reserved", "created"):
+        _import_disk(settings, description, run, phase, checkpoint)
+        if checkpoint:
+            checkpoint("imported")
+        phase = "imported"
+    if phase == "imported":
         run(
             "qm",
             "set",
             vmid,
             "--ide2",
-            f"{storage}:cloudinit",
+            f"{settings['storage']}:cloudinit",
             "--boot",
             "order=scsi0",
             timeout=300,
         )
-        run("qm", "template", vmid, timeout=300)
+        if checkpoint:
+            checkpoint("bootable")
+    elif phase != "bootable":
+        raise ValueError(f"VMID {vmid}: unknown template phase")
+    run("qm", "template", vmid, timeout=300)

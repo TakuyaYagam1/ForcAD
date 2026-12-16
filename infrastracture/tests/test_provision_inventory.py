@@ -153,6 +153,21 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(failure.exception.code, 1)
             self.assertIn("Run this operation as root", errors.getvalue())
 
+    def test_retry_can_switch_clone_mode_without_regenerating_wireguard(self):
+        with tempfile.TemporaryDirectory() as work:
+            runtime = Path(work)
+            snapshot = runtime / "settings.toml"
+            snapshot.write_text(self.enabled)
+            changed = self.load(
+                self.enabled.replace('clone_mode = "linked"', 'clone_mode = "full"')
+            )
+            cli._check_runtime(changed, runtime)
+            self.assertEqual(changed["proxmox"]["vulnbox"]["clone_mode"], "full")
+            self.assertEqual(snapshot.read_text(), self.enabled)
+            changed["network"]["team_vlan_start"] += 1
+            with self.assertRaisesRegex(ValueError, "differs from"):
+                cli._check_runtime(changed, runtime)
+
     def test_invalid_vm_plans_fail_before_render(self):
         for old, new in (
             ("template_id = 9000", "template_id = 410"),

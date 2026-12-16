@@ -49,6 +49,20 @@ def show_plan(settings, vms):
             print(f"  {nic['name']} {nic['bridge']}{tag}  {address}")
 
 
+def _check_runtime(config, runtime):
+    snapshot = render.load_config(runtime / "settings.toml", require_assets=False)
+    # Copy vs linked affects only qm clone, not the rendered role archives.
+    # Existing guests still require an exact match against their own receipts.
+    previous = snapshot["proxmox"]
+    if previous["enabled"]:
+        previous["clone_mode"] = config["proxmox"]["clone_mode"]
+        previous["vulnbox"]["clone_mode"] = config["proxmox"]["vulnbox"]["clone_mode"]
+    if snapshot != config:
+        raise ValueError(
+            "settings.toml differs from the rendered runtime; check the deployment before continuing"
+        )
+
+
 def execute(args):
     config = render.load_config(args.config, require_assets=False)
     vms = machines(config)
@@ -68,13 +82,7 @@ def execute(args):
     if os.geteuid() != 0:
         raise ValueError("Run this operation as root on the Proxmox node")
     if args.action == "apply":
-        snapshot = render.load_config(
-            args.runtime / "settings.toml", require_assets=False
-        )
-        if snapshot != config:
-            raise ValueError(
-                "settings.toml differs from the rendered runtime; check the deployment before continuing"
-            )
+        _check_runtime(config, args.runtime)
     base = Path("/var/lib/forcad-provisioning")
     state = base / deployment
     for directory in (base, state):
