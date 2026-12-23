@@ -8,10 +8,12 @@ ADD --checksum=sha256:252f2514b6faed19021680bf8020d21c8088784639e3ba4d08a3b8bade
 
 FROM package-${TARGETARCH} AS package
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+# The Ubuntu base carries Pebble, but this image runs Zeek directly.
 RUN --mount=from=package,source=/zeek.deb,target=/tmp/zeek.deb \
     apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/zeek.deb curl \
+    && rm -f /usr/bin/pebble \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/zeek/bin:${PATH}"
 USER 10001:10001

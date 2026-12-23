@@ -1,6 +1,6 @@
-FROM nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+FROM nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
 
-# Alpine 3.22 security fixes for CVE-2026-124709 and CVE-2026-140044.
+# Alpine security fixes for CVE-2026-124709 and CVE-2026-140044.
 RUN apk add --no-cache --upgrade \
         'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' \
         'busybox>=1.37.0-r21' 'busybox-binsh>=1.37.0-r21' 'ssl_client>=1.37.0-r21' \
