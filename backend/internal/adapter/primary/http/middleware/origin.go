@@ -9,13 +9,13 @@ import (
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/primary/http/api"
 )
 
-func AdminOrigin(publicOrigin string) func(http.Handler) http.Handler {
+func AdminOrigin(allowedOrigins ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(r.URL.Path, "/api/v1/admin/") && unsafeMethod(r.Method) {
 				w.Header().Add("Vary", "Origin, Sec-Fetch-Site, Referer")
 
-				if !adminRequestOrigin(r, publicOrigin) {
+				if !adminRequestOrigin(r, allowedOrigins) {
 					WriteError(w, http.StatusForbidden, api.ApiError{
 						Error: "Cross-origin administrative request rejected",
 					})
@@ -46,23 +46,23 @@ func unsafeMethod(method string) bool {
 	return method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
 }
 
-func adminRequestOrigin(r *http.Request, allowed string) bool {
+func adminRequestOrigin(r *http.Request, allowed []string) bool {
 	if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" || site == "same-site" {
 		return false
 	}
 
-	if allowed == "" {
+	if len(allowed) == 0 {
 		scheme := "http"
 
 		if IsSecureRequest(r.Context()) {
 			scheme = "https"
 		}
 
-		allowed = scheme + "://" + r.Host
+		allowed = []string{scheme + "://" + r.Host}
 	}
 
 	if origins := r.Header.Values("Origin"); len(origins) != 0 {
-		return len(origins) == 1 && sameOrigin(origins[0], allowed)
+		return len(origins) == 1 && anySameOrigin(origins[0], allowed)
 	}
 
 	if refs := r.Header.Values("Referer"); len(refs) != 0 {
@@ -76,12 +76,22 @@ func adminRequestOrigin(r *http.Request, allowed string) bool {
 			return false
 		}
 
-		return sameOrigin(ref.Scheme+"://"+ref.Host, allowed)
+		return anySameOrigin(ref.Scheme+"://"+ref.Host, allowed)
 	}
 
 	// Non-browser clients may omit Origin/Fetch Metadata. Authenticated
 	// mutations still require their session-bound token in a custom header.
 	return true
+}
+
+func anySameOrigin(candidate string, allowed []string) bool {
+	for _, origin := range allowed {
+		if sameOrigin(candidate, origin) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func sameOrigin(a, b string) bool {

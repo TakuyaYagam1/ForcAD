@@ -23,6 +23,7 @@ containerd_was_active=inactive
 containerd_was_enabled=disabled
 created_directories=()
 project_volumes_before=()
+project_volumes_created=()
 sysctl_before=
 firewall_before=
 host_install_started=false
@@ -187,15 +188,15 @@ run_control_down() {
     local binary="$target/backend/bin/forcad"
     if [[ -f "$binary" && ! -L "$binary" && -x "$binary" ]]; then
         if [[ "$monitoring" == true ]]; then
-            "$binary" control --project-root "$target" monitoring down -v --remove-orphans
+            "$binary" control --project-root "$target" monitoring down --remove-orphans
         else
-            "$binary" control --project-root "$target" down -v --remove-orphans
+            "$binary" control --project-root "$target" down --remove-orphans
         fi
     elif [[ "$go_environment_ready" == true ]]; then
         if [[ "$monitoring" == true ]]; then
-            (cd "$target" && ./control.sh monitoring down -v --remove-orphans)
+            (cd "$target" && ./control.sh monitoring down --remove-orphans)
         else
-            (cd "$target" && ./control.sh down -v --remove-orphans)
+            (cd "$target" && ./control.sh down --remove-orphans)
         fi
     fi
 }
@@ -251,18 +252,64 @@ purge_rollback_packages() {
     apt-get purge -y -- "${packages[@]}"
 }
 
-remove_created_project_volumes() {
-    local volume known
+volume_identity_record() {
+    local volume="$1" inspect digest
+    inspect="$(docker volume inspect --format '{{json .}}' "$volume")" || {
+        echo "Could not inspect Compose volume: $volume" >&2
+        return 1
+    }
+    [[ -n "$inspect" ]] || {
+        echo "Empty inspection for Compose volume: $volume" >&2
+        return 1
+    }
+    digest="$(printf '%s' "$inspect" | sha256sum | cut -d ' ' -f 1)"
+    [[ "$digest" =~ ^[a-f0-9]{64}$ ]] || {
+        echo "Could not hash Compose volume: $volume" >&2
+        return 1
+    }
+    printf '%s\t%s\n' "$volume" "$digest"
+}
+
+capture_created_project_volumes() {
+    local volume
     local current=()
+    local captured=()
     mapfile -t current < <(
         docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
     )
     for volume in "${current[@]}"; do
-        known=false
-        for baseline in "${project_volumes_before[@]}"; do
-            [[ "$volume" == "$baseline" ]] && known=true && break
+        [[ "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+            echo "Invalid Compose volume name: $volume" >&2
+            return 1
+        }
+        captured+=("$(volume_identity_record "$volume")")
+    done
+    project_volumes_created=("${captured[@]}")
+}
+
+remove_created_project_volumes() {
+    local volume digest record extra current_record current_volume present
+    local current=()
+    mapfile -t current < <(
+        docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+    )
+    for record in "${project_volumes_created[@]}"; do
+        IFS=$'\t' read -r volume digest extra <<< "$record"
+        [[ -n "$volume" && "$digest" =~ ^[a-f0-9]{64}$ && -z "${extra:-}" ]] || {
+            echo "Invalid recorded Compose volume identity" >&2
+            return 1
+        }
+        present=false
+        for current_volume in "${current[@]}"; do
+            [[ "$current_volume" == "$volume" ]] && present=true && break
         done
-        [[ "$known" == true ]] || docker volume rm "$volume" || return 1
+        [[ "$present" == true ]] || continue
+        current_record="$(volume_identity_record "$volume")" || return 1
+        [[ "$current_record" == "$record" ]] || {
+            echo "Compose volume identity changed; refusing to remove $volume" >&2
+            return 1
+        }
+        docker volume rm "$volume" || return 1
     done
 }
 
@@ -329,7 +376,16 @@ rollback() {
 trap rollback EXIT
 
 install_dependencies
-git clone --depth 1 --branch "$revision" --single-branch "$repo" "$target"
+git init --quiet "$target"
+created=true
+git -C "$target" remote add origin "$repo"
+git -C "$target" fetch --depth 1 origin "$revision"
+git -C "$target" checkout --detach --quiet "$revision"
+checked_out_revision="$(git -C "$target" rev-parse --verify HEAD)"
+if [[ "$checked_out_revision" != "$revision" ]]; then
+    echo "Checked out revision mismatch: expected $revision, got $checked_out_revision" >&2
+    exit 1
+fi
 created=true
 dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' | awk '$1 == "installed" {print $2}' | sort -u > "$target/.forcad-current-packages"
 comm -13 "$packages_before" "$target/.forcad-current-packages" > "$target/.forcad-managed-packages"
@@ -412,19 +468,11 @@ if [[ "$monitoring" == true ]]; then
 else
     ./control.sh start
 fi
+capture_created_project_volumes
 bash "$bundle_dir/test.sh"
-mapfile -t project_volumes < <(
-    docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
-)
-for volume in "${project_volumes[@]}"; do
-    [[ "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
-        echo "Invalid Compose volume name: $volume" >&2
-        exit 1
-    }
-done
 : > "$target/.forcad-compose-volumes"
-if ((${#project_volumes[@]})); then
-    printf '%s\n' "${project_volumes[@]}" > "$target/.forcad-compose-volumes"
+if ((${#project_volumes_created[@]})); then
+    printf '%s\n' "${project_volumes_created[@]}" > "$target/.forcad-compose-volumes"
 fi
 chmod 0600 "$target/.forcad-compose-volumes"
 printf 'compose-volumes_sha256=%s\n' \

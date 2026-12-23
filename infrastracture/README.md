@@ -76,9 +76,13 @@ The Router installer does not configure Docker on the team VMs. Follow the
 [mirror setup](COMMANDS.md#docker-hub-mirror) on each vulnbox, including the
 NPC, before deploying services.
 
-`env.public_host` is the private ForcAD bind address. `PUBLIC_ORIGIN` is
-derived separately from the Router WAN address, or from `board_tls.domain` when
-TLS is enabled with an external domain. Set `[board_tls] enabled = true` to
+`env.public_host` is the private ForcAD bind address. `PUBLIC_ORIGIN` remains
+the external browser origin, derived from the Router WAN address or from
+`board_tls.domain` when TLS is enabled with an external domain. The generated
+comma-separated `PUBLIC_ORIGINS` list contains that public origin and the private
+`http://<ForcAD IP>` origin so exact-origin CSRF checks accept administrator
+requests through either path without broadening the public origin.
+Set `[board_tls] enabled = true` to
 serve the board over HTTPS as well. Choose the certificate with `mode`
 (`self-signed` for the Router WAN IP and the ForcAD IP, or `files` for your own
 PEM pair under `public/tls/`; `acme` is planned). `public_ports` (80 and/or 443)

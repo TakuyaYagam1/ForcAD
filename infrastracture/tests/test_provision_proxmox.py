@@ -458,8 +458,10 @@ class ProxmoxTests(unittest.TestCase):
                 )
             },
             {"scsi0": "SSD-NVME:test,size=8G"},
+            {"scsi0": "SSD-NVME:foreign,size=3G"},
             {"ide2": "local:broken"},
             {"cicustom": "user=local:snippets/foreign.yaml"},
+            {"net1": cfg["net0"]},
         )
         for change in changes:
             with self.subTest(change=change), patch.dict(cfg, change):
@@ -468,6 +470,62 @@ class ProxmoxTests(unittest.TestCase):
         self.assertFalse(
             any(command[:2] == ("qm", "start") for command in self.node.commands)
         )
+
+    def test_ready_guest_rejects_modified_cloud_init_snippet(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        snippet = self.node.path / f"{self.pve._record(vm)['marker']}-network.yaml"
+        snippet.write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "snippet"):
+            self.pve.apply([vm], ["ssh-ed25519 test"])
+
+    def test_ready_guest_rejects_missing_cloud_init_snippet(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        snippet = self.node.path / f"{self.pve._record(vm)['marker']}-network.yaml"
+        snippet.unlink()
+        with self.assertRaisesRegex(ValueError, "snippet"):
+            self.pve.apply([vm], ["ssh-ed25519 test"])
+
+    def test_ready_guest_rejects_insecure_cloud_init_snippet_permissions(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        snippet = self.node.path / f"{self.pve._record(vm)['marker']}-network.yaml"
+        snippet.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "snippet"):
+            self.pve.apply([vm], ["ssh-ed25519 test"])
+
+    def test_ready_guest_rejects_cloud_init_snippet_symlink(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        snippet = self.node.path / f"{self.pve._record(vm)['marker']}-network.yaml"
+        replacement = self.node.path / "replacement.yaml"
+        replacement.write_bytes(snippet.read_bytes())
+        snippet.unlink()
+        snippet.symlink_to(replacement)
+        with self.assertRaisesRegex(ValueError, "snippet"):
+            self.pve.apply([vm], ["ssh-ed25519 test"])
+
+    def test_ready_guest_rejects_cloud_init_snippet_wrong_path(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        volume = next(iter(self.pve._record(vm)["snippets"]))
+
+        def wrong_path(*args, **kwargs):
+            if args[:3] == ("pvesm", "path", volume):
+                return str(self.node.path / "wrong-name.yaml")
+            return self.node(*args, **kwargs)
+
+        with patch.object(self.pve, "run", side_effect=wrong_path):
+            with self.assertRaisesRegex(ValueError, "snippet"):
+                self.pve.apply([vm], ["ssh-ed25519 test"])
+
+    def test_ready_guest_rejects_unowned_cloud_init_snippet(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        with patch.object(proxmox.os, "geteuid", return_value=os.geteuid() + 1):
+            with self.assertRaisesRegex(ValueError, "snippet"):
+                self.pve.apply([vm], ["ssh-ed25519 test"])
 
     def test_snippet_parent_must_be_private_and_not_a_symlink(self):
         vm = self.vms[0]

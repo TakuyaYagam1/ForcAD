@@ -307,7 +307,9 @@ WireGuard UDP ports; non-public forwarded ranges are blocked.
 
 In `game`, participants can ping vulnboxes. Other ICMP traffic on this path is
 limited to related Destination Unreachable (including Fragmentation Needed for
-path MTU discovery), Time Exceeded and Parameter Problem messages.
+path MTU discovery), Time Exceeded and Parameter Problem messages. These
+diagnostics are accepted only from a team VLAN for a tracked participant or
+Router flow whose original destination is a vulnbox.
 
 To switch phase, validate the file, change the active include and reload the
 firewall (replace `game` with `pre-game` or `npc-attack`):

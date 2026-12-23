@@ -206,6 +206,16 @@ class RenderTests(unittest.TestCase):
         environment = render.forcad_environment(config)
         self.assertIn('FORCAD_NGINX_BIND="10.183.2.10"', environment)
         self.assertIn('FORCAD_NGINX_TLS_BIND="10.183.2.10"', environment)
+        self.assertIn('PUBLIC_ORIGIN="https://board.example.org"', environment)
+        self.assertIn(
+            'PUBLIC_ORIGINS="https://board.example.org,http://10.183.2.10"',
+            environment,
+        )
+        files = render.fresh_forcad_files(config)
+        self.assertIn(
+            'PUBLIC_ORIGINS="https://board.example.org,http://10.183.2.10"\n',
+            files["forcad/host/environment.env"],
+        )
 
     def test_https_origin_requires_tls_and_public_listener(self):
         source = (ROOT / "settings.example.toml").read_text().replace(
@@ -237,14 +247,35 @@ class RenderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "immutable"):
                 render.load_config(path)
 
+    def test_installer_fetches_sha_detached_and_verifies_head(self):
+        script = render.fresh_forcad_bundle(self.config)["forcad/install.sh"]
+        self.assertNotIn('git clone --depth 1 --branch "$revision"', script)
+        self.assertIn('git -C "$target" fetch --depth 1 origin "$revision"', script)
+        self.assertIn('git -C "$target" checkout --detach --quiet "$revision"', script)
+        self.assertIn('git -C "$target" rev-parse --verify HEAD', script)
+
     def test_wan_diagnostics_require_related_vulnbox_tuples(self):
         rules = render.router_rules(self.config)
-        self.assertIn(
-            "iifname $wan_if ct state related ct original ip daddr $vulnboxes "
+        wan_diagnostics = (
+            "iifname $wan_if ct state related ct original ip daddr $wan_ip "
             "meta l4proto icmp icmp type { destination-unreachable, time-exceeded, "
-            "parameter-problem } counter accept",
-            rules,
+            "parameter-problem } counter accept"
         )
+        team_diagnostics = (
+            "iifname $team_ifs ct state related "
+            "ct original ip saddr { $attack_net, $forcad_ip } "
+            "ct original ip daddr $vulnboxes meta l4proto icmp "
+            "icmp type { destination-unreachable, time-exceeded, parameter-problem } "
+            "counter accept"
+        )
+        generic_related = "ct state related meta l4proto != icmp counter accept"
+        input_rules = rules.split("    # Recheck", 1)[0]
+        self.assertIn(wan_diagnostics, rules)
+        self.assertIn(team_diagnostics, rules)
+        self.assertIn("ct state established counter accept", input_rules)
+        self.assertLess(rules.index(wan_diagnostics), rules.index(generic_related))
+        self.assertLess(rules.index(team_diagnostics), rules.index("jump phase_rules"))
+        self.assertNotIn("ct state established,related counter accept", input_rules)
         self.assertNotIn(
             "ct state related meta l4proto icmp icmp type { destination-unreachable, "
             "time-exceeded, parameter-problem } counter accept",
@@ -1984,19 +2015,21 @@ class RenderTests(unittest.TestCase):
         self.assertIn("Fresh installation", files["forcad/install.sh"])
         self.assertLess(
             files["forcad/install.sh"].index("apt-get update"),
-            files["forcad/install.sh"].index("git clone"),
+            files["forcad/install.sh"].index("git init"),
         )
         self.assertIn("docker volume ls -q", files["forcad/install.sh"])
         self.assertIn(
-            "./control.sh monitoring down -v --remove-orphans",
+            "./control.sh monitoring down --remove-orphans",
             files["forcad/install.sh"],
         )
         self.assertIn(
-            "./control.sh down -v --remove-orphans", files["forcad/install.sh"]
+            "./control.sh down --remove-orphans", files["forcad/install.sh"]
         )
         self.assertIn("docker volume rm", files["forcad/install.sh"])
         self.assertIn(".forcad-managed-packages", files["forcad/install.sh"])
-        self.assertIn("down -v --remove-orphans", files["forcad/uninstall.sh"])
+        self.assertNotIn("down -v --remove-orphans", files["forcad/install.sh"])
+        self.assertNotIn("down -v --remove-orphans", files["forcad/uninstall.sh"])
+        self.assertIn("down --remove-orphans", files["forcad/uninstall.sh"])
         self.assertIn('rm -rf -- "$target"', files["forcad/uninstall.sh"])
         self.assertIn("apt-get purge -y", files["forcad/uninstall.sh"])
         self.assertIn("--discard-backups", files["forcad/uninstall.sh"])

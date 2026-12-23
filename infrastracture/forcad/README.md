@@ -46,8 +46,10 @@ staged passwords and targets are reused, but dashboards may not be ready yet.
 
 `sudo bash uninstall.sh --confirm` permanently removes the managed checkout,
 database and the Compose volumes recorded as created by this installation. It
-does not remove unrelated volumes that share the project label; there is no
-dry-run. Package and Docker cleanup is optional. Pre-existing packages are
+checks each recorded volume's inspection digest immediately before removal and
+refuses cleanup if a volume was recreated or changed, so unrelated volumes that
+share a name or project label are preserved. Package and Docker cleanup is
+optional. Pre-existing packages are
 kept, and purge stops if unrelated Docker resources make ownership unclear. A
 failed fresh install restores recorded host mutations or leaves recovery records
 for retry. See

@@ -101,7 +101,9 @@ kind = "npc"
 highlighted = true
 
 # Branding assets are relative to public/brand/. public_host is the address
-# assigned to the ForcAD host inside network.forcad.
+# assigned to the ForcAD host inside network.forcad. The generated
+# PUBLIC_ORIGINS setting accepts both the external board origin and this
+# private HTTP origin for administrator requests.
 [env]
 # Example address only. Set the actual address assigned to the ForcAD host.
 public_host = "10.183.2.10"

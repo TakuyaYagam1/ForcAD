@@ -21,6 +21,7 @@ type Config struct {
 	HTTPAddr                string
 	HTTPMaxInflight         int
 	PublicOrigin            string
+	PublicOrigins           []string
 	TrustedProxyCIDRs       []string
 	LoginRateLimitAtProxy   bool
 	MetricsAddr             string
@@ -92,10 +93,18 @@ func Load(lookup LookupEnv) (Config, error) {
 		return fallback
 	}
 
+	publicOrigin := strings.TrimRight(value("PUBLIC_ORIGIN", ""), "/")
+	publicOrigins := parseOrigins(value("PUBLIC_ORIGINS", ""))
+
+	if len(publicOrigins) == 0 && publicOrigin != "" {
+		publicOrigins = []string{publicOrigin}
+	}
+
 	c := Config{
 		Role:                    value("FORCAD_ROLE", "api"),
 		HTTPAddr:                value("HTTP_ADDR", ":5000"),
-		PublicOrigin:            strings.TrimRight(value("PUBLIC_ORIGIN", ""), "/"),
+		PublicOrigin:            publicOrigin,
+		PublicOrigins:           publicOrigins,
 		MetricsAddr:             value("METRICS_ADDR", ":9090"),
 		DatabaseURL:             value("DATABASE_URL", ""),
 		DatabasePoolerAddr:      value("DATABASE_POOLER_ADDR", ""),
@@ -409,14 +418,46 @@ func (c Config) validateHTTP() error {
 	}
 
 	if c.PublicOrigin != "" {
-		u, err := url.Parse(c.PublicOrigin)
+		if err := validateOrigin(c.PublicOrigin, "PUBLIC_ORIGIN", location); err != nil {
+			return err
+		}
+	}
 
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
-			return fmt.Errorf("%s - PUBLIC_ORIGIN must be an HTTP or HTTPS origin without a path", location)
+	for _, origin := range c.PublicOrigins {
+		if err := validateOrigin(origin, "PUBLIC_ORIGINS", location); err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+func validateOrigin(value, name, location string) error {
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
+		parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" ||
+		parsed.Fragment != "" || parsed.Path != "" {
+		return fmt.Errorf("%s - %s must be an HTTP or HTTPS origin without a path", location, name)
+	}
+
+	return nil
+}
+
+func parseOrigins(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+
+	raw = strings.ReplaceAll(raw, "\r", "\n")
+	origins := []string{}
+
+	for _, line := range strings.Split(raw, "\n") {
+		for _, value := range strings.Split(line, ",") {
+			origins = append(origins, strings.TrimRight(strings.TrimSpace(value), "/"))
+		}
+	}
+
+	return origins
 }
 
 func (c Config) validateRole() error {

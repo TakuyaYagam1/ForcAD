@@ -1197,6 +1197,10 @@ def board_origin(config):
     return f"{env['public_scheme']}://{public_host}"
 
 
+def private_origin(config):
+    return f"http://{config['env']['public_host']}"
+
+
 def forcad_environment(config):
     env = config["env"]
     values = {
@@ -1204,6 +1208,7 @@ def forcad_environment(config):
         "FORCAD_NGINX_BIND": env["public_host"],
         "FORCAD_ADMIN_CIDR": config["network"]["admin_vpn"],
         "PUBLIC_ORIGIN": board_origin(config),
+        "PUBLIC_ORIGINS": ",".join((board_origin(config), private_origin(config))),
         "PUBLIC_SCHEME": env["public_scheme"],
         "VITE_BRAND_NAME": env["brand_name"],
         "VITE_BRAND_LOGO": "/brand/" + env["brand_logo"],
@@ -1443,7 +1448,9 @@ def fresh_forcad_files(config):
             'FORCAD_NGINX_BIND="'
             + config["env"]["public_host"]
             + '"\n'
-            + f'PUBLIC_ORIGIN="{board_origin(config)}"\nPUBLIC_SCHEME="'
+            + f'PUBLIC_ORIGIN="{board_origin(config)}"\n'
+            + f'PUBLIC_ORIGINS="{board_origin(config)},{private_origin(config)}"\n'
+            + 'PUBLIC_SCHEME="'
             + config["env"]["public_scheme"]
             + '"\n'
             + f'FORCAD_ADMIN_CIDR="{config["network"]["admin_vpn"]}"\n'

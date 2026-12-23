@@ -131,16 +131,26 @@ if [[ -e "$target/.forcad-resources-before" || -L "$target/.forcad-resources-bef
     verify_record resources-applied
     resources_recorded=true
 fi
-compose_volumes=()
+compose_volume_names=()
+compose_volume_digests=()
 if [[ -e "$target/.forcad-compose-volumes" || -L "$target/.forcad-compose-volumes" ]]; then
     verify_record compose-volumes
-    mapfile -t compose_volumes < "$target/.forcad-compose-volumes"
-    for volume in "${compose_volumes[@]}"; do
-        [[ "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+    while IFS=$'\t' read -r volume digest extra; do
+        [[ -n "$volume" && "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
             echo "Invalid Compose volume record: $volume" >&2
             exit 1
         }
-    done
+        if [[ -z "$digest" && -z "${extra:-}" ]]; then
+            # Legacy name-only records cannot prove ownership; leave them in place.
+            continue
+        fi
+        [[ "$digest" =~ ^[a-f0-9]{64}$ && -z "${extra:-}" ]] || {
+            echo "Invalid Compose volume record: $volume" >&2
+            exit 1
+        }
+        compose_volume_names+=("$volume")
+        compose_volume_digests+=("$digest")
+    done < "$target/.forcad-compose-volumes"
 fi
 docker_group=
 if [[ -e "$target/.forcad-docker-group" || -L "$target/.forcad-docker-group" ]]; then
@@ -239,9 +249,9 @@ run_control_down() {
     local binary="$target/backend/bin/forcad"
     if [[ -f "$binary" && ! -L "$binary" && -x "$binary" ]]; then
         if [[ "$monitoring" == true ]]; then
-            "$binary" control --project-root "$target" monitoring down -v --remove-orphans
+            "$binary" control --project-root "$target" monitoring down --remove-orphans
         else
-            "$binary" control --project-root "$target" down -v --remove-orphans
+            "$binary" control --project-root "$target" down --remove-orphans
         fi
         return
     fi
@@ -270,10 +280,50 @@ run_control_down() {
         export PATH="$go_bin:$PATH"
     fi
     if [[ "$monitoring" == true ]]; then
-        (cd "$target" && ./control.sh monitoring down -v --remove-orphans)
+        (cd "$target" && ./control.sh monitoring down --remove-orphans)
     else
-        (cd "$target" && ./control.sh down -v --remove-orphans)
+        (cd "$target" && ./control.sh down --remove-orphans)
     fi
+}
+
+volume_identity_record() {
+    local volume="$1" inspect digest
+    inspect="$(docker volume inspect --format '{{json .}}' "$volume")" || {
+        echo "Could not inspect recorded Compose volume: $volume" >&2
+        return 1
+    }
+    [[ -n "$inspect" ]] || {
+        echo "Empty inspection for recorded Compose volume: $volume" >&2
+        return 1
+    }
+    digest="$(printf '%s' "$inspect" | sha256sum | cut -d ' ' -f 1)"
+    [[ "$digest" =~ ^[a-f0-9]{64}$ ]] || {
+        echo "Could not hash recorded Compose volume: $volume" >&2
+        return 1
+    }
+    printf '%s\t%s\n' "$volume" "$digest"
+}
+
+remove_owned_compose_volumes() {
+    local volume expected current_record present index current_volume volume_output
+    local current=()
+    volume_output="$(docker volume ls -q)"
+    if [[ -n "$volume_output" ]]; then mapfile -t current <<< "$volume_output"; fi
+    for index in "${!compose_volume_names[@]}"; do
+        volume="${compose_volume_names[$index]}"
+        present=false
+        for current_volume in "${current[@]}"; do
+            [[ "$current_volume" == "$volume" ]] && present=true && break
+        done
+        [[ "$present" == true ]] || continue
+        current_record="$(volume_identity_record "$volume")" || return 1
+        expected="$volume"$'\t'"${compose_volume_digests[$index]}"
+        [[ "$current_record" == "$expected" ]] || {
+            echo "Compose volume identity changed; refusing to remove $volume" >&2
+            return 1
+        }
+        docker volume rm "$volume" || return 1
+    done
 }
 
 if [[ -e "$target/.forcad-uninstalled" || -L "$target/.forcad-uninstalled" ]]; then
@@ -284,16 +334,7 @@ else
     systemctl start docker.service
     run_control_down
     # Remove only volumes recorded as created by this installation.
-    volume_output="$(docker volume ls -q)"
-    current_volumes=()
-    if [[ -n "$volume_output" ]]; then mapfile -t current_volumes <<< "$volume_output"; fi
-    for volume in "${current_volumes[@]}"; do
-        owned=false
-        for owned_volume in "${compose_volumes[@]}"; do
-            [[ "$volume" == "$owned_volume" ]] && owned=true && break
-        done
-        [[ "$owned" == true ]] && docker volume rm "$volume"
-    done
+    remove_owned_compose_volumes
     docker_shared=false
     containers="$(docker ps -aq)"
     volumes="$(docker volume ls -q)"

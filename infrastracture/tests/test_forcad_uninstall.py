@@ -72,6 +72,7 @@ class ForcadUninstallTests(unittest.TestCase):
                         'case "$*" in\n'
                         '    "image ls -aq") printf "%s" "${DOCKER_IMAGE_OUTPUT:-}" ;;\n'
                         '    "volume ls -q") printf "%s" "${DOCKER_VOLUME_OUTPUT:-}" ;;\n'
+                        '    "volume inspect --format {{json .}} forcad_owned") printf "%s" "${DOCKER_VOLUME_INSPECT_OUTPUT:-}" ;;\n'
                         '    "buildx du --builder default --format {{.ID}}") printf "%s" "${BUILDX_CACHE_OUTPUT:-}" ;;\n'
                         "esac\n"
                     ),
@@ -155,6 +156,11 @@ class ForcadUninstallTests(unittest.TestCase):
         self.record("resources-before", "{}\n")
         self.record("resources-applied", "{}\n")
 
+    def record_volume(self, name, inspect):
+        digest = hashlib.sha256(inspect.encode()).hexdigest()
+        self.record("compose-volumes", f"{name}\t{digest}\n")
+        self.env["DOCKER_VOLUME_INSPECT_OUTPUT"] = inspect
+
     def remove_daemon_probes(self):
         (self.fake_bin / "forcad-test-dockerd").unlink()
         (self.fake_bin / "forcad-test-containerd").unlink()
@@ -217,7 +223,7 @@ class ForcadUninstallTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text()
-        self.assertIn("control monitoring down -v --remove-orphans", calls)
+        self.assertIn("control monitoring down --remove-orphans", calls)
         self.assertNotIn(secret, result.stdout + result.stderr)
         self.assertNotIn(secret, calls)
 
@@ -231,7 +237,7 @@ class ForcadUninstallTests(unittest.TestCase):
         result = self.uninstall("n\n")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+        self.assertIn("control down --remove-orphans", self.log.read_text())
 
     def test_legacy_env_detection_ignores_comment_only_value(self):
         self.remove_monitoring_record()
@@ -242,7 +248,7 @@ class ForcadUninstallTests(unittest.TestCase):
         result = self.uninstall("n\n")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+        self.assertIn("control down --remove-orphans", self.log.read_text())
 
     def test_legacy_missing_env_uses_base_compose_mode(self):
         self.remove_monitoring_record()
@@ -250,7 +256,7 @@ class ForcadUninstallTests(unittest.TestCase):
         result = self.uninstall("n\n")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("control down -v --remove-orphans", self.log.read_text())
+        self.assertIn("control down --remove-orphans", self.log.read_text())
 
     def test_monitoring_mode_helper_failure_aborts_uninstall(self):
         self.remove_monitoring_record()
@@ -273,7 +279,7 @@ class ForcadUninstallTests(unittest.TestCase):
         result = self.uninstall("yes\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text()
-        self.assertIn("control monitoring down -v --remove-orphans", calls)
+        self.assertIn("control monitoring down --remove-orphans", calls)
         self.assertIn("host --force\n", calls)
         self.assertIn("host --discard-backups", calls)
         for unit in ("docker.service", "docker.socket", "containerd.service"):
@@ -307,16 +313,32 @@ class ForcadUninstallTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
         self.assert_owned_go_removed()
 
-    def test_uninstall_removes_only_recorded_compose_volumes(self):
-        self.record("compose-volumes", "forcad_owned\n")
+    def test_uninstall_removes_owned_volume_when_identity_matches(self):
+        inspect = '{"Name":"forcad_owned","Driver":"local","CreatedAt":"2026-12-24T10:00:00Z"}'
+        self.record_volume("forcad_owned", inspect)
         self.env["DOCKER_VOLUME_OUTPUT"] = "forcad_owned\nother_project\n"
 
         result = self.uninstall("n\n")
 
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text()
+        self.assertIn("docker volume inspect --format {{json .}} forcad_owned", calls)
         self.assertIn("docker volume rm forcad_owned", calls)
         self.assertNotIn("docker volume rm other_project", calls)
+
+    def test_uninstall_refuses_recreated_recorded_volume(self):
+        original = '{"Name":"forcad_owned","Driver":"local","CreatedAt":"2026-12-24T10:00:00Z"}'
+        recreated = '{"Name":"forcad_owned","Driver":"local","CreatedAt":"2026-12-24T11:00:00Z"}'
+        self.record_volume("forcad_owned", original)
+        self.env["DOCKER_VOLUME_INSPECT_OUTPUT"] = recreated
+        self.env["DOCKER_VOLUME_OUTPUT"] = "forcad_owned\n"
+
+        result = self.uninstall("n\n")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("identity", result.stderr)
+        self.assertNotIn("docker volume rm forcad_owned", self.log.read_text())
+        self.assertTrue(self.target.exists())
 
     def test_eof_keeps_packages_and_repeated_uninstall_is_a_noop(self):
         result = self.uninstall()

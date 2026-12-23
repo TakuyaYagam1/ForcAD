@@ -294,6 +294,15 @@ def router():
             quoted_packet=datagram["quote"],
             translated_destination=player,
         )
+    # A related diagnostic for a Router-to-board flow must not be accepted on
+    # the vulnbox path just because its quote targets a tracked connection.
+    datagram = net.probe(
+        "vpn", "board", player, "10.183.2.10", port=80
+    )
+    net.probe(
+        "board", "vpn", "10.183.2.10", player, icmp_type=3,
+        quoted_packet=datagram["quote"], allowed=False,
+    )
     net.probe("vpn", "b", player, box_b, port=9001, udp=True, allowed=False)
     net.probe("vpn", "board", player, "10.183.2.10", port=80)
     net.probe("vpn", "board", player, "10.183.2.10", port=8080, allowed=False)

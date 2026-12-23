@@ -140,19 +140,34 @@ class Proxmox:
             options[key] = item
         return options
 
+    @staticmethod
+    def _volume(value):
+        if not isinstance(value, str):
+            return None
+        return value.split(",", 1)[0].removeprefix("file=")
+
     def _validate_guest_config(self, vm, cfg, record):
         vmid = vm["vmid"]
         if cfg.get("cores") != vm["cores"] or cfg.get("memory") != vm["memory_mb"]:
             raise ValueError(f"VMID {vmid}: live resource configuration differs")
+        expected_nics = {f"net{index}" for index in range(len(vm["nics"]))}
+        actual_nics = {
+            key for key in cfg if key.startswith("net") and key[3:].isdigit()
+        }
+        if actual_nics != expected_nics:
+            raise ValueError(f"VMID {vmid}: live network configuration differs")
         for index, nic in enumerate(vm["nics"]):
             actual = self._parse_config(cfg.get(f"net{index}"))
             expected = self._parse_config(_network(nic))
             if actual != expected:
                 raise ValueError(f"VMID {vmid}: live network configuration differs")
         disk = cfg.get("scsi0")
+        actual_volume = self._volume(disk)
+        expected_volume = record.get("disk_volume")
         if (
-            not isinstance(disk, str)
-            or not disk.startswith(f"{self.settings['storage']}:")
+            not isinstance(expected_volume, str)
+            or actual_volume != expected_volume
+            or not actual_volume.startswith(f"{self.settings['storage']}:")
             or f"size={vm['disk_gb']}G" not in disk.split(",")[1:]
         ):
             raise ValueError(f"VMID {vmid}: live disk configuration differs")
@@ -164,14 +179,13 @@ class Proxmox:
         ):
             raise ValueError(f"VMID {vmid}: live cloud-init drive is invalid")
         snippets = record.get("snippets")
-        if not isinstance(snippets, dict) or set(snippets) != {
+        expected_snippets = {
             f"{self.settings['snippet_storage']}:snippets/"
             + record["marker"]
-            + "-user.yaml",
-            f"{self.settings['snippet_storage']}:snippets/"
-            + record["marker"]
-            + "-network.yaml",
-        }:
+            + f"-{kind}.yaml"
+            for kind in ("user", "network")
+        }
+        if not isinstance(snippets, dict) or set(snippets) != expected_snippets:
             raise ValueError(f"VMID {vmid}: cloud-init snippet receipt is invalid")
         expected_custom = ",".join(
             f"{kind}={self.settings['snippet_storage']}:snippets/"
@@ -185,6 +199,46 @@ class Proxmox:
             not isinstance(private, dict) or private.get("cleanup") != "done"
         ):
             raise ValueError(f"VMID {vmid}: private cloud-init snippet is not cleaned")
+        private_volume = private.get("volume") if private else None
+        for kind in ("user", "network"):
+            volume = (
+                f"{self.settings['snippet_storage']}:snippets/"
+                f"{record['marker']}-{kind}.yaml"
+            )
+            path = Path(self.run("pvesm", "path", volume).strip())
+            filename = volume.rsplit("/", 1)[-1]
+            if (
+                not path.is_absolute()
+                or path.name != filename
+                or path.is_symlink()
+                or path.parent.is_symlink()
+            ):
+                raise ValueError(f"VMID {vmid}: cloud-init snippet path is invalid")
+            parent = path.parent.stat(follow_symlinks=False)
+            if (
+                not stat.S_ISDIR(parent.st_mode)
+                or parent.st_uid != os.geteuid()
+                or stat.S_IMODE(parent.st_mode) & 0o077
+            ):
+                raise ValueError(
+                    f"VMID {vmid}: cloud-init snippet directory is not private"
+                )
+            if volume == private_volume and private["cleanup"] == "done":
+                if path.exists():
+                    raise ValueError(
+                        f"VMID {vmid}: private cloud-init snippet is not cleaned"
+                    )
+                continue
+            if not path.exists():
+                raise ValueError(f"VMID {vmid}: cloud-init snippet is missing")
+            info = path.stat(follow_symlinks=False)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.geteuid()
+                or stat.S_IMODE(info.st_mode) & 0o077
+                or hashlib.sha256(path.read_bytes()).hexdigest() != snippets[volume]
+            ):
+                raise ValueError(f"VMID {vmid}: cloud-init snippet is invalid")
 
     def _config_phase(self, vm, record):
         vmid = vm["vmid"]
@@ -543,6 +597,13 @@ class Proxmox:
             # contact with the node. PVE rejects a second resize to the same size.
             desired_size = f"{vm['disk_gb']}G"
             config = self._get(f"/nodes/{self.node}/qemu/{vmid}/config")
+            disk_volume = self._volume(config.get("scsi0"))
+            if not isinstance(disk_volume, str) or not disk_volume.startswith(
+                f"{self.settings['storage']}:"
+            ):
+                raise ValueError(f"VMID {vmid}: live disk configuration differs")
+            record["disk_volume"] = disk_volume
+            _save(self._path(vm), record)
             if f"size={desired_size}" not in config["scsi0"].split(","):
                 self.run("qm", "disk", "resize", vmid, "scsi0", desired_size)
             self.run("qm", "cloudinit", "update", vmid)

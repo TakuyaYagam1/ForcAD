@@ -63,7 +63,7 @@ class ForcadCacheTests(unittest.TestCase):
             ),
             "git": (
                 "#!/usr/bin/env bash\n"
-                'if [[ "$1" == clone ]]; then\n'
+                'if [[ "$1" == clone || "$1" == init ]]; then\n'
                 '    target="${@: -1}"\n'
                 '    mkdir -p "$target/config" "$target/deployment/docker"\n'
                 "    cat > \"$target/control.sh\" <<'CONTROL'\n"
@@ -76,6 +76,9 @@ class ForcadCacheTests(unittest.TestCase):
                 'if [[ "$1" == setup ]]; then exit 43; fi\n'
                 "CONTROL\n"
                 '    chmod 0755 "$target/control.sh"\n'
+                "fi\n"
+                'if [[ "$1" == -C && "$3" == rev-parse ]]; then\n'
+                '    printf "%s\\n" "$EXPECTED_REVISION"\n'
                 "fi\n"
             ),
             "go": f'#!/usr/bin/env bash\nprintf "go version {go_version} linux/amd64\\n"\n',
@@ -123,6 +126,7 @@ class ForcadCacheTests(unittest.TestCase):
         config = render.load_config(ROOT / "settings.example.toml")
         config["forcad"]["install_path"] = str(self.target)
         config["env"]["monitoring"] = monitoring
+        self.env["EXPECTED_REVISION"] = config["forcad"]["revision"]
         bundle = self.root / "install-bundle"
         bundle.mkdir()
         (bundle / "config.yml").write_text(render.forcad_config(config))
@@ -232,7 +236,7 @@ class ForcadCacheTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
         calls = self.log.read_text().splitlines()
         self.assertIn("control setup", calls)
-        self.assertIn("control down -v --remove-orphans", calls)
+        self.assertIn("control down --remove-orphans", calls)
         expected = "|".join(
             str(self.target / ".forcad-go" / name)
             for name in ("build", "modules", "path")
@@ -316,7 +320,7 @@ class ForcadCacheTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text().splitlines()
         self.assertIn(
-            f"binary control --project-root {self.target} monitoring down -v --remove-orphans",
+            f"binary control --project-root {self.target} monitoring down --remove-orphans",
             calls,
         )
         self.assertFalse(any(line.startswith("control ") for line in calls))
@@ -331,7 +335,7 @@ class ForcadCacheTests(unittest.TestCase):
         result = self.run_script("--confirm")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text().splitlines()
-        self.assertIn("control monitoring down -v --remove-orphans", calls)
+        self.assertIn("control monitoring down --remove-orphans", calls)
         expected = "|".join(
             str(self.target / ".forcad-go" / name)
             for name in ("build", "modules", "path")
