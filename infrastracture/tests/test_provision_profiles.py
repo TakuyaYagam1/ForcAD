@@ -23,6 +23,22 @@ INTERFACES = (
 )
 
 
+def audit_profile(*, enabled=True):
+    return {
+        "enabled": enabled,
+        "collector_gateway": "192.0.2.1",
+        "listen_port": 6514,
+        "client_name": "team-101",
+        "ca_pem": "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----\n",
+        "client_cert": (
+            "-----BEGIN CERTIFICATE-----\nCERT\n-----END CERTIFICATE-----\n"
+        ),
+        "client_key": (
+            "-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n"
+        ),
+    }
+
+
 def make_vm(role, *, kind=None, mirror=""):
     vm = {
         "role": role,
@@ -201,6 +217,56 @@ class CloudInitProfileTests(unittest.TestCase):
         self.assertNotIn("registry-mirrors", daemon)
         self.assertEqual(daemon["log-driver"], "json-file")
         self.assertEqual(daemon["log-opts"], {"max-size": "10m", "max-file": "3"})
+
+    def test_enabled_audit_profile_configures_vulnbox_forwarding(self):
+        vm = make_vm("vulnbox", kind="npc")
+        vm["audit"] = audit_profile()
+        user_data, _ = render(vm)
+        files = {entry["path"]: entry for entry in user_data["write_files"]}
+
+        self.assertIn("auditd", user_data["packages"])
+        self.assertIn("rsyslog-gnutls", user_data["packages"])
+        for path in (
+            "/etc/rsyslog.d/forcad-collector-ca.pem",
+            "/etc/rsyslog.d/forcad-client.crt",
+            "/etc/rsyslog.d/forcad-client.key",
+        ):
+            self.assertEqual(files[path]["permissions"], "0600")
+        forwarding = files["/etc/rsyslog.d/50-forcad-forward.conf"]
+        self.assertIn('target="192.0.2.1"', forwarding["content"])
+        self.assertIn('port="6514"', forwarding["content"])
+        self.assertIn('StreamDriverAuthMode="x509/name"', forwarding["content"])
+        self.assertNotIn("KEY", forwarding["content"])
+        rules = files["/etc/audit/rules.d/50-forcad-exec.rules"]["content"]
+        self.assertIn("-S execve", rules)
+        self.assertIn("-S execveat", rules)
+        self.assertIn("/etc/systemd/system/forcad-audit-ready.service", files)
+        self.assertIn(
+            ["systemctl", "enable", "--now", "forcad-audit-ready.service"],
+            user_data["runcmd"],
+        )
+
+    def test_disabled_audit_profile_writes_no_audit_configuration(self):
+        vm = make_vm("vulnbox", kind="npc")
+        vm["audit"] = audit_profile(enabled=False)
+        user_data, _ = render(vm)
+        paths = {entry["path"] for entry in user_data["write_files"]}
+        self.assertNotIn("auditd", user_data["packages"])
+        self.assertNotIn("rsyslog-gnutls", user_data["packages"])
+        self.assertFalse(any("audit" in path for path in paths))
+        self.assertNotIn("forcad-audit-ready.service", json.dumps(user_data))
+
+    def test_audit_profile_rejects_invalid_name_or_gateway(self):
+        for key, value in (
+            ("client_name", "Team 101"),
+            ("collector_gateway", "not-an-ip"),
+        ):
+            vm = make_vm("vulnbox", kind="npc")
+            profile = audit_profile()
+            profile[key] = value
+            vm["audit"] = profile
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                cloud_init(vm, [ORG_KEY], None)
 
     def test_vulnbox_mirror_is_applied_only_when_configured(self):
         user_data, _ = render(

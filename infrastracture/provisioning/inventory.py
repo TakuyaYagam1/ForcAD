@@ -241,6 +241,23 @@ def machines(config):
             f"auto {box_interface}\niface {box_interface} inet static\n"
             f"    address {address}\n    gateway {gateway}\n    dns-nameservers {' '.join(dns)}\n"
         )
+        audit_identity = (
+            {
+                "client_name": name,
+                "collector_gateway": gateway,
+                "listen_port": config["audit_collector"]["listen_port"],
+            }
+            if config["audit_collector"]["enabled"]
+            else None
+        )
+        extra = {
+            "clone_mode": clone_modes.get(str(vmid), boxes["clone_mode"]),
+            "kind": team["kind"],
+            "team": team["name"],
+            "mirror": f"http://{gateway}:5000" if router["registry"]["enabled"] else "",
+        }
+        if audit_identity is not None:
+            extra["audit_identity"] = audit_identity
         add(
             "vulnbox",
             vmid,
@@ -251,9 +268,6 @@ def machines(config):
                 ),
             ],
             interfaces,
-            clone_mode=clone_modes.get(str(vmid), boxes["clone_mode"]),
-            kind=team["kind"],
-            team=team["name"],
-            mirror=f"http://{gateway}:5000" if router["registry"]["enabled"] else "",
+            **extra,
         )
     return vms

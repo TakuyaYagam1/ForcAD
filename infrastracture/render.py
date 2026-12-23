@@ -3,7 +3,9 @@
 
 import argparse
 import base64
+import csv
 import hashlib
+import io
 import ipaddress
 import json
 import os
@@ -30,6 +32,14 @@ BOARD_TLS_DEFAULTS = {
     "public_ports": [80, 443],
     "cert_file": "",
     "key_file": "",
+}
+AUDIT_COLLECTOR_SOURCE = ROOT / "audit_collector"
+AUDIT_COLLECTOR_DEFAULTS = {
+    "enabled": False,
+    "export_dir": "/root/forcad-audit-export",
+    "listen_port": 6514,
+    "retention_days": 30,
+    "max_size_gb": 10,
 }
 
 
@@ -209,8 +219,44 @@ def load_config(path, *, require_assets=True):
         "forcad",
         "network",
     }
-    if set(config) - {"board_tls", "proxmox"} != required:
+    if set(config) - {"board_tls", "audit_collector", "proxmox"} != required:
         raise ValueError("settings: unexpected or missing top-level keys")
+    audit = config.setdefault("audit_collector", dict(AUDIT_COLLECTOR_DEFAULTS))
+    if not isinstance(audit, dict):
+        raise ValueError("audit_collector: expected a table")
+    for key, default in AUDIT_COLLECTOR_DEFAULTS.items():
+        audit.setdefault(key, default)
+    exact_keys(
+        audit,
+        tuple(AUDIT_COLLECTOR_DEFAULTS),
+        "audit_collector",
+    )
+    if type(audit["enabled"]) is not bool:
+        raise ValueError("audit_collector.enabled must be a boolean")
+    if not isinstance(audit["export_dir"], str):
+        raise ValueError("audit_collector.export_dir must be a string")
+    export = audit["export_dir"]
+    if export and (
+        not export.startswith("/")
+        or "\\" in export
+        or any(part in {"", ".", ".."} for part in export[1:].split("/"))
+        or any(ord(char) < 32 or ord(char) == 127 for char in export)
+    ):
+        raise ValueError(
+            "audit_collector.export_dir must be a safe absolute directory path"
+        )
+    collector_dir = "/etc/forcad/audit-collector"
+    if export and (
+        export == collector_dir
+        or export.startswith(collector_dir + "/")
+        or collector_dir.startswith(export + "/")
+    ):
+        raise ValueError(
+            "audit_collector.export_dir must be separate from collector credentials"
+        )
+    integer(audit["listen_port"], 1, 65535, "audit_collector.listen_port")
+    integer(audit["retention_days"], 1, 3650, "audit_collector.retention_days")
+    integer(audit["max_size_gb"], 1, 16384, "audit_collector.max_size_gb")
     config.setdefault(
         "board_tls",
         {**BOARD_TLS_DEFAULTS, "public_ports": list(BOARD_TLS_DEFAULTS["public_ports"])},
@@ -359,7 +405,10 @@ def load_config(path, *, require_assets=True):
         raise ValueError("teams.entries must contain at least one player team")
     from provisioning.inventory import validate as validate_proxmox
 
-    validate_proxmox(config.setdefault("proxmox", {"enabled": False}), len(entries))
+    proxmox = config.setdefault("proxmox", {"enabled": False})
+    validate_proxmox(proxmox, len(entries))
+    if audit["enabled"] and not proxmox["enabled"]:
+        raise ValueError("audit_collector.enabled requires proxmox.enabled = true")
     env = config["env"]
     for field in (
         "public_host",
@@ -827,6 +876,15 @@ def router_rules(config):
             if router["registry"]["enabled"]
             else ""
         ),
+        AUDIT_ACCESS=(
+            "\n".join(
+                f'        iifname "{team["interface"]}" ip saddr {team["vulnbox"]} '
+                f'tcp dport {config["audit_collector"]["listen_port"]} counter accept'
+                for team in team_list
+            )
+            if config["audit_collector"]["enabled"]
+            else ""
+        ),
         BOARD_FORWARD=board_forward,
         OWN_MANAGEMENT=ownership_rules(config, "jump allowed_flow"),
         RELAY_SET_SIZE=str(min(len(team_list) ** 2, 4096)),
@@ -1179,6 +1237,7 @@ def host_bundle(config):
         result[f"{bundle_root}COMMANDS.md"] = (ROOT / "COMMANDS.md").read_text()
         host = {"role": role, "teams": inventory}
         if role == "router":
+            host["audit_collector"] = config["audit_collector"]
             host["devices"] = [
                 router[key]
                 for key in (
@@ -1426,6 +1485,92 @@ net.ipv6.conf.default.disable_ipv6=1
     return files
 
 
+def audit_inventory_csv(config):
+    from provisioning.inventory import machines
+
+    rows = []
+    for machine in machines(config):
+        if machine["role"] != "vulnbox":
+            continue
+        nic = machine["nics"][0]
+        rows.append(
+            (
+                machine["vmid"],
+                machine["name"],
+                nic["address"],
+                nic["gateway"],
+                nic["bridge"],
+                nic["tag"],
+                machine["cores"],
+                machine["memory_mb"],
+                "",
+                machine.get("mirror", ""),
+                machine["disk_gb"],
+            )
+        )
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(
+        (
+            "vmid",
+            "name",
+            "ip_cidr",
+            "gateway",
+            "bridge",
+            "vlan",
+            "cores",
+            "memory",
+            "apt_mirror",
+            "docker_mirror",
+            "disk",
+        )
+    )
+    writer.writerows(rows)
+    return stream.getvalue()
+
+
+def audit_collector_files(config):
+    audit = config["audit_collector"]
+    if not audit["enabled"]:
+        return {}
+    if not config["proxmox"]["enabled"]:
+        raise ValueError("audit_collector.enabled requires proxmox.enabled = true")
+    if not AUDIT_COLLECTOR_SOURCE.is_dir():
+        raise ValueError(f"Missing audit collector source: {AUDIT_COLLECTOR_SOURCE}")
+    files = {
+        "router/audit-collector/gateway-ips.txt": "".join(
+            f"{team['gateway']}\n" for team in teams(config)
+        ),
+        "router/audit-collector/network.csv": audit_inventory_csv(config),
+        "router/audit-collector/targets.txt": "".join(
+            f"{team['vulnbox']}\n"
+            for team in teams(config)
+            if team["kind"] == "player"
+        ),
+    }
+    secret_suffixes = {".key", ".pem", ".crt", ".csr", ".p12", ".pfx", ".srl"}
+    for path in sorted(AUDIT_COLLECTOR_SOURCE.rglob("*")):
+        if (
+            not path.is_file()
+            or path.is_symlink()
+            or "__pycache__" in path.parts
+            or path.suffix.lower() in secret_suffixes
+            or path.suffix.lower() in {".pyc", ".pyo"}
+        ):
+            continue
+        relative = path.relative_to(AUDIT_COLLECTOR_SOURCE)
+        if relative.as_posix() == "forcad-ssh-flows.service":
+            continue
+        if any(part in {"", ".", ".."} for part in relative.parts):
+            raise ValueError(f"Unsafe audit collector source path: {relative}")
+        files[f"router/audit-collector/{relative.as_posix()}"] = path.read_bytes()
+    service = (AUDIT_COLLECTOR_SOURCE / "forcad-ssh-flows.service").read_text()
+    files["router/audit-collector/forcad-ssh-flows.service"] = service.replace(
+        "@@PARTICIPANTS@@", config["network"]["participant_vpn"]
+    )
+    return files
+
+
 def render(config):
     files = network_reference_files(config)
     for role in ("router", "vpn"):
@@ -1448,6 +1593,8 @@ def render(config):
     files["router/active.nft"] = 'include "/etc/forcad/router/pre-game.nft"\n'
     files["vpn/firewall.nft"] = vpn_rules(config)
     files["vpn/firewall.conf"] = (ROOT / "vpn/firewall.conf").read_text()
+    if config["audit_collector"]["enabled"]:
+        files.update(audit_collector_files(config))
     files.update(network_metric_files(config))
     files.update(game_metrics(config))
     files.update(host_bundle(config))

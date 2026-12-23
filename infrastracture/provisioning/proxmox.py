@@ -10,7 +10,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from .guest import configure
+from .guest import GuestProvisioningError, configure, read_guest_file
 from .profiles import cloud_init
 from .template import TEMPLATE_INPUTS, create_template, template_phase
 
@@ -194,6 +194,42 @@ class Proxmox:
                     f"Template {vmid}: {mode} clone unsupported (missing {feature} feature)"
                 )
 
+    def _audit_profile(self, vm):
+        identity = vm.get("audit_identity")
+        if not identity:
+            return None
+        audit = self.settings["audit_collector"]
+        base = audit["export_dir"].rstrip("/")
+        router_vmid = self.settings["router"]["vmid"]
+        try:
+            ca = read_guest_file(router_vmid, f"{base}/ca.pem", self.run)
+            cert = read_guest_file(
+                router_vmid,
+                f"{base}/clients/{identity['client_name']}/client.crt",
+                self.run,
+            )
+            key = read_guest_file(
+                router_vmid,
+                f"{base}/clients/{identity['client_name']}/client.key",
+                self.run,
+            )
+        except GuestProvisioningError as error:
+            raise ValueError(
+                f"Audit credentials unavailable for {vm['name']}: {error}"
+            ) from None
+        try:
+            return {
+                "enabled": True,
+                "collector_gateway": identity["collector_gateway"],
+                "listen_port": identity["listen_port"],
+                "client_name": identity["client_name"],
+                "ca_pem": ca.decode("utf-8"),
+                "client_cert": cert.decode("utf-8"),
+                "client_key": key.decode("utf-8"),
+            }
+        except UnicodeDecodeError:
+            raise ValueError(f"Audit credentials for {vm['name']} are not UTF-8 PEM") from None
+
     def _fingerprint(self, vm, keys):
         if vm["role"] == "template":
             return _digest(vm)
@@ -307,6 +343,7 @@ class Proxmox:
 
     def _deploy(self, vm, keys, fingerprint, row):
         record = self._reserve(vm, fingerprint)
+        deploy_vm = vm
         vmid = str(vm["vmid"])
         if record["phase"] == "ready":
             print(f"{vmid} {vm['name']}: already provisioned")
@@ -331,7 +368,11 @@ class Proxmox:
         if record["phase"] == "reserved":
             self._phase(vm, record, "cloned")
         if record["phase"] == "cloned":
-            snippets = self._snippets(vm, record, keys)
+            deploy_vm = vm
+            audit_profile = self._audit_profile(vm)
+            if audit_profile is not None:
+                deploy_vm = {**vm, "audit": audit_profile}
+            snippets = self._snippets(deploy_vm, record, keys)
             args = [
                 "--cores",
                 str(vm["cores"]),
@@ -353,7 +394,7 @@ class Proxmox:
             self._phase(vm, record, "configured")
         if not row or row["status"] == "stopped":
             self.run("qm", "start", vmid)
-        configure(vm, self.runtime, self.run)
+        configure(deploy_vm, self.runtime, self.run)
         self._phase(vm, record, "ready")
         print(f"{vmid} {vm['name']}: ready", flush=True)
 

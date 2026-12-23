@@ -50,6 +50,7 @@ deployment
 infrastracture/COMMANDS.md
 infrastracture/Makefile
 infrastracture/README.md
+infrastracture/audit_collector
 infrastracture/provisioning
 infrastracture/settings.example.toml
 infrastracture/forcad

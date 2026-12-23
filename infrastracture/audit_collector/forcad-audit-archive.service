@@ -1,0 +1,11 @@
+[Unit]
+Description=Archive ForcAD audit event logs after verified local copy
+After=rsyslog.service
+Requires=rsyslog.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 /etc/forcad/audit-collector/archive-events.py --policy /etc/forcad/audit-collector/retention-policy.conf

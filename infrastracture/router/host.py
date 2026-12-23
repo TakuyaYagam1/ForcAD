@@ -1,6 +1,7 @@
 """Plan and check router host files."""
 
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -32,7 +33,21 @@ class Bundle(BundleBase):
                 registry.prepare(self.options["registry_max_size_gb"])
             return super().install()
         self.options["router_live"] = True
-        return Lifecycle(self).install()
+        result = Lifecycle(self).install()
+        audit = self.config.get("audit_collector", {"enabled": False})
+        if audit.get("enabled"):
+            collector = self.directory / "audit-collector"
+            args = [
+                "bash", str(collector / "install.sh"),
+                "--gateway-list", str(collector / "gateway-ips.txt"),
+                "--identity-map", str(collector / "network.csv"),
+                "--export-dir", audit["export_dir"],
+                "--listen-port", str(audit["listen_port"]),
+                "--retention-days", str(audit["retention_days"]),
+                "--max-size-bytes", str(audit["max_size_gb"] * 1_000_000_000),
+            ]
+            subprocess.run(args, check=True)
+        return result
 
     def uninstall(self, force=False, dry_run=False, resume=False):
         if self.files_only:

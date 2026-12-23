@@ -1,0 +1,16 @@
+[Unit]
+Description=Capture SSH conntrack NAT mappings for ForcAD audit correlation
+After=network-online.target forcad-router-firewall.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /etc/forcad/audit-collector/ssh-flows.py --participants @@PARTICIPANTS@@ --targets /etc/forcad/audit-collector/targets.txt --output /var/log/forcad/audit/ssh-flows.jsonl
+UMask=0077
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

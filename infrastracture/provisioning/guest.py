@@ -1,5 +1,7 @@
 """Configure a newly started Proxmox guest through the guest agent."""
 
+import base64
+import binascii
 import hashlib
 import ipaddress
 import json
@@ -9,6 +11,8 @@ import subprocess
 import time
 from pathlib import Path
 from typing import BinaryIO, Callable
+
+from .profiles import validate_audit
 
 _CHUNK_SIZE = 512 * 1024
 _PING_ATTEMPTS = 60
@@ -346,6 +350,27 @@ def _guest_exec(
             raise GuestProvisioningError(f"{stage}: command exited without a result")
 
 
+def read_guest_file(vmid: int, path: str, run: Callable[..., str]) -> bytes:
+    """Read one bounded, root-owned guest file through QGA without logging its contents."""
+    if (
+        not isinstance(path, str)
+        or not path.startswith("/")
+        or "\x00" in path
+        or any(part in {"", ".", ".."} for part in path.split("/"))
+    ):
+        raise GuestProvisioningError("audit credential path is invalid")
+    encoded = _guest_exec(
+        vmid,
+        run,
+        ["base64", "--wrap=0", "--", path],
+        stage="audit-credential-read",
+    ).strip()
+    try:
+        return base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise GuestProvisioningError("audit credential data is invalid") from None
+
+
 def _wait_for_guest_agent(vmid: int, run: Callable[..., str]) -> None:
     for attempt in range(_PING_ATTEMPTS):
         try:
@@ -370,6 +395,10 @@ def _validate_vm(vm: dict) -> tuple[str, int, str, list[dict], list[str]]:
     role = vm["role"]
     if not isinstance(role, str) or role not in _ROLES:
         raise GuestProvisioningError("VM has an unsupported role")
+    try:
+        validate_audit(vm.get("audit"), role)
+    except ValueError as exc:
+        raise GuestProvisioningError(f"VM audit profile is invalid: {exc}") from None
     vmid = vm["vmid"]
     if isinstance(vmid, bool) or not isinstance(vmid, int) or vmid <= 0:
         raise GuestProvisioningError("VMID must be a positive integer")

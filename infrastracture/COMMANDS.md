@@ -105,7 +105,25 @@ their own guest. Keep snippets private too: they contain password hashes.
 Every VM includes the [common tools](README.md#packages-on-new-vms), including
 Go on PATH and `xterm-kitty` terminfo. Vulnboxes also include Docker, Compose,
 Buildx and the Docker Hub mirror when enabled. Deploy game services separately.
-No audit collector or forwarding is installed.
+When `[audit_collector].enabled = true`, Router installs the mTLS collector from
+the rendered `audit-collector/` bundle. It derives the gateway and VM identity
+map from the same `teams.entries` and Proxmox plan; do not maintain a second
+authoritative CSV. After Router is ready, provisioning reads only the public CA
+and the matching client certificate/key through QEMU Guest Agent and places
+them in that Vulnbox or NPC's cloud-init snippets. The Router CA private key
+never leaves the Router guest and credentials are never put in command argv or
+logs. TCP/6514 is admitted only on the matching team VLAN/source rule.
+
+`audit_collector.max_size_gb` and `retention_days` are rendered into the
+collector policy. Once either bound is reached, the 15-minute archive service stops
+rsyslog, writes a root-only compressed archive under
+`audit_collector.export_dir/audit-archive`, writes and fsyncs a SHA-256 sidecar,
+then removes only the archived event files. If archive creation or verification
+fails, live logs remain intact. Local archives are not external backups. Run
+the bundled `health.py probe` from a team VLAN client and `health.py check` on
+the Router after the first deployment.
+
+No audit collector or forwarding is installed when the feature is disabled.
 
 For a **new deployment** with changed template packages, use a free
 `template_id` and new guest VMIDs. Keep the previous deployment's settings

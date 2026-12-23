@@ -40,6 +40,14 @@ wan_ssh_sources = []
 # Explicitly open only Router TCP/22 on WAN to any client (requires SSH hardening).
 wan_ssh_public = false
 
+# Optional Router audit collector. Disabled by default.
+[audit_collector]
+enabled = false
+export_dir = "/root/forcad-audit-export"
+listen_port = 6514
+retention_days = 7
+max_size_gb = 50
+
 # Docker Hub mirror for team VLANs. Point each VM's Docker daemon at its
 # own gateway (see COMMANDS.md). Size is in decimal GB, including ext4 metadata.
 [router.registry]
@@ -191,7 +199,7 @@ image_sha512 = "57c43b80ddfa1d097bbc97d4cade1b13e6804bbd292e529354a5abe492e43a4f
 vmid = 402
 cores = 4
 memory_mb = 8192
-disk_gb = 50
+disk_gb = 100
 
 [proxmox.vpn]
 vmid = 401

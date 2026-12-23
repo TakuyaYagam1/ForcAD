@@ -10,7 +10,7 @@ docker compose up -d --build
 
 Ship the same directory to every team. Compose starts PostgreSQL, the preview worker, the API and nginx. The API applies its migrations on startup. Only nginx publishes a port (TCP/8081 on all host interfaces). Run this on an isolated game network. The PostgreSQL credentials are public constants, not a security boundary: only the API and PostgreSQL share the internal database network. Never reuse these values for player accounts, signing keys or organizer infrastructure.
 
-Skills is the patched GCC qualifications registry. Organizations issue credentials and holders publish portfolios. **Give teams only `service/`**. Never ship initialized volumes, the checker, retrieval data or board configuration.
+Skills is the patched qualifications registry. Organizations issue credentials and holders publish portfolios. **Give teams only `service/`**. Never ship initialized volumes, the checker, retrieval data or board configuration.
 
 PostgreSQL sets the password only when initializing an empty data volume. For an existing installation with a different password, change the database role's password before switching configurations. Rebuilding the container does not update that role.
 

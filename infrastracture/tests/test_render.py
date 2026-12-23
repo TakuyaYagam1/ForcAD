@@ -1,4 +1,5 @@
 import base64
+import csv
 import hashlib
 import importlib.util
 import io
@@ -48,6 +49,112 @@ def extract_archive(bundle, destination):
 class RenderTests(unittest.TestCase):
     def setUp(self):
         self.config = render.load_config(ROOT / "settings.example.toml")
+
+    def _audit_config(self):
+        config = {**self.config, "audit_collector": {
+            "enabled": True,
+            "export_dir": "/root/forcad-audit-export",
+            "listen_port": 6514,
+            "retention_days": 30,
+            "max_size_gb": 10,
+        }}
+        config["proxmox"] = {**self.config["proxmox"], "enabled": True}
+        return config
+
+    def test_audit_collector_is_disabled_without_extra_bundle_files(self):
+        config = render.load_config(ROOT / "settings.example.toml")
+        with mock.patch.object(render, "fresh_forcad_files", return_value={}):
+            files = render.render(config)
+        self.assertFalse(config["audit_collector"]["enabled"])
+        self.assertFalse(any(path.startswith("router/audit-collector/") for path in files))
+
+    def test_audit_collector_requires_proxmox_and_validates_policy(self):
+        source = (ROOT / "settings.example.toml").read_text()
+        source = source.replace(
+            '[audit_collector]\nenabled = false\nexport_dir = "/root/forcad-audit-export"\n'
+            'listen_port = 6514\nretention_days = 7\nmax_size_gb = 50\n',
+            "",
+        )
+        invalid = (
+            '[audit_collector]\nenabled = "true"\n'
+            'export_dir = "/root/audit-export"\nlisten_port = 6514\n'
+            'retention_days = 30\nmax_size_gb = 10\n',
+            '[audit_collector]\nenabled = false\n'
+            'export_dir = "relative"\nlisten_port = 6514\n'
+            'retention_days = 30\nmax_size_gb = 10\n',
+            '[audit_collector]\nenabled = false\n'
+            'export_dir = "/root/audit-export"\nlisten_port = 70000\n'
+            'retention_days = 30\nmax_size_gb = 10\n',
+            '[audit_collector]\nenabled = false\n'
+            'export_dir = "/root/audit-export"\nlisten_port = 6514\n'
+            'retention_days = 0\nmax_size_gb = 10\n',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            for section in invalid:
+                with self.subTest(section=section):
+                    path.write_text(source + "\n" + section)
+                    with self.assertRaises(ValueError):
+                        render.load_config(path)
+
+            path.write_text(
+                source
+                + '\n[audit_collector]\n'
+                'enabled = true\nexport_dir = "/root/audit-export"\n'
+                'listen_port = 6514\nretention_days = 30\nmax_size_gb = 10\n'
+            )
+            with self.assertRaisesRegex(ValueError, "proxmox"):
+                render.load_config(path)
+
+    def test_enabled_audit_collector_renders_exact_24_team_and_npc_inventory(self):
+        config = self._audit_config()
+        config["teams"] = {
+            "members_per_team": 6,
+            "entries": [
+                {
+                    "name": f"Team{number}",
+                    "logo": None,
+                    "highlighted": False,
+                    "kind": "player",
+                    "token": None,
+                }
+                for number in range(1, 25)
+            ] + [{
+                "name": "NPC",
+                "logo": None,
+                "highlighted": False,
+                "kind": "npc",
+                "token": None,
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "audit_collector"
+            source.mkdir()
+            (source / "install.sh").write_text("#!/bin/sh\n")
+            (source / "collector.conf.in").write_text("port=6514\n")
+            (source / "forcad-ssh-flows.service").write_text("participants=@@PARTICIPANTS@@\n")
+            (source / "ca.key").write_text("must not ship\n")
+            with mock.patch.object(render, "AUDIT_COLLECTOR_SOURCE", source), \
+                 mock.patch.object(render, "fresh_forcad_files", return_value={}):
+                files = render.render(config)
+        rows = list(csv.DictReader(
+            io.StringIO(files["router/audit-collector/network.csv"])
+        ))
+        self.assertEqual(len(rows), 25)
+        self.assertEqual(
+            [row["vmid"] for row in rows],
+            [str(vmid) for vmid in range(410, 435)],
+        )
+        self.assertEqual(rows[0]["name"], "team-101")
+        self.assertEqual(rows[-1]["name"], "npc-125")
+        self.assertEqual(rows[0]["bridge"], "vmbr42")
+        self.assertEqual(rows[-1]["vlan"], "125")
+        self.assertEqual(
+            files["router/audit-collector/gateway-ips.txt"].splitlines(),
+            [f"10.183.{number}.1" for number in range(101, 126)],
+        )
+        self.assertIn("router/audit-collector/install.sh", files)
+        self.assertNotIn("router/audit-collector/ca.key", files)
 
     def test_router_wan_ssh_is_limited_to_listed_hosts(self):
         self.config["router"]["wan_ssh_sources"] = ["45.135.94.122"]
