@@ -93,12 +93,7 @@ func Load(lookup LookupEnv) (Config, error) {
 		return fallback
 	}
 
-	publicOrigin := strings.TrimRight(value("PUBLIC_ORIGIN", ""), "/")
-	publicOrigins := parseOrigins(value("PUBLIC_ORIGINS", ""))
-
-	if len(publicOrigins) == 0 && publicOrigin != "" {
-		publicOrigins = []string{publicOrigin}
-	}
+	publicOrigin, publicOrigins := loadPublicOrigins(value)
 
 	c := Config{
 		Role:                    value("FORCAD_ROLE", "api"),
@@ -434,6 +429,7 @@ func (c Config) validateHTTP() error {
 
 func validateOrigin(value, name, location string) error {
 	parsed, err := url.Parse(value)
+
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
 		parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" ||
 		parsed.Fragment != "" || parsed.Path != "" {
@@ -441,6 +437,17 @@ func validateOrigin(value, name, location string) error {
 	}
 
 	return nil
+}
+
+func loadPublicOrigins(value func(string, string) string) (string, []string) {
+	publicOrigin := strings.TrimRight(value("PUBLIC_ORIGIN", ""), "/")
+	publicOrigins := parseOrigins(value("PUBLIC_ORIGINS", ""))
+
+	if len(publicOrigins) == 0 && publicOrigin != "" {
+		publicOrigins = []string{publicOrigin}
+	}
+
+	return publicOrigin, publicOrigins
 }
 
 func parseOrigins(raw string) []string {

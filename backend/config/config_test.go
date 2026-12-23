@@ -20,14 +20,17 @@ func TestPublicOriginsParseWithLegacyFallback(t *testing.T) {
 			"PUBLIC_ORIGIN":  "https://public.example",
 			"PUBLIC_ORIGINS": "https://public.example, http://10.0.0.10\nhttps://admin.example/",
 		})
+
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		want := []string{
 			"https://public.example",
 			"http://10.0.0.10",
 			"https://admin.example",
 		}
+
 		if !slices.Equal(cfg.PublicOrigins, want) {
 			t.Fatalf("public origins = %v, want %v", cfg.PublicOrigins, want)
 		}
@@ -38,9 +41,11 @@ func TestPublicOriginsParseWithLegacyFallback(t *testing.T) {
 			"FORCAD_ROLE":   "worker",
 			"PUBLIC_ORIGIN": "https://public.example",
 		})
+
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if !slices.Equal(cfg.PublicOrigins, []string{"https://public.example"}) {
 			t.Fatalf("public origins = %v", cfg.PublicOrigins)
 		}
@@ -57,6 +62,7 @@ func TestPublicOriginsRejectPaths(t *testing.T) {
 				"FORCAD_ROLE":    "worker",
 				"PUBLIC_ORIGINS": value,
 			})
+
 			if err == nil || !strings.Contains(err.Error(), "PUBLIC_ORIGINS") {
 				t.Fatalf("expected PUBLIC_ORIGINS validation error, got %v", err)
 			}
