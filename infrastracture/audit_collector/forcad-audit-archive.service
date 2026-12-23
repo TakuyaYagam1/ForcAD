@@ -1,7 +1,6 @@
 [Unit]
 Description=Archive ForcAD audit event logs after verified local copy
 After=rsyslog.service
-Requires=rsyslog.service
 
 [Service]
 Type=oneshot

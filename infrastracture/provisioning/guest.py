@@ -356,7 +356,9 @@ def read_guest_file(vmid: int, path: str, run: Callable[..., str]) -> bytes:
         not isinstance(path, str)
         or not path.startswith("/")
         or "\x00" in path
-        or any(part in {"", ".", ".."} for part in path.split("/"))
+        or "\\" in path
+        or any(ord(char) < 32 or ord(char) == 127 for char in path)
+        or any(part in {"", ".", ".."} for part in path[1:].split("/"))
     ):
         raise GuestProvisioningError("audit credential path is invalid")
     encoded = _guest_exec(

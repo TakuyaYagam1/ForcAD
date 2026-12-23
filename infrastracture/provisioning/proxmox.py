@@ -69,12 +69,19 @@ def _network(nic):
 
 
 class Proxmox:
-    def __init__(self, settings, runtime, state, node, run=command):
+    def __init__(
+        self, settings, runtime, state, node, run=command, audit_collector=None
+    ):
         self.settings = settings
         self.runtime = runtime
         self.state = state
         self.node = node
         self.run = run
+        self.audit_collector = (
+            settings.get("audit_collector")
+            if audit_collector is None
+            else audit_collector
+        )
         self.template = {
             "role": "template",
             "vmid": settings["template_id"],
@@ -198,7 +205,9 @@ class Proxmox:
         identity = vm.get("audit_identity")
         if not identity:
             return None
-        audit = self.settings["audit_collector"]
+        audit = self.audit_collector
+        if not isinstance(audit, dict):
+            raise ValueError("Audit collector configuration is unavailable")
         base = audit["export_dir"].rstrip("/")
         router_vmid = self.settings["router"]["vmid"]
         try:
@@ -343,7 +352,6 @@ class Proxmox:
 
     def _deploy(self, vm, keys, fingerprint, row):
         record = self._reserve(vm, fingerprint)
-        deploy_vm = vm
         vmid = str(vm["vmid"])
         if record["phase"] == "ready":
             print(f"{vmid} {vm['name']}: already provisioned")
@@ -367,11 +375,11 @@ class Proxmox:
             )
         if record["phase"] == "reserved":
             self._phase(vm, record, "cloned")
+        deploy_vm = vm
+        audit_profile = self._audit_profile(vm)
+        if audit_profile is not None:
+            deploy_vm = {**vm, "audit": audit_profile}
         if record["phase"] == "cloned":
-            deploy_vm = vm
-            audit_profile = self._audit_profile(vm)
-            if audit_profile is not None:
-                deploy_vm = {**vm, "audit": audit_profile}
             snippets = self._snippets(deploy_vm, record, keys)
             args = [
                 "--cores",

@@ -193,6 +193,45 @@ def _write_state(state_file: Path, now: dt.datetime) -> None:
         raise
 
 
+def _prune_archives(archive_dir: Path, max_size_bytes: int, current: Path) -> None:
+    pairs: list[tuple[float, str, Path, Path, int]] = []
+    for archive in archive_dir.glob("audit-*.tar.gz"):
+        sidecar = archive.with_name(archive.name + ".sha256")
+        if (
+            archive == current
+            or archive.is_symlink()
+            or not archive.is_file()
+            or sidecar.is_symlink()
+            or not sidecar.is_file()
+        ):
+            continue
+        archive_size = archive.stat().st_size
+        sidecar_size = sidecar.stat().st_size
+        pairs.append(
+            (
+                archive.stat().st_mtime,
+                archive.name,
+                archive,
+                sidecar,
+                archive_size + sidecar_size,
+            )
+        )
+
+    current_sidecar = current.with_name(current.name + ".sha256")
+    if current.is_file() and not current.is_symlink() and current_sidecar.is_file() and not current_sidecar.is_symlink():
+        total = current.stat().st_size + current_sidecar.stat().st_size
+    else:
+        total = 0
+    total += sum(pair[4] for pair in pairs)
+    for _, _, archive, sidecar, size in sorted(pairs):
+        if total <= max_size_bytes:
+            break
+        sidecar.unlink()
+        archive.unlink()
+        total -= size
+    _fsync_directory(archive_dir)
+
+
 def archive_if_due(
     live_root: str | Path,
     export_dir: str | Path,
@@ -228,9 +267,11 @@ def archive_if_due(
     archive = _archive_name(archive_dir, current)
     failure: BaseException | None = None
     try:
+        subprocess.run(["systemctl", "stop", "forcad-ssh-flows.service"], check=True)
         subprocess.run(["systemctl", "stop", "rsyslog.service"], check=True)
         _write_archive(archive, live, sources)
         write_sidecar(archive)
+        _prune_archives(archive_dir, max_size_bytes, archive)
         for source in sources:
             if source.is_symlink() or not source.is_file():
                 raise ArchiveError(f"Source changed before deletion: {source}")
@@ -241,12 +282,19 @@ def archive_if_due(
         failure = error
         raise
     finally:
-        try:
-            subprocess.run(["systemctl", "start", "rsyslog.service"], check=True)
-        except BaseException as restart_error:
+        restart_error: BaseException | None = None
+        for service in ("rsyslog.service", "forcad-ssh-flows.service"):
+            try:
+                subprocess.run(["systemctl", "start", service], check=True)
+            except BaseException as error:
+                if restart_error is None:
+                    restart_error = error
+                else:
+                    restart_error.add_note(f"Could not restart {service}: {error}")
+        if restart_error is not None:
             if failure is None:
-                raise
-            failure.add_note(f"Could not restart rsyslog: {restart_error}")
+                raise restart_error
+            failure.add_note(f"Could not restart collectors: {restart_error}")
 
 
 def read_policy(path: str | Path) -> dict[str, str]:

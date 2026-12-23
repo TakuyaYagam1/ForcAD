@@ -48,9 +48,14 @@ class AuditArchiveTests(unittest.TestCase):
             self.assertFalse(event.exists())
             self.assertFalse(legacy.exists())
             self.assertTrue(credential.exists())
-            run.assert_has_calls(
-                [mock.call(["systemctl", "stop", "rsyslog.service"], check=True),
-                 mock.call(["systemctl", "start", "rsyslog.service"], check=True)]
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    mock.call(["systemctl", "stop", "forcad-ssh-flows.service"], check=True),
+                    mock.call(["systemctl", "stop", "rsyslog.service"], check=True),
+                    mock.call(["systemctl", "start", "rsyslog.service"], check=True),
+                    mock.call(["systemctl", "start", "forcad-ssh-flows.service"], check=True),
+                ],
             )
             archive_path = Path(archive)
             sidecar = archive_path.with_name(archive_path.name + ".sha256")
@@ -83,7 +88,7 @@ class AuditArchiveTests(unittest.TestCase):
             self.assertIsNone(result)
             run.assert_not_called()
 
-    def test_failure_keeps_live_sources_and_restarts_rsyslog(self):
+    def test_failure_keeps_live_sources_and_restarts_collectors(self):
         with tempfile.TemporaryDirectory() as directory:
             live, export, state = self._layout(directory)
             event = live / "10.183.101.2" / "events.jsonl.gz"
@@ -104,9 +109,15 @@ class AuditArchiveTests(unittest.TestCase):
                     )
 
             self.assertTrue(event.exists())
-            calls = run.call_args_list
-            self.assertEqual(calls[0], mock.call(["systemctl", "stop", "rsyslog.service"], check=True))
-            self.assertEqual(calls[-1], mock.call(["systemctl", "start", "rsyslog.service"], check=True))
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    mock.call(["systemctl", "stop", "forcad-ssh-flows.service"], check=True),
+                    mock.call(["systemctl", "stop", "rsyslog.service"], check=True),
+                    mock.call(["systemctl", "start", "rsyslog.service"], check=True),
+                    mock.call(["systemctl", "start", "forcad-ssh-flows.service"], check=True),
+                ],
+            )
 
     def test_retention_elapsed_triggers_archive_even_under_size_bound(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -126,6 +137,33 @@ class AuditArchiveTests(unittest.TestCase):
                 )
 
             self.assertIsNotNone(archive)
+
+    def test_prunes_old_archive_pairs_after_successful_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live, export, state = self._layout(directory)
+            (live / "10.183.101.2" / "events.jsonl.gz").write_bytes(b"event")
+            archive_dir = export / "audit-archive"
+            archive_dir.mkdir(parents=True)
+            for name in ("audit-20200101T000000Z.tar.gz", "audit-20200101T000000Z.tar.gz.sha256"):
+                (archive_dir / name).write_bytes(b"old archive " * 100)
+            for name in ("audit-20200201T000000Z.tar.gz", "audit-20200201T000000Z.tar.gz.sha256"):
+                (archive_dir / name).write_bytes(b"newer archive " * 100)
+
+            with mock.patch.object(audit_archive.subprocess, "run"):
+                archive = audit_archive.archive_if_due(
+                    live,
+                    export,
+                    retention_days=30,
+                    max_size_bytes=1000,
+                    state_file=state,
+                    now=datetime.now(timezone.utc),
+                )
+
+            self.assertIsNotNone(archive)
+            self.assertFalse((archive_dir / "audit-20200101T000000Z.tar.gz").exists())
+            self.assertFalse((archive_dir / "audit-20200101T000000Z.tar.gz.sha256").exists())
+            self.assertTrue(Path(archive).exists())
+            self.assertTrue(Path(str(archive) + ".sha256").exists())
 
 
 if __name__ == "__main__":

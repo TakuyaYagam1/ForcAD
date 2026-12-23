@@ -59,6 +59,59 @@ class LifecycleTests(unittest.TestCase):
         bundle.plan()
         return bundle
 
+    def make_audit(self, enabled=True):
+        bundle = self.make()
+        bundle.config["audit_collector"]["enabled"] = enabled
+        bundle.config["audit_collector"]["export_dir"] = str(
+            self.root / "root/forcad-audit-export"
+        )
+        collector = bundle.directory / "audit-collector"
+        collector.mkdir(exist_ok=True)
+        (collector / "install.sh").write_text("#!/bin/sh\n")
+        (collector / "uninstall.sh").write_text("#!/bin/sh\n")
+        return bundle
+
+    def test_rendered_bundle_uses_bundled_collector_uninstall_helper(self):
+        from router import host as router_host
+
+        settings = render.load_config(
+            Path(render.__file__).parent / "settings.example.toml"
+        )
+        small_config(settings)
+        settings["proxmox"]["enabled"] = True
+        settings["audit_collector"]["enabled"] = True
+        directory = self.directory.parent / "rendered-audit"
+        render.write_bundle(directory, render.render(settings))
+        bundle = source_bundle("router", directory / "router", self.root)
+        helper = bundle.directory / "audit-collector/uninstall.sh"
+        self.assertTrue(helper.is_file())
+        with patch.object(router_host.subprocess, "run") as run:
+            bundle._uninstall_collector("/root/forcad-audit-export")
+        self.assertEqual(
+            run.call_args.args[0][:2],
+            ["bash", str(helper)],
+        )
+
+    def test_disabled_rendered_bundle_contains_collector_uninstall_helper(self):
+        from router import host as router_host
+
+        settings = render.load_config(
+            Path(render.__file__).parent / "settings.example.toml"
+        )
+        small_config(settings)
+        directory = self.directory.parent / "rendered-disabled-audit"
+        render.write_bundle(directory, render.render(settings))
+        bundle = source_bundle("router", directory / "router", self.root)
+        helper = bundle.directory / "audit-collector/uninstall.sh"
+        self.assertTrue(helper.is_file())
+        self.assertIn("forcad-audit-archive.service", helper.read_text())
+        with patch.object(router_host.subprocess, "run") as run:
+            bundle._uninstall_collector("/root/forcad-audit-export")
+        self.assertEqual(
+            run.call_args.args[0][:2],
+            ["bash", str(helper)],
+        )
+
     def test_install_starts_services_and_uninstall_restores_first_baseline(self):
         first = self.make()
         first.install()
@@ -125,6 +178,84 @@ class LifecycleTests(unittest.TestCase):
         self.network.restore.assert_called_once_with(self.runtime["network"])
         self.system.restore.assert_called_once_with(self.runtime["system"])
         self.assertFalse(self.Lifecycle(bundle).journal.exists())
+
+    def test_collector_install_failure_restores_router_lifecycle(self):
+        from router import host as router_host
+
+        bundle = self.make_audit()
+        with (
+            patch.object(
+                router_host.subprocess,
+                "run",
+                side_effect=[
+                    ValueError("collector startup failed"),
+                    None,
+                ],
+            ) as run,
+            self.assertRaisesRegex(ValueError, "collector startup failed"),
+        ):
+            bundle.install()
+        self.assertEqual(self.original.read_bytes(), self.old_interfaces)
+        self.assertFalse(bundle.manifest.exists())
+        self.assertFalse(self.Lifecycle(bundle).journal.exists())
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            run.call_args_list[1].args[0][:2],
+            ["bash", str(bundle.directory / router_host.COLLECTOR_UNINSTALL)],
+        )
+
+    def test_collector_failure_restores_existing_router_installation(self):
+        from router import host as router_host
+
+        first = self.make()
+        first.install()
+        old_manifest = first.manifest.read_bytes()
+        old_journal = self.Lifecycle(first).journal.read_bytes()
+        second = self.make_audit()
+        with (
+            patch.object(
+                router_host.subprocess,
+                "run",
+                side_effect=[ValueError("collector startup failed"), None],
+            ),
+            self.assertRaisesRegex(ValueError, "collector startup failed"),
+        ):
+            second.install()
+        self.assertEqual(second.manifest.read_bytes(), old_manifest)
+        self.assertEqual(self.Lifecycle(second).journal.read_bytes(), old_journal)
+
+    def test_router_uninstall_removes_collector_without_touching_router_state(self):
+        from router import host as router_host
+
+        bundle = self.make_audit()
+        with patch.object(router_host.subprocess, "run"):
+            bundle.install()
+        unrelated = self.root / "etc/forcad/router/custom.nft"
+        unrelated.parent.mkdir(parents=True, exist_ok=True)
+        unrelated.write_text("keep\n")
+        with patch.object(router_host.subprocess, "run") as run:
+            bundle.uninstall()
+        self.assertFalse(bundle.manifest.exists())
+        self.assertFalse(self.Lifecycle(bundle).journal.exists())
+        self.assertEqual(unrelated.read_text(), "keep\n")
+        self.assertEqual(
+            run.call_args.args[0][:2],
+            ["bash", str(bundle.directory / router_host.COLLECTOR_UNINSTALL)],
+        )
+
+    def test_disabling_audit_collector_removes_existing_collector(self):
+        from router import host as router_host
+
+        enabled = self.make_audit()
+        with patch.object(router_host.subprocess, "run"):
+            enabled.install()
+        disabled = self.make_audit(enabled=False)
+        with patch.object(router_host.subprocess, "run") as run:
+            disabled.install()
+        self.assertEqual(
+            run.call_args.args[0][:2],
+            ["bash", str(disabled.directory / router_host.COLLECTOR_UNINSTALL)],
+        )
 
     def test_uninstall_does_not_require_install_prerequisites(self):
         bundle = self.make()

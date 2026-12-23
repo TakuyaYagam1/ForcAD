@@ -1334,6 +1334,10 @@ def host_bundle(config):
         }
         result[f"{bundle_root}host.json"] = json.dumps(host, indent=2) + "\n"
         result[f"{bundle_root}host.py"] = (ROOT / role / "host.py").read_text()
+        if role == "router":
+            result[f"{bundle_root}audit-collector/uninstall.sh"] = (
+                ROOT / "audit_collector/uninstall.sh"
+            ).read_text()
         for module in sorted((ROOT / "hostlib").glob("*.py")):
             result[f"{bundle_root}hostlib/{module.name}"] = module.read_text()
         if role == "router":

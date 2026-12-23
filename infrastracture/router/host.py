@@ -12,6 +12,8 @@ from hostlib.base import BundleBase
 from hostlib.cli import main as run_cli
 from hostlib.common import ROUTER_ACTIVE_INCLUDES, ROUTER_PHASES, run
 
+COLLECTOR_UNINSTALL = Path("audit-collector/uninstall.sh")
+
 
 class Bundle(BundleBase):
     ROLE = "router"
@@ -33,20 +35,46 @@ class Bundle(BundleBase):
                 registry.prepare(self.options["registry_max_size_gb"])
             return super().install()
         self.options["router_live"] = True
-        result = Lifecycle(self).install()
+        lifecycle = Lifecycle(self)
+        previous = lifecycle.load()
+        saved = {}
+        for path in (self.manifest, lifecycle.journal):
+            if path.exists():
+                saved[path] = (path.read_bytes(), path.stat().st_mode & 0o777)
+        result = lifecycle.install()
         audit = self.config.get("audit_collector", {"enabled": False})
-        if audit.get("enabled"):
-            collector = self.directory / "audit-collector"
-            args = [
-                "bash", str(collector / "install.sh"),
-                "--gateway-list", str(collector / "gateway-ips.txt"),
-                "--identity-map", str(collector / "network.csv"),
-                "--export-dir", audit["export_dir"],
-                "--listen-port", str(audit["listen_port"]),
-                "--retention-days", str(audit["retention_days"]),
-                "--max-size-bytes", str(audit["max_size_gb"] * 1_000_000_000),
-            ]
-            subprocess.run(args, check=True)
+        old_audit = (previous or {}).get("config", {}).get(
+            "audit_collector", {"enabled": False}
+        )
+        try:
+            if audit.get("enabled"):
+                collector = self.directory / "audit-collector"
+                args = [
+                    "bash", str(collector / "install.sh"),
+                    "--gateway-list", str(collector / "gateway-ips.txt"),
+                    "--identity-map", str(collector / "network.csv"),
+                    "--export-dir", audit["export_dir"],
+                    "--listen-port", str(audit["listen_port"]),
+                    "--retention-days", str(audit["retention_days"]),
+                    "--max-size-bytes", str(audit["max_size_gb"] * 1_000_000_000),
+                ]
+                subprocess.run(args, check=True)
+            elif old_audit.get("enabled"):
+                self._uninstall_collector(old_audit["export_dir"])
+        except BaseException as error:  # noqa: BLE001 - restore router after collector failure
+            self._restore_after_collector_failure(
+                lifecycle,
+                saved,
+                error,
+                [
+                    export_dir
+                    for export_dir in (
+                        old_audit.get("export_dir"),
+                        audit.get("export_dir"),
+                    )
+                    if export_dir
+                ],
+            )
         return result
 
     def uninstall(self, force=False, dry_run=False, resume=False):
@@ -58,7 +86,59 @@ class Bundle(BundleBase):
                     "Router has a live installation; rerun without --files-only"
                 )
             return super().uninstall(force=force, dry_run=dry_run)
-        return Lifecycle(self).uninstall(force=force, dry_run=dry_run, resume=resume)
+        lifecycle = Lifecycle(self)
+        previous = lifecycle.load(resume=resume)
+        audit = (previous or {}).get("config", {}).get(
+            "audit_collector", self.config.get("audit_collector", {})
+        )
+        if audit.get("enabled") and not dry_run:
+            self._uninstall_collector(audit.get("export_dir"))
+        return lifecycle.uninstall(force=force, dry_run=dry_run, resume=resume)
+
+    def _uninstall_collector(self, export_dir):
+        helper = self.directory / COLLECTOR_UNINSTALL
+        if not helper.is_file():
+            raise ValueError(f"Missing collector uninstall helper: {helper}")
+        args = ["bash", str(helper)]
+        if export_dir:
+            args.extend(["--export-dir", export_dir])
+        subprocess.run(args, check=True)
+
+    def _restore_after_collector_failure(
+        self, lifecycle, saved, error, export_dirs
+    ):
+        failures = []
+        seen = set()
+        for export_dir in export_dirs:
+            if export_dir in seen:
+                continue
+            seen.add(export_dir)
+            try:
+                self._uninstall_collector(export_dir)
+            except BaseException as failure:  # noqa: BLE001 - attempt every cleanup
+                failures.append(str(failure))
+        try:
+            lifecycle.uninstall(force=True)
+        except BaseException as failure:  # noqa: BLE001 - preserve recovery evidence
+            failures.append(str(failure))
+        else:
+            try:
+                for path in (self.manifest, lifecycle.journal):
+                    state = saved.get(path)
+                    if state is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(state[0])
+                        path.chmod(state[1])
+            except BaseException as failure:  # noqa: BLE001 - preserve recovery evidence
+                failures.append(str(failure))
+        if failures:
+            raise ValueError(
+                f"Collector installation failed: {error}. Router recovery incomplete: "
+                + "; ".join(failures)
+            ) from error
+        raise error
 
     def test(self, live=False):
         super().test(live=live or not self.files_only)

@@ -102,7 +102,13 @@ def execute(args):
     fd = os.open(base, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        pve = Proxmox(settings, args.runtime, state, socket.gethostname().split(".")[0])
+        pve = Proxmox(
+            settings,
+            args.runtime,
+            state,
+            socket.gethostname().split(".")[0],
+            audit_collector=config["audit_collector"],
+        )
         if args.action == "status":
             return 0 if pve.status(vms) else 1
         if args.action == "destroy":

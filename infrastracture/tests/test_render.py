@@ -66,7 +66,14 @@ class RenderTests(unittest.TestCase):
         with mock.patch.object(render, "fresh_forcad_files", return_value={}):
             files = render.render(config)
         self.assertFalse(config["audit_collector"]["enabled"])
-        self.assertFalse(any(path.startswith("router/audit-collector/") for path in files))
+        self.assertIn("router/audit-collector/uninstall.sh", files)
+        self.assertFalse(
+            any(
+                path.startswith("router/audit-collector/")
+                and path != "router/audit-collector/uninstall.sh"
+                for path in files
+            )
+        )
 
     def test_audit_collector_requires_proxmox_and_validates_policy(self):
         source = (ROOT / "settings.example.toml").read_text()

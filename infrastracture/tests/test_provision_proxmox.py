@@ -13,6 +13,10 @@ import render
 from provisioning import proxmox
 from provisioning.inventory import machines
 
+_AUDIT_CA = b"-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----\n"
+_AUDIT_CERT = b"-----BEGIN CERTIFICATE-----\nCERT\n-----END CERTIFICATE-----\n"
+_AUDIT_KEY = b"-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n"
+
 
 class Node:
     """Record mutations at the qm/pvesh boundary without using a real hypervisor."""
@@ -471,6 +475,83 @@ class ProxmoxTests(unittest.TestCase):
             self.pve.apply(self.vms, ["ssh-ed25519 test"])
         self.assertEqual(len(self.node.vms), 1)
         self.assertFalse(any(c[0] == "qm" for c in self.node.commands))
+
+    def test_audit_enabled_deploy_reads_router_credentials(self):
+        config = {
+            **self.config,
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "/root/forcad-audit-export",
+                "listen_port": 6514,
+                "retention_days": 7,
+                "max_size_gb": 50,
+            },
+        }
+        settings = config["proxmox"]
+        vms = machines(config)
+        pve = proxmox.Proxmox(
+            settings,
+            self.runtime,
+            self.state,
+            "pve",
+            self.node,
+            audit_collector=config["audit_collector"],
+        )
+
+        with patch.object(
+            proxmox, "read_guest_file", side_effect=[_AUDIT_CA, _AUDIT_CERT, _AUDIT_KEY]
+        ) as read_guest_file, patch.object(proxmox, "configure") as configure:
+            pve.apply([vms[3]], ["ssh-ed25519 test"])
+
+        self.assertEqual(read_guest_file.call_count, 3)
+        self.assertTrue(configure.call_args.args[0]["audit"]["enabled"])
+
+    def test_audit_enabled_configured_clone_reloads_credentials_before_guest_configure(
+        self,
+    ):
+        config = {
+            **self.config,
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "/root/forcad-audit-export",
+                "listen_port": 6514,
+                "retention_days": 7,
+                "max_size_gb": 50,
+            },
+        }
+        settings = {
+            **config["proxmox"],
+            "audit_collector": config["audit_collector"],
+        }
+        vm = machines(config)[3]
+        pve = proxmox.Proxmox(settings, self.runtime, self.state, "pve", self.node)
+        keys = ["ssh-ed25519 test"]
+        marker = "forcad-partial"
+        proxmox._save(
+            pve._path(vm),
+            {
+                "role": vm["role"],
+                "name": vm["name"],
+                "phase": "configured",
+                "marker": marker,
+                "fingerprint": pve._fingerprint(vm, keys),
+                "snippets": {},
+            },
+        )
+        row = {
+            "name": vm["name"],
+            "description": marker,
+            "status": "running",
+        }
+        self.node.vms[vm["vmid"]] = row
+
+        with patch.object(
+            proxmox, "read_guest_file", side_effect=[_AUDIT_CA, _AUDIT_CERT, _AUDIT_KEY]
+        ) as read_guest_file, patch.object(proxmox, "configure") as configure:
+            pve._deploy(vm, keys, pve._fingerprint(vm, keys), row)
+
+        self.assertEqual(read_guest_file.call_count, 3)
+        self.assertTrue(configure.call_args.args[0]["audit"]["enabled"])
 
     def test_destroy_requires_stopped_guest_and_matching_ownership(self):
         guests = self.vms[-2:]

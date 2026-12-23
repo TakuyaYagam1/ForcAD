@@ -1,5 +1,6 @@
 """Check guest audit profile validation and command safety."""
 
+import base64
 import json
 import unittest
 from pathlib import Path
@@ -105,6 +106,43 @@ class GuestAuditTests(unittest.TestCase):
         self.assertNotIn(CA_PEM, argv)
         self.assertNotIn(CLIENT_CERT, argv)
         self.assertNotIn(CLIENT_KEY, argv)
+
+    def test_read_guest_file_accepts_safe_absolute_posix_path(self):
+        calls = []
+
+        def run(*args, timeout=None, data=None):
+            calls.append(args)
+            return json.dumps(
+                {
+                    "exitcode": 0,
+                    "out-data": base64.b64encode(b"credential").decode(),
+                }
+            )
+
+        self.assertEqual(
+            guest.read_guest_file(402, "/var/lib/audit/ca.pem", run), b"credential"
+        )
+        self.assertEqual(
+            calls[0][-5:],
+            ("--", "base64", "--wrap=0", "--", "/var/lib/audit/ca.pem"),
+        )
+
+    def test_read_guest_file_rejects_unsafe_posix_paths(self):
+        def run(*args, timeout=None, data=None):
+            raise AssertionError("unsafe paths must be rejected before QGA")
+
+        for path in (
+            "var/lib/audit/ca.pem",
+            "/var/lib/audit/../ca.pem",
+            "/var/lib//audit/ca.pem",
+            "/var/lib/audit/./ca.pem",
+            "/var/lib/audit/ca.pem/",
+            "/var/lib/audit/ca\\pem",
+        ):
+            with self.subTest(path=path), self.assertRaises(
+                guest.GuestProvisioningError
+            ):
+                guest.read_guest_file(402, path, run)
 
 
 if __name__ == "__main__":

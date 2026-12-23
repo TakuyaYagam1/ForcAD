@@ -116,8 +116,9 @@ logs. TCP/6514 is admitted only on the matching team VLAN/source rule.
 
 `audit_collector.max_size_gb` and `retention_days` are rendered into the
 collector policy. Once either bound is reached, the 15-minute archive service stops
-rsyslog, writes a root-only compressed archive under
-`audit_collector.export_dir/audit-archive`, writes and fsyncs a SHA-256 sidecar,
+`forcad-ssh-flows.service` and rsyslog, writes a root-only compressed archive
+under `audit_collector.export_dir/audit-archive`, writes and fsyncs a SHA-256
+sidecar, prunes the oldest archive+sidecar pairs to the configured size bound,
 then removes only the archived event files. If archive creation or verification
 fails, live logs remain intact. Local archives are not external backups. Run
 the bundled `health.py probe` from a team VLAN client and `health.py check` on
