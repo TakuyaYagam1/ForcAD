@@ -42,14 +42,25 @@ class ForcadCacheTests(unittest.TestCase):
 
     def write_fake_commands(self, *, go_version="go1.27.5", download=False):
         scripts = {
-            "apt-get": '#!/usr/bin/env bash\nprintf "apt-get %s\\n" "$*" >> "$CALL_LOG"\n',
+            "apt-get": (
+                '#!/usr/bin/env bash\n'
+                'printf "apt-get %s\\n" "$*" >> "$CALL_LOG"\n'
+                'if [[ "$1" == install && -n "${DPKG_STATE_FILE:-}" ]]; then '
+                'printf "installed test-package\\ninstalled docker-ce\\ninstalled containerd.io\\n" '
+                '> "$DPKG_STATE_FILE"; fi\n'
+            ),
             "docker": (
                 "#!/usr/bin/env bash\n"
                 'printf "docker %s\\n" "$*" >> "$CALL_LOG"\n'
                 'if [[ "$1" == compose && "$2" == version ]]; then '
                 'printf "Docker Compose version v2\\n"; fi\n'
             ),
-            "dpkg-query": ('#!/usr/bin/env bash\nprintf "installed test-package\\n"\n'),
+            "dpkg-query": (
+                '#!/usr/bin/env bash\n'
+                'if [[ -n "${DPKG_STATE_FILE:-}" && -f "$DPKG_STATE_FILE" ]]; then '
+                'cat "$DPKG_STATE_FILE"; '
+                'else printf "installed test-package\\n"; fi\n'
+            ),
             "git": (
                 "#!/usr/bin/env bash\n"
                 'if [[ "$1" == clone ]]; then\n'
@@ -69,7 +80,14 @@ class ForcadCacheTests(unittest.TestCase):
             ),
             "go": f'#!/usr/bin/env bash\nprintf "go version {go_version} linux/amd64\\n"\n',
             "make": "#!/usr/bin/env bash\nexit 0\n",
-            "python3": "#!/usr/bin/env bash\nexit 0\n",
+            "python3": (
+                "#!/usr/bin/env bash\n"
+                'printf "python3 %s\\n" "$*" >> "$CALL_LOG"\n'
+                'case "$*" in\n'
+                '  "-m hostlib.docker_state capture") printf "{}\\n" ;;\n'
+                '  "-m hostlib.docker_state restore "*) ;;\n'
+                "esac\n"
+            ),
             "systemctl": (
                 "#!/usr/bin/env bash\n"
                 'printf "systemctl %s\\n" "$*" >> "$CALL_LOG"\n'
@@ -77,6 +95,10 @@ class ForcadCacheTests(unittest.TestCase):
                 '  is-active) printf "inactive\\n" ;;\n'
                 '  is-enabled) printf "disabled\\n" ;;\n'
                 "esac\n"
+            ),
+            "sysctl": (
+                "#!/usr/bin/env bash\n"
+                'printf "sysctl %s\\n" "$*" >> "$CALL_LOG"\n'
             ),
         }
         if download:
@@ -225,6 +247,25 @@ class ForcadCacheTests(unittest.TestCase):
         )
         self.assert_global_go_is_intact()
         self.assertTrue((self.bin / "go").is_file())
+
+    def test_install_rollback_restores_host_runtime_and_packages(self):
+        self.install_fixture()
+        self.write_fake_commands()
+        self.env["DPKG_STATE_FILE"] = str(self.root / "dpkg-state")
+
+        result = self.run_script()
+
+        self.assertNotEqual(result.returncode, 0)
+        calls = self.log.read_text()
+        self.assertIn("apt-get -s purge -- containerd.io docker-ce", calls)
+        self.assertIn("apt-get purge -y -- containerd.io docker-ce", calls)
+        for unit in ("docker.service", "docker.socket", "containerd.service"):
+            self.assertIn(f"systemctl stop {unit}", calls)
+            self.assertIn(f"systemctl disable {unit}", calls)
+        self.assertRegex(calls, r"sysctl -w net\.ipv4\.ip_forward=[01]")
+        self.assertRegex(calls, r"sysctl -w net\.ipv6\.conf\.all\.forwarding=[01]")
+        self.assertIn("python3 -m hostlib.docker_state restore ", calls)
+        self.assertFalse(self.target.exists())
 
     def test_monitoring_install_uses_generated_private_dotenv(self):
         self.install_fixture(monitoring=True)

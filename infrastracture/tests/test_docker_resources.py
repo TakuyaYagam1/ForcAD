@@ -411,6 +411,24 @@ class DockerResourceTests(unittest.TestCase):
         )
 
     @patch("hostlib.docker_resources.run")
+    def test_exclusive_cleanup_rejects_installed_plugins(self, run):
+        def command(*args):
+            if args[1:3] == ("container", "ls"):
+                return ""
+            if args[1:4] == ("volume", "ls", "-q"):
+                return ""
+            if args[1:3] == ("network", "ls"):
+                return "bridge\nhost\nnone\n"
+            if args[1:3] == ("plugin", "ls"):
+                return "example-plugin\n"
+            raise AssertionError(args)
+
+        run.side_effect = command
+
+        with self.assertRaisesRegex(ValueError, "Docker plugins prevent"):
+            docker_resources._exclusive_resources()
+
+    @patch("hostlib.docker_resources.run")
     @patch("hostlib.docker_resources.capture")
     def test_changed_owned_cache_is_preserved(self, capture, run):
         before, applied, *_ = self.install_snapshots()

@@ -22,8 +22,12 @@ socket_was_enabled=disabled
 containerd_was_active=inactive
 containerd_was_enabled=disabled
 created_directories=()
+project_volumes_before=()
 sysctl_before=
 firewall_before=
+host_install_started=false
+host_state_captured=false
+rollback_failed=false
 
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then
     echo "Usage: bash install.sh [--monitoring]"
@@ -72,6 +76,7 @@ install_dependencies() {
     socket_was_enabled="$(systemctl is-enabled docker.socket 2>/dev/null || true)"
     containerd_was_active="$(systemctl is-active containerd.service 2>/dev/null || true)"
     containerd_was_enabled="$(systemctl is-enabled containerd.service 2>/dev/null || true)"
+    host_state_captured=true
     docker_group_before="$(getent group docker || true)"
     for path in /etc/docker /etc/containerd /var/lib/docker /var/lib/containerd /etc/apt/keyrings; do
         if [[ ! -e "$path" && ! -L "$path" ]]; then created_directories+=("$path"); fi
@@ -126,8 +131,11 @@ install_dependencies() {
     fi
     systemctl enable --now docker
 
+    mapfile -t project_volumes_before < <(
+        docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+    )
     if [[ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")" ||
-          -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")" ||
+          ${#project_volumes_before[@]} -gt 0 ||
           -n "$(docker network ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")" ]]; then
         echo "Docker already has resources for $COMPOSE_PROJECT_NAME; refusing to reuse them." >&2
         exit 1
@@ -192,28 +200,129 @@ run_control_down() {
     fi
 }
 
+restore_service() {
+    local unit="$1" activity="$2" enabled="$3" current
+    [[ "$activity" != unknown ]] || return 0
+    current="$(systemctl is-enabled "$unit" 2>/dev/null || true)"
+    case "$current" in
+        masked) systemctl unmask "$unit" || return 1 ;;
+        masked-runtime) systemctl unmask --runtime "$unit" || return 1 ;;
+    esac
+    if [[ "$activity" != active ]]; then systemctl stop "$unit" || return 1; fi
+    if [[ "$current" == enabled-runtime && "$enabled" != enabled-runtime ]]; then
+        systemctl disable --runtime "$unit" || return 1
+    fi
+    case "$enabled" in
+        enabled) systemctl enable "$unit" || return 1 ;;
+        enabled-runtime) systemctl disable "$unit" || return 1; systemctl enable --runtime "$unit" || return 1 ;;
+        disabled|unknown|not-found|"") systemctl disable "$unit" || return 1 ;;
+        masked) systemctl disable "$unit" || return 1; systemctl mask "$unit" || return 1 ;;
+        masked-runtime) systemctl disable "$unit" || return 1; systemctl mask --runtime "$unit" || return 1 ;;
+    esac
+    if [[ "$activity" == active ]]; then systemctl start "$unit" || return 1; fi
+}
+
+purge_rollback_packages() {
+    local package_file current simulation action package _
+    local packages=()
+    package_file="$target/.forcad-managed-packages"
+    if [[ -f "$package_file" && ! -L "$package_file" ]]; then
+        mapfile -t packages < "$package_file"
+    elif [[ -n "$packages_before" && -f "$packages_before" ]]; then
+        current="$(mktemp)"
+        if ! dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' |
+            awk '$1 == "installed" {print $2}' | sort -u > "$current"; then
+            rm -f -- "$current"
+            return 1
+        fi
+        mapfile -t packages < <(comm -13 "$packages_before" "$current")
+        rm -f -- "$current"
+    fi
+    ((${#packages[@]})) || return 0
+    simulation="$(apt-get -s purge -- "${packages[@]}")" || return 1
+    while read -r action package _; do
+        [[ "$action" == Remv || "$action" == Purg ]] || continue
+        if [[ ! " ${packages[*]} " == *" $package "* &&
+              ! " ${packages[*]} " == *" ${package%%:*} "* ]]; then
+            echo "Package rollback would remove a pre-existing package: $package" >&2
+            return 1
+        fi
+    done <<< "$simulation"
+    apt-get purge -y -- "${packages[@]}"
+}
+
+remove_created_project_volumes() {
+    local volume known
+    local current=()
+    mapfile -t current < <(
+        docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+    )
+    for volume in "${current[@]}"; do
+        known=false
+        for baseline in "${project_volumes_before[@]}"; do
+            [[ "$volume" == "$baseline" ]] && known=true && break
+        done
+        [[ "$known" == true ]] || docker volume rm "$volume" || return 1
+    done
+}
+
 rollback() {
     status=$?
     if (( status != 0 )); then
+        rollback_failed=false
         if [[ "$created" == true && -f "$target/control.sh" ]]; then
-            run_control_down || true
-            mapfile -t project_volumes < <(
-                docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
-            )
-            if ((${#project_volumes[@]})); then
-                docker volume rm "${project_volumes[@]}" || true
+            run_control_down || rollback_failed=true
+            remove_created_project_volumes || rollback_failed=true
+        fi
+        if [[ "$host_install_started" == true ]]; then
+            bash "$bundle_dir/host/uninstall.sh" --force || rollback_failed=true
+        fi
+        if [[ "$host_state_captured" == true ]]; then
+            restore_service docker.socket "$socket_was_active" "$socket_was_enabled" || rollback_failed=true
+            restore_service docker.service "$docker_was_active" "$docker_was_enabled" || rollback_failed=true
+            restore_service containerd.service "$containerd_was_active" "$containerd_was_enabled" || rollback_failed=true
+        fi
+        if [[ -n "$sysctl_before" ]]; then
+            while IFS= read -r value; do
+                [[ -n "$value" ]] || continue
+                sysctl -w "${value// /}" || rollback_failed=true
+            done <<< "$sysctl_before"
+        fi
+        if [[ -n "$target" && -f "$target/.forcad-firewall-before" &&
+              "$docker_was_active" != active ]]; then
+            scratch="$(mktemp)"
+            if (cd "$bundle_dir" && python3 -m hostlib.docker_state capture) > "$scratch" &&
+               (cd "$bundle_dir" && python3 -m hostlib.docker_state restore \
+                   "$target/.forcad-firewall-before" "$scratch"); then
+                :
+            else
+                rollback_failed=true
             fi
+            rm -f -- "$scratch"
         fi
-        if [[ "$host_installed" == true ]]; then
-            bash "$bundle_dir/host/uninstall.sh" --force || true
+        purge_rollback_packages || rollback_failed=true
+        if [[ "$docker_repo_created" == true ]]; then
+            rm -f -- /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc || rollback_failed=true
         fi
-        if [[ "$created" == true ]]; then
-            rm -rf -- "$target"
-        fi
-        if [[ -n "$toolchain_tmp" ]]; then rm -rf -- "$toolchain_tmp"; fi
+        if [[ -n "$toolchain_tmp" ]]; then rm -rf -- "$toolchain_tmp" || rollback_failed=true; fi
         if [[ -n "$packages_before" ]]; then rm -f -- "$packages_before"; fi
         if [[ -n "$firewall_before" ]]; then rm -f -- "$firewall_before"; fi
-        echo "Fresh installation failed; temporary deployment state was removed." >&2
+        if [[ "$rollback_failed" == false ]]; then
+            if [[ "$created" == true ]]; then rm -rf -- "$target"; fi
+            for path in "${created_directories[@]}"; do
+                rmdir --ignore-fail-on-non-empty -- "$path" 2>/dev/null || true
+            done
+            echo "Fresh installation failed; host state was restored." >&2
+        else
+            if [[ "$created" == true && -d "$target" ]]; then
+                printf 'rollback failed; rerun uninstall.sh --confirm --keep-packages\n' > "$target/.forcad-rollback-failed"
+                chmod 0600 "$target/.forcad-rollback-failed"
+            else
+                printf 'rollback failed; inspect host state before retrying\n' > "$parent/.forcad-install-recovery"
+                chmod 0600 "$parent/.forcad-install-recovery"
+            fi
+            echo "Fresh installation failed; rollback is incomplete. Recovery records were retained." >&2
+        fi
     fi
     exit "$status"
 }
@@ -291,6 +400,7 @@ chmod 0600 "$target/.forcad-fresh-install" "$target/.forcad-managed-packages" "$
 cd "$target"
 ./control.sh setup
 ./control.sh validate --full
+host_install_started=true
 host_install_output="$(bash "$bundle_dir/host/install.sh" --repo "$target" @@METRICS_OPTIONS@@)"
 host_installed=true
 printf '%s\n' "$host_install_output"
@@ -303,6 +413,22 @@ else
     ./control.sh start
 fi
 bash "$bundle_dir/test.sh"
+mapfile -t project_volumes < <(
+    docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+)
+for volume in "${project_volumes[@]}"; do
+    [[ "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+        echo "Invalid Compose volume name: $volume" >&2
+        exit 1
+    }
+done
+: > "$target/.forcad-compose-volumes"
+if ((${#project_volumes[@]})); then
+    printf '%s\n' "${project_volumes[@]}" > "$target/.forcad-compose-volumes"
+fi
+chmod 0600 "$target/.forcad-compose-volumes"
+printf 'compose-volumes_sha256=%s\n' \
+    "$(sha256sum "$target/.forcad-compose-volumes" | cut -d ' ' -f 1)" >> "$target/.forcad-fresh-install"
 (cd "$bundle_dir" && python3 -m hostlib.docker_state capture) > "$target/.forcad-firewall-applied"
 (cd "$bundle_dir" && python3 -m hostlib.docker_resources capture) > "$target/.forcad-resources-applied"
 for name in firewall-applied resources-applied; do

@@ -85,10 +85,11 @@ Do not bypass the artifact pin or APT signature checks.
 The firewall starts in `pre-game` (self-pentest): participants reach only their
 own vulnbox, on the configured game ports and ICMP echo. `npc-attack` adds
 management ports on their own vulnbox and the NPC vulnbox's game ports and ICMP
-echo. `game` permits configured game ports and ICMP echo to all vulnboxes and
+echo. `game` permits configured game ports and ICMP echo to all vulnboxes, and
 management ports only from each player team's VPN block. Other player ICMP
-traffic to vulnboxes is blocked except for related diagnostics such as path
-MTU errors. All phases block
+traffic to vulnboxes is blocked except for diagnostics that are both related by
+conntrack and addressed to a tracked vulnbox tuple, such as path MTU errors.
+All phases block
 inter-team VLAN traffic and direct vulnbox relays. See
 [COMMANDS.md](../COMMANDS.md#router) for switching.
 

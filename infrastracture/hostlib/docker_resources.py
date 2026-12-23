@@ -688,6 +688,12 @@ def _exclusive_resources():
     )
     if set(networks) - DEFAULT_NETWORKS:
         raise ValueError("Custom Docker networks prevent exclusive cleanup")
+    plugins = _lines(
+        run("docker", "plugin", "ls", "-q"),
+        "Docker plugin list",
+    )
+    if plugins:
+        raise ValueError("Docker plugins prevent exclusive cleanup")
 
 
 def _remove_images(ordered, current, installed):

@@ -11,7 +11,8 @@ address and gateway that already match settings.toml. It stages
 /etc/network/interfaces but does not restart networking. Apply network changes
 from the host console before installation.
 
-The installer installs dependencies, clones the configured revision, initializes
-the game configuration, and starts the application and selected monitoring.
+The installer installs dependencies, checks out the configured immutable commit,
+verifies that HEAD matches that commit, initializes the game configuration, and
+starts the application and selected monitoring.
 Install scripts under host/ are helpers, not a separate procedure. See
 COMMANDS.md for details.

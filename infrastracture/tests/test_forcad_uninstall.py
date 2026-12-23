@@ -71,6 +71,7 @@ class ForcadUninstallTests(unittest.TestCase):
                     "docker": (
                         'case "$*" in\n'
                         '    "image ls -aq") printf "%s" "${DOCKER_IMAGE_OUTPUT:-}" ;;\n'
+                        '    "volume ls -q") printf "%s" "${DOCKER_VOLUME_OUTPUT:-}" ;;\n'
                         '    "buildx du --builder default --format {{.ID}}") printf "%s" "${BUILDX_CACHE_OUTPUT:-}" ;;\n'
                         "esac\n"
                     ),
@@ -305,6 +306,17 @@ class ForcadUninstallTests(unittest.TestCase):
         self.assertNotIn("hostlib.docker_resources cleanup", calls)
         self.assertFalse(self.target.exists())
         self.assert_owned_go_removed()
+
+    def test_uninstall_removes_only_recorded_compose_volumes(self):
+        self.record("compose-volumes", "forcad_owned\n")
+        self.env["DOCKER_VOLUME_OUTPUT"] = "forcad_owned\nother_project\n"
+
+        result = self.uninstall("n\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text()
+        self.assertIn("docker volume rm forcad_owned", calls)
+        self.assertNotIn("docker volume rm other_project", calls)
 
     def test_eof_keeps_packages_and_repeated_uninstall_is_a_noop(self):
         result = self.uninstall()

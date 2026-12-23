@@ -1,4 +1,5 @@
 import base64
+import copy
 import csv
 import hashlib
 import importlib.util
@@ -194,6 +195,60 @@ class RenderTests(unittest.TestCase):
         self.config["router"]["wan_ssh_sources"] = []
         self.assertNotIn(
             "tcp dport 22 ct state new counter accept", render.router_rules(self.config)
+        )
+
+    def test_public_origin_uses_router_wan_or_external_tls_domain(self):
+        self.assertEqual(render.board_origin(self.config), "http://203.0.113.10")
+        config = copy.deepcopy(self.config)
+        config["env"]["public_scheme"] = "https"
+        config["board_tls"].update(enabled=True, domain="board.example.org")
+        self.assertEqual(render.board_origin(config), "https://board.example.org")
+        environment = render.forcad_environment(config)
+        self.assertIn('FORCAD_NGINX_BIND="10.183.2.10"', environment)
+        self.assertIn('FORCAD_NGINX_TLS_BIND="10.183.2.10"', environment)
+
+    def test_https_origin_requires_tls_and_public_listener(self):
+        source = (ROOT / "settings.example.toml").read_text().replace(
+            'public_scheme = "http"', 'public_scheme = "https"'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(source)
+            with self.assertRaisesRegex(ValueError, "public listener"):
+                render.load_config(path)
+            path.write_text(
+                source.replace(
+                    "[board_tls]\nenabled = false",
+                    "[board_tls]\nenabled = true",
+                ).replace("public_ports = [80, 443]", "public_ports = []")
+            )
+            with self.assertRaisesRegex(ValueError, "public listener"):
+                render.load_config(path)
+
+    def test_revision_requires_immutable_commit_sha(self):
+        source = (ROOT / "settings.example.toml").read_text()
+        revision = next(
+            line for line in source.splitlines() if line.startswith("revision = ")
+        )
+        source = source.replace(revision, 'revision = "main"')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(source)
+            with self.assertRaisesRegex(ValueError, "immutable"):
+                render.load_config(path)
+
+    def test_wan_diagnostics_require_related_vulnbox_tuples(self):
+        rules = render.router_rules(self.config)
+        self.assertIn(
+            "iifname $wan_if ct state related ct original ip daddr $vulnboxes "
+            "meta l4proto icmp icmp type { destination-unreachable, time-exceeded, "
+            "parameter-problem } counter accept",
+            rules,
+        )
+        self.assertNotIn(
+            "ct state related meta l4proto icmp icmp type { destination-unreachable, "
+            "time-exceeded, parameter-problem } counter accept",
+            rules,
         )
 
     def test_public_wan_ssh_does_not_open_other_router_ports(self):
@@ -629,12 +684,14 @@ class RenderTests(unittest.TestCase):
                 return create_archive(*args, **kwargs)
 
             snapshot = output / "settings.toml"
+            old_firewall = (output / "router/common.nft").read_bytes()
             with mock.patch.object(
                 render, "create_archives", side_effect=fail_first_archive
             ):
                 with self.assertRaisesRegex(OSError, "archive failed"):
                     render.refresh_router(config, settings, output)
                 self.assertEqual(snapshot.read_text(), original_settings)
+                self.assertEqual((output / "router/common.nft").read_bytes(), old_firewall)
                 with tarfile.open(output / "router.tar.gz", "r:gz") as archive:
                     self.assertIn("router/registry.yml", archive.getnames())
 
@@ -646,6 +703,42 @@ class RenderTests(unittest.TestCase):
                 self.assertNotIn("router/registry.yml", archive.getnames())
                 host = json.loads(archive.extractfile("router/host.json").read())
                 self.assertIs(host["registry_enabled"], False)
+
+    def test_refresh_router_rolls_back_when_a_file_write_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "runtime"
+            settings = base / "settings.toml"
+            original = (ROOT / "settings.example.toml").read_text()
+            settings.write_text(original)
+            config = render.load_config(settings)
+            files = render.render(config)
+            files["settings.toml"] = original
+            render.write_bundle(output, files)
+            render.create_archives(output, roles=("router",))
+            firewall = output / "router/common.nft"
+            old_firewall = firewall.read_bytes()
+            updated = original.replace(
+                "wan_ssh_sources = []", 'wan_ssh_sources = ["192.0.2.10"]'
+            )
+            settings.write_text(updated)
+            original_write = render._write_refresh_file
+            writes = 0
+
+            def fail_second_write(path, content):
+                nonlocal writes
+                writes += 1
+                if writes == 2:
+                    raise OSError("write failed")
+                return original_write(path, content)
+
+            with mock.patch.object(render, "_write_refresh_file", side_effect=fail_second_write):
+                with self.assertRaisesRegex(OSError, "write failed"):
+                    render.refresh_router(render.load_config(settings), settings, output)
+
+            self.assertEqual(writes, 2)
+            self.assertEqual(firewall.read_bytes(), old_firewall)
+            self.assertEqual((output / "settings.toml").read_text(), original)
 
     def test_allocations_are_unique_and_do_not_use_server_addresses(self):
         self.config["teams"]["entries"] = [
@@ -972,7 +1065,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("172.26.200.0/24", files["router/interfaces"])
         self.assertIn("172.27.101.2", files["forcad/config.yml"])
         for guide in ("players_data/API.md", "players_data/API.ru.md"):
-            self.assertIn("export FORCAD_URL='http://172.25.2.20'", files[guide])
+            self.assertIn("export FORCAD_URL='http://203.0.113.10'", files[guide])
         self.assertIn("172.25.2.1:9109", files["forcad/routers.yml"])
         self.assertIn("define attack_net = 172.26.200.0/24", files["vpn/firewall.nft"])
         self.assertIn("define router_ip = 192.168.10.1", files["vpn/firewall.nft"])
@@ -1489,6 +1582,43 @@ class RenderTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "increase"):
                 render.extend_admins(render.load_config(updated), updated, output)
+
+    def test_extend_admins_rolls_back_when_archive_creation_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "runtime"
+            original = base / "old.toml"
+            updated = base / "new.toml"
+            original_settings = (ROOT / "settings.example.toml").read_text()
+            original.write_text(original_settings)
+            updated_settings = original_settings.replace("admins = 1", "admins = 2")
+            updated.write_text(updated_settings)
+            old_config = render.load_config(original)
+            render.write_bundle(
+                output,
+                {**render.render(old_config), "settings.toml": original_settings},
+            )
+            render.generate_wireguard(old_config, output)
+            files = {
+                path: path.read_bytes()
+                for path in (
+                    output / "wireguard/server/wg-admin.conf",
+                    output / "vpn/server/wg-admin.conf",
+                    output / "vpn/host.json",
+                    output / "settings.toml",
+                    output / "vpn.tar.gz",
+                )
+                if path.exists()
+            }
+            with mock.patch.object(
+                render, "create_archives", side_effect=OSError("archive failed")
+            ):
+                with self.assertRaisesRegex(OSError, "archive failed"):
+                    render.extend_admins(render.load_config(updated), updated, output)
+
+            self.assertFalse((output / "wireguard/admins/admin-02.conf").exists())
+            for path, content in files.items():
+                self.assertEqual(path.read_bytes(), content)
 
     def test_render_cli_writes_three_archives(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -131,6 +131,17 @@ if [[ -e "$target/.forcad-resources-before" || -L "$target/.forcad-resources-bef
     verify_record resources-applied
     resources_recorded=true
 fi
+compose_volumes=()
+if [[ -e "$target/.forcad-compose-volumes" || -L "$target/.forcad-compose-volumes" ]]; then
+    verify_record compose-volumes
+    mapfile -t compose_volumes < "$target/.forcad-compose-volumes"
+    for volume in "${compose_volumes[@]}"; do
+        [[ "$volume" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+            echo "Invalid Compose volume record: $volume" >&2
+            exit 1
+        }
+    done
+fi
 docker_group=
 if [[ -e "$target/.forcad-docker-group" || -L "$target/.forcad-docker-group" ]]; then
     verify_record docker-group
@@ -272,11 +283,17 @@ if [[ -e "$target/.forcad-uninstalled" || -L "$target/.forcad-uninstalled" ]]; t
 else
     systemctl start docker.service
     run_control_down
-    # Include volumes left by older, incomplete monitoring rollbacks.
-    volume_output="$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")"
-    project_volumes=()
-    if [[ -n "$volume_output" ]]; then mapfile -t project_volumes <<< "$volume_output"; fi
-    if ((${#project_volumes[@]})); then docker volume rm "${project_volumes[@]}"; fi
+    # Remove only volumes recorded as created by this installation.
+    volume_output="$(docker volume ls -q)"
+    current_volumes=()
+    if [[ -n "$volume_output" ]]; then mapfile -t current_volumes <<< "$volume_output"; fi
+    for volume in "${current_volumes[@]}"; do
+        owned=false
+        for owned_volume in "${compose_volumes[@]}"; do
+            [[ "$volume" == "$owned_volume" ]] && owned=true && break
+        done
+        [[ "$owned" == true ]] && docker volume rm "$volume"
+    done
     docker_shared=false
     containers="$(docker ps -aq)"
     volumes="$(docker volume ls -q)"

@@ -67,9 +67,9 @@ admin_port = 56768
 # Interface on the ForcAD host. install_path must not already exist.
 [forcad]
 interface = "ens18"
-# The first-install script clones this repository revision.
+# The first-install script checks out this immutable repository commit.
 repository_url = "https://github.com/TakuyaYagam1/ForcAD.git"
-revision = "main"
+revision = "978702786be699a432e5cc0bdb65e970cc956ebb"
 install_path = "/opt/forcad"
 
 # These entries are the teams created in ForcAD. Their order determines team

@@ -76,15 +76,18 @@ The Router installer does not configure Docker on the team VMs. Follow the
 [mirror setup](COMMANDS.md#docker-hub-mirror) on each vulnbox, including the
 NPC, before deploying services.
 
-Set `[board_tls] enabled = true` to serve the board over HTTPS as well. Choose
-the certificate with `mode` (`self-signed` for the Router WAN IP and the ForcAD
-IP, or `files` for your own PEM pair under `public/tls/`; `acme` is planned).
-`public_ports` (80 and/or 443) are forwarded from the Router WAN address to
-ForcAD, so participants can open `https://<router WAN IP>/` without the VPN;
-use `[]` to keep the board internal. Admin routes remain limited to the admin
-VPN, and plain `http://<ForcAD IP>/` through WireGuard keeps working. The
-certificate and key reach nginx as base64 values in the private
-`deployment/docker/.env`.
+`env.public_host` is the private ForcAD bind address. `PUBLIC_ORIGIN` is
+derived separately from the Router WAN address, or from `board_tls.domain` when
+TLS is enabled with an external domain. Set `[board_tls] enabled = true` to
+serve the board over HTTPS as well. Choose the certificate with `mode`
+(`self-signed` for the Router WAN IP and the ForcAD IP, or `files` for your own
+PEM pair under `public/tls/`; `acme` is planned). `public_ports` (80 and/or 443)
+are forwarded from the Router WAN address to ForcAD, so participants can open
+`https://<router WAN IP>/` without the VPN; use `[]` to keep the board internal.
+An `https` public scheme requires enabled TLS and port 443 in `public_ports`.
+Admin routes remain limited to the admin VPN, and the private
+`http://<ForcAD IP>/` endpoint through WireGuard keeps working. The certificate
+and key reach nginx as base64 values in the private `deployment/docker/.env`.
 
 Rendering needs Python 3.11+, Go at the version in `backend/go.mod` and
 `wireguard-tools`. The Router exporter defaults to Linux/amd64; use

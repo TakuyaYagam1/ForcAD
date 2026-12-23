@@ -39,7 +39,7 @@ table inet forcad_router {
         iifname $vpn_if ip saddr $attack_net icmp type echo-request counter accept
         iifname $vpn_if ip saddr $attack_net counter drop
         ct state established,related counter accept
-        icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } counter accept
+        iifname $wan_if ct state related ct original ip daddr $wan_ip meta l4proto icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } counter accept
     }
 
     # Recheck the original connection tuple for both requests and replies.
@@ -84,7 +84,7 @@ table inet forcad_router {
         jump phase_rules
 
         # Preserve PMTU and other diagnostics for tracked connections.
-        ct state related meta l4proto icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } counter accept
+        iifname $wan_if ct state related ct original ip daddr $vulnboxes meta l4proto icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } counter accept
 
         # Participants can use the board, but not its private services.
         ct original ip saddr $attack_net ct original ip daddr $forcad_ip meta l4proto tcp ct original proto-dst 80 jump allowed_flow

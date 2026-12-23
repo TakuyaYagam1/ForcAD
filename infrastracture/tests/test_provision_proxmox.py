@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import stat
 import subprocess
 import tempfile
@@ -94,6 +95,16 @@ class Node:
                     storage = args[args.index("--" + key) + 1].split(":")[0]
                     cfg[key] = f"{storage}:vm-{vmid}-{suffix},size=3G"
                     self.volumes.add(cfg[key].split(",")[0])
+            if "--cores" in args:
+                cfg["cores"] = int(args[args.index("--cores") + 1])
+            if "--memory" in args:
+                cfg["memory"] = int(args[args.index("--memory") + 1])
+            if "--cicustom" in args:
+                cfg["cicustom"] = args[args.index("--cicustom") + 1]
+            for index in range(8):
+                option = f"--net{index}"
+                if option in args:
+                    cfg[f"net{index}"] = args[args.index(option) + 1]
             if "--boot" in args:
                 cfg["boot"] = args[args.index("--boot") + 1]
         elif args[1] == "template":
@@ -125,6 +136,7 @@ class Node:
                 "status": "stopped",
             }
             self.vms[vmid]["scsi0"] = "SSD-NVME:test,size=3G"
+            self.vms[vmid]["ide2"] = "SSD-NVME:cloudinit,size=3G"
         elif args[1] == "disk":
             self.vms[int(args[3])]["scsi0"] = "SSD-NVME:test,size=" + args[5]
         elif args[1] == "start":
@@ -421,6 +433,97 @@ class ProxmoxTests(unittest.TestCase):
         self.pve.apply(self.vms, ["ssh-ed25519 test"])
         self.assertFalse(any(c[0] == "qm" for c in self.node.commands))
         self.assertEqual(previous, {f: f.read_bytes() for f in passwords})
+
+    def test_ready_guest_rechecks_live_resource_and_cloud_init_contract(self):
+        vm = self.vms[-1]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        cfg = self.node.vms[vm["vmid"]]
+        self.node.commands.clear()
+        changes = (
+            {"cores": vm["cores"] - 1},
+            {"memory": vm["memory_mb"] - 1},
+            {
+                "net0": cfg["net0"].replace(
+                    f"bridge={vm['nics'][0]['bridge']}", "bridge=vmbr0"
+                )
+            },
+            {
+                "net0": cfg["net0"].replace(
+                    vm["nics"][0]["mac"], "02:00:00:00:00:01"
+                )
+            },
+            {
+                "net0": cfg["net0"].replace(
+                    f"tag={vm['nics'][0]['tag']}", "tag=999"
+                )
+            },
+            {"scsi0": "SSD-NVME:test,size=8G"},
+            {"ide2": "local:broken"},
+            {"cicustom": "user=local:snippets/foreign.yaml"},
+        )
+        for change in changes:
+            with self.subTest(change=change), patch.dict(cfg, change):
+                with self.assertRaisesRegex(ValueError, "VMID"):
+                    self.pve.apply([vm], ["ssh-ed25519 test"])
+        self.assertFalse(
+            any(command[:2] == ("qm", "start") for command in self.node.commands)
+        )
+
+    def test_snippet_parent_must_be_private_and_not_a_symlink(self):
+        vm = self.vms[0]
+        parent = self.node.path / "snippets"
+        parent.mkdir(mode=0o700)
+        parent.chmod(0o755)
+        original = self.node.path
+        self.node.path = parent
+        try:
+            with self.assertRaisesRegex(ValueError, "private"):
+                self.pve.apply([vm], ["ssh-ed25519 test"])
+        finally:
+            self.node.path = original
+
+        parent.chmod(0o700)
+        self.node.path = parent
+        try:
+            with patch.object(proxmox.os, "geteuid", return_value=os.geteuid() + 1):
+                with self.assertRaisesRegex(ValueError, "private"):
+                    self.pve.apply([vm], ["ssh-ed25519 test"])
+        finally:
+            self.node.path = original
+
+        link = self.node.path / "snippet-link"
+        link.symlink_to(parent, target_is_directory=True)
+        self.node.path = link
+        try:
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                self.pve.apply([vm], ["ssh-ed25519 test"])
+        finally:
+            self.node.path = original
+
+    def test_destroy_resumes_journaled_cleanup_after_filesystem_error(self):
+        vm = self.vms[0]
+        self.pve.apply([vm], ["ssh-ed25519 test"])
+        row = self.node.vms[vm["vmid"]]
+        row["status"] = "stopped"
+        original_unlink = Path.unlink
+        failed = {"value": True}
+
+        def fail_once(path, *args, **kwargs):
+            if path.suffix == ".yaml" and failed["value"]:
+                failed["value"] = False
+                raise OSError("filesystem temporarily unavailable")
+            return original_unlink(path, *args, **kwargs)
+
+        with patch.object(Path, "unlink", autospec=True, side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, "temporarily unavailable"):
+                self.pve.destroy([vm])
+
+        receipt = json.loads((self.state / f"{vm['vmid']}.json").read_text())
+        self.assertIn(receipt["phase"], {"destroying", "destroyed"})
+        self.assertNotIn(vm["vmid"], self.node.vms)
+
+        self.pve.destroy([vm])
+        self.assertFalse((self.state / f"{vm['vmid']}.json").exists())
 
     def test_changed_template_tools_block_clones_from_the_previous_image(self):
         self.pve.apply([], [])

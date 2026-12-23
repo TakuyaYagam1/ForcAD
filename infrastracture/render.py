@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -446,6 +447,12 @@ def load_config(path, *, require_assets=True):
         raise ValueError("env.brand_name contains unsupported characters")
     if env["public_scheme"] not in {"http", "https"}:
         raise ValueError("env.public_scheme must be http or https")
+    if env["public_scheme"] == "https" and not (
+        config["board_tls"]["enabled"] and 443 in config["board_tls"]["public_ports"]
+    ):
+        raise ValueError(
+            "env.public_scheme=https requires enabled TLS and a public listener on port 443"
+        )
     for field in ("monitoring", "router_metrics", "game_metrics"):
         if type(env[field]) is not bool:
             raise ValueError(f"env.{field} must be a boolean")
@@ -560,8 +567,8 @@ def load_config(path, *, require_assets=True):
         raise ValueError(
             "forcad.repository_url must be an HTTPS Git URL ending in .git"
         )
-    if not re.fullmatch(r"[A-Za-z0-9._/-]+", config["forcad"]["revision"]):
-        raise ValueError("forcad.revision contains unsupported characters")
+    if not re.fullmatch(r"[0-9a-f]{40}", config["forcad"]["revision"]):
+        raise ValueError("forcad.revision must be an immutable 40-character lowercase commit SHA")
     integer(config["admins"], 1, 253, "admins")
     for name in ("game_tcp_ports", "game_udp_ports", "management_tcp_ports"):
         ports = config[name]
@@ -1183,7 +1190,11 @@ def board_tls_environment(config):
 
 def board_origin(config):
     env = config["env"]
-    return f"{env['public_scheme']}://{env['public_host']}"
+    section = config["board_tls"]
+    public_host = section["domain"] if section["enabled"] and section["domain"] else str(
+        ipaddress.IPv4Interface(config["router"]["wan_address"]).ip
+    )
+    return f"{env['public_scheme']}://{public_host}"
 
 
 def forcad_environment(config):
@@ -1816,6 +1827,50 @@ def _write_refresh_file(path, content):
         temporary.unlink(missing_ok=True)
 
 
+def _write_refresh_bytes(path, content, mode=0o600):
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".refresh.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content)
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _snapshot_refresh_files(paths):
+    snapshot = {}
+    for path in paths:
+        path = Path(path)
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"Refresh requires regular files: {path}")
+        snapshot[path] = (
+            None
+            if not path.exists()
+            else (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+        )
+    return snapshot
+
+
+def _restore_refresh_files(snapshot):
+    for path, state in snapshot.items():
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        if state is not None:
+            content, mode = state
+            _write_refresh_bytes(path, content, mode)
+
+
+def _run_refresh_transaction(paths, operation):
+    snapshot = _snapshot_refresh_files(paths)
+    try:
+        operation()
+    except BaseException:
+        _restore_refresh_files(snapshot)
+        raise
+
+
 def load_runtime_snapshot(path, config, *, require_assets=True):
     """Load the snapshot for comparison, ignoring settings used only by qm clone."""
     snapshot = load_config(path, require_assets=require_assets)
@@ -1878,13 +1933,18 @@ def refresh_router(config, settings, output):
             updates[registry_path] = (ROOT / "router/registry.yml").read_text()
 
     _validate_refresh_paths(output, [*updates, snapshot, registry_path])
-    for path, content in updates.items():
-        path.parent.mkdir(mode=0o700, exist_ok=True)
-        _write_refresh_file(path, content)
-    if registry_changed and not config["router"]["registry"]["enabled"]:
-        registry_path.unlink(missing_ok=True)
-    create_archives(output, roles=("router",))
-    _write_refresh_file(snapshot, snapshot_content)
+    refresh_paths = [*updates, snapshot, registry_path, archive]
+
+    def apply():
+        for path, content in updates.items():
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            _write_refresh_file(path, content)
+        if registry_changed and not config["router"]["registry"]["enabled"]:
+            registry_path.unlink(missing_ok=True)
+        create_archives(output, roles=("router",))
+        _write_refresh_file(snapshot, snapshot_content)
+
+    _run_refresh_transaction(refresh_paths, apply)
 
 
 def extend_admins(config, settings, output):
@@ -1948,22 +2008,22 @@ def extend_admins(config, settings, output):
     new_host = generated["vpn/host.json"]
     if host_path.read_text() != render(load_config(snapshot))["vpn/host.json"]:
         raise ValueError("Existing VPN host settings differ from rendered settings")
-    for path, content in added.items():
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(content)
-    for path, content in (
-        (server_path, updated),
-        (bundled_path, updated),
-        (host_path, new_host),
-        (snapshot, Path(settings).read_text()),
-    ):
-        descriptor, name = tempfile.mkstemp(prefix=".admins.", dir=path.parent)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(content)
-        os.chmod(name, 0o600)
-        os.replace(name, path)
-    create_archives(output, roles=("vpn",), wireguard_server=output / "wireguard/server")
+    updates = {
+        **added,
+        server_path: updated,
+        bundled_path: updated,
+        host_path: new_host,
+        snapshot: Path(settings).read_text(),
+    }
+    refresh_paths = [*updates, output / "vpn.tar.gz"]
+
+    def apply():
+        for path, content in updates.items():
+            _write_refresh_file(path, content)
+        create_archives(output, roles=("vpn",), wireguard_server=output / "wireguard/server")
+
+    _run_refresh_transaction(refresh_paths, apply)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

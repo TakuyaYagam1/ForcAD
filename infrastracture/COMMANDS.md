@@ -46,8 +46,10 @@ use the manual installation below. The provisioner never edits host bridges.
    VPN endpoint and DNS settings. Set `enabled = true` under `[proxmox]`.
    Choose a unique `deployment` name, free VMIDs and sufficient disk/RAM.
    Reserve space on Router for the OS **and** `[router.registry]` storage.
-   Set `forcad.revision` to the release you intend to run. The defaults are
-   examples, not capacity recommendations.
+   Set `forcad.revision` to the full 40-character commit SHA of the release you
+   intend to run. Branch names and tags are rejected; the installer verifies the
+   checked-out commit before running it. The defaults are examples, not capacity
+   recommendations.
 2. On the node, prepare four existing Linux bridges: WAN, isolated VPN
    transit, isolated ForcAD LAN, and a private VLAN-aware bridge permitting
    all team VLANs. Only Router gets a trunk. The team order determines the

@@ -122,6 +122,70 @@ class Proxmox:
             raise ValueError(f"VMID {vmid}: template must be stopped")
         return self._config_phase(vm, record)
 
+    @staticmethod
+    def _parse_config(value):
+        if not isinstance(value, str):
+            return None
+        parts = value.split(",")
+        if not parts or "=" not in parts[0]:
+            return None
+        first_key, first_value = parts[0].split("=", 1)
+        options = {"model": first_key, "value": first_value}
+        for part in parts[1:]:
+            if "=" not in part:
+                return None
+            key, item = part.split("=", 1)
+            if not key or key in options:
+                return None
+            options[key] = item
+        return options
+
+    def _validate_guest_config(self, vm, cfg, record):
+        vmid = vm["vmid"]
+        if cfg.get("cores") != vm["cores"] or cfg.get("memory") != vm["memory_mb"]:
+            raise ValueError(f"VMID {vmid}: live resource configuration differs")
+        for index, nic in enumerate(vm["nics"]):
+            actual = self._parse_config(cfg.get(f"net{index}"))
+            expected = self._parse_config(_network(nic))
+            if actual != expected:
+                raise ValueError(f"VMID {vmid}: live network configuration differs")
+        disk = cfg.get("scsi0")
+        if (
+            not isinstance(disk, str)
+            or not disk.startswith(f"{self.settings['storage']}:")
+            or f"size={vm['disk_gb']}G" not in disk.split(",")[1:]
+        ):
+            raise ValueError(f"VMID {vmid}: live disk configuration differs")
+        cloudinit = cfg.get("ide2")
+        if (
+            not isinstance(cloudinit, str)
+            or not cloudinit.startswith(f"{self.settings['storage']}:")
+            or "cloudinit" not in cloudinit.split(",", 1)[0].rsplit(":", 1)[-1]
+        ):
+            raise ValueError(f"VMID {vmid}: live cloud-init drive is invalid")
+        snippets = record.get("snippets")
+        if not isinstance(snippets, dict) or set(snippets) != {
+            f"{self.settings['snippet_storage']}:snippets/"
+            + record["marker"]
+            + "-user.yaml",
+            f"{self.settings['snippet_storage']}:snippets/"
+            + record["marker"]
+            + "-network.yaml",
+        }:
+            raise ValueError(f"VMID {vmid}: cloud-init snippet receipt is invalid")
+        expected_custom = ",".join(
+            f"{kind}={self.settings['snippet_storage']}:snippets/"
+            f"{record['marker']}-{kind}.yaml"
+            for kind in ("user", "network")
+        )
+        if cfg.get("cicustom") != expected_custom:
+            raise ValueError(f"VMID {vmid}: cloud-init customization is invalid")
+        private = record.get("private_snippet")
+        if private is not None and (
+            not isinstance(private, dict) or private.get("cleanup") != "done"
+        ):
+            raise ValueError(f"VMID {vmid}: private cloud-init snippet is not cleaned")
+
     def _config_phase(self, vm, record):
         vmid = vm["vmid"]
         cfg = self._get(f"/nodes/{self.node}/qemu/{vmid}/config")
@@ -156,6 +220,8 @@ class Proxmox:
             return phase
         if cfg.get("template"):
             raise ValueError(f"VMID {vmid}: unexpected template instead of a guest")
+        if record["phase"] == "ready":
+            self._validate_guest_config(vm, cfg, record)
         return record["phase"]
 
     def _preflight(self, vms):
@@ -214,8 +280,14 @@ class Proxmox:
             raise ValueError(
                 f"Router VMID {router['vmid']}: ownership not established"
             )
-        phase = self._owned(router, row, record)
-        if phase != "ready" or row.get("status") != "running":
+        if not record or record.get("phase") != "ready":
+            raise ValueError(
+                f"Router VMID {router['vmid']}: configured running ownership is required"
+            )
+        # The audit path has only the router identity contract, not its rendered
+        # NIC and cloud-init data. Still re-check ownership and lock state.
+        self._config_phase(router, {**record, "phase": "configured"})
+        if row.get("status") != "running":
             raise ValueError(
                 f"Router VMID {router['vmid']}: configured running ownership is required"
             )
@@ -366,7 +438,16 @@ class Proxmox:
             path = Path(self.run("pvesm", "path", volume).strip())
             if not path.is_absolute() or path.name != filename:
                 raise ValueError("Unexpected snippets volume path")
+            if path.parent.is_symlink():
+                raise ValueError("Snippet storage directory must not be a symlink")
             path.parent.mkdir(mode=0o700, exist_ok=True)
+            info = path.parent.stat(follow_symlinks=False)
+            if (
+                not stat.S_ISDIR(info.st_mode)
+                or info.st_uid != os.geteuid()
+                or stat.S_IMODE(info.st_mode) & 0o077
+            ):
+                raise ValueError("Snippet storage directory is not private")
             _private_file(path, body.encode())
             record["snippets"][volume] = hashlib.sha256(body.encode()).hexdigest()
             if kind == "user" and vm.get("audit") is not None:
@@ -555,6 +636,68 @@ class Proxmox:
                 complete = False
         return complete
 
+    def _destroy_cleanup(self, vm, record):
+        journal = record.get("destroy_cleanup")
+        if not isinstance(journal, dict):
+            raise ValueError(f"VMID {vm['vmid']}: missing destroy cleanup journal")
+        snippets = journal.get("snippets")
+        if not isinstance(snippets, list):
+            raise ValueError(f"VMID {vm['vmid']}: invalid destroy cleanup journal")
+        for item in snippets:
+            if not isinstance(item, dict):
+                raise ValueError(f"VMID {vm['vmid']}: invalid destroy cleanup journal")
+            if item.get("done"):
+                continue
+            volume = item.get("volume")
+            digest = item.get("digest")
+            if not isinstance(volume, str) or not isinstance(digest, str):
+                raise ValueError(f"VMID {vm['vmid']}: invalid destroy cleanup journal")
+            path = Path(self.run("pvesm", "path", volume).strip())
+            filename = volume.rsplit("/", 1)[-1]
+            if (
+                not path.is_absolute()
+                or path.name != filename
+                or not filename.startswith(record["marker"] + "-")
+            ):
+                raise ValueError(f"VMID {vm['vmid']}: modified snippet; refusing removal")
+            if path.is_symlink():
+                raise ValueError(f"VMID {vm['vmid']}: refusing symlink snippet")
+            if path.exists():
+                info = path.stat(follow_symlinks=False)
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or info.st_uid != os.geteuid()
+                    or info.st_mode & 0o077
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest
+                ):
+                    raise ValueError(
+                        f"VMID {vm['vmid']}: modified snippet; refusing removal"
+                    )
+                path.unlink()
+            item["done"] = True
+            _save(self._path(vm), record)
+
+        password = journal.get("password")
+        if not isinstance(password, dict):
+            raise ValueError(f"VMID {vm['vmid']}: invalid destroy cleanup journal")
+        if not password.get("done"):
+            path = self.state / f"{vm['vmid']}.password"
+            if path.is_symlink():
+                raise ValueError(f"VMID {vm['vmid']}: refusing symlink password")
+            if path.exists():
+                info = path.stat(follow_symlinks=False)
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or info.st_uid != os.geteuid()
+                    or info.st_mode & 0o077
+                ):
+                    raise ValueError(f"VMID {vm['vmid']}: unsafe password file")
+                path.unlink()
+            password["done"] = True
+            _save(self._path(vm), record)
+
+        self._path(vm).unlink()
+
     def destroy(self, vms):
         inventory = self._inventory()
         selected = []
@@ -566,14 +709,21 @@ class Proxmox:
             if not record and not row:
                 continue
             if not row:
-                if self._empty_reservation(vm, record):
+                if (
+                    record
+                    and record.get("phase") in {"destroying", "destroyed"}
+                    and isinstance(record.get("destroy_cleanup"), dict)
+                ):
+                    selected.append((vm, record, False))
+                    continue
+                if record and self._empty_reservation(vm, record):
                     reservations.append(vm)
                     continue
                 raise ValueError(f"VMID {vmid}: missing VM; inspect its receipt")
             self._owned(vm, row, record)
             if row["status"] != "stopped":
                 raise ValueError(f"VMID {vmid}: must be stopped before removal")
-            paths = []
+            journal_snippets = []
             private = record.get("private_snippet")
             private_volume = private.get("volume") if isinstance(private, dict) else None
             private_cleanup = private.get("cleanup") if isinstance(private, dict) else None
@@ -587,12 +737,24 @@ class Proxmox:
                     raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
                 if not path.exists():
                     if volume == private_volume and private_cleanup in {"pending", "done"}:
+                        journal_snippets.append(
+                            {"volume": volume, "digest": digest, "done": True}
+                        )
                         continue
                     raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
                 if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                     raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
-                paths.append(path)
-            selected.append((vm, record, paths))
+                journal_snippets.append(
+                    {"volume": volume, "digest": digest, "done": False}
+                )
+            selected.append(
+                (
+                    vm,
+                    record,
+                    True,
+                    journal_snippets,
+                )
+            )
         if reservations:
             current = self._inventory()
             for vm in reservations:
@@ -603,13 +765,19 @@ class Proxmox:
             for vm in reservations:
                 self._path(vm).unlink()
                 print(f"{vm['vmid']} {vm['name']}: released unused reservation")
-        for vm, record, paths in selected:
-            self._owned(vm, inventory[vm["vmid"]], record)
-            self.run("qm", "destroy", str(vm["vmid"]), timeout=600)
-            for path in paths:
-                path.unlink()
-            (self.state / f"{vm['vmid']}.password").unlink(missing_ok=True)
-            self._path(vm).unlink()
+        for selected_item in selected:
+            vm, record, has_vm, *journal = selected_item
+            if has_vm:
+                record["phase"] = "destroying"
+                record["destroy_cleanup"] = {
+                    "snippets": journal[0],
+                    "password": {"done": False},
+                }
+                _save(self._path(vm), record)
+                self.run("qm", "destroy", str(vm["vmid"]), timeout=600)
+                record["phase"] = "destroyed"
+                _save(self._path(vm), record)
+            self._destroy_cleanup(vm, record)
             print(f"{vm['vmid']} {vm['name']}: removed")
 
 

@@ -21,9 +21,10 @@ sudo bash install.sh
 sudo bash test.sh
 ```
 
-Fresh install takes no options. It installs prerequisites, clones the configured
-revision, copies generated config and assets, initializes the game and starts
-the application. `[env] monitoring = true` also starts Prometheus and Grafana.
+Fresh install takes no options. It installs prerequisites, checks out the
+configured 40-character commit SHA, verifies checkout provenance, copies
+generated config and assets, initializes the game and starts the application.
+`[env] monitoring = true` also starts Prometheus and Grafana.
 
 Keep checker files private. Installed checker tasks and directories use mode
 `0755`; supporting files use `0644`, and the worker mounts the tree read-only.
@@ -44,7 +45,10 @@ staged passwords and targets are reused, but dashboards may not be ready yet.
 ## Removal
 
 `sudo bash uninstall.sh --confirm` permanently removes the managed checkout,
-database and Compose volumes; there is no dry-run. Package and Docker cleanup
-is optional. Pre-existing packages are kept, and purge stops if unrelated
-Docker resources make ownership unclear. See
+database and the Compose volumes recorded as created by this installation. It
+does not remove unrelated volumes that share the project label; there is no
+dry-run. Package and Docker cleanup is optional. Pre-existing packages are
+kept, and purge stops if unrelated Docker resources make ownership unclear. A
+failed fresh install restores recorded host mutations or leaves recovery records
+for retry. See
 [COMMANDS.md#forcad](../COMMANDS.md#forcad) for cleanup options.
