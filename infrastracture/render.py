@@ -236,6 +236,10 @@ def load_config(path, *, require_assets=True):
     if not isinstance(audit["export_dir"], str):
         raise ValueError("audit_collector.export_dir must be a string")
     export = audit["export_dir"]
+    if audit["enabled"] and not export:
+        raise ValueError(
+            "audit_collector.export_dir must be nonempty when audit_collector.enabled"
+        )
     if export and (
         not export.startswith("/")
         or "\\" in export
@@ -244,6 +248,10 @@ def load_config(path, *, require_assets=True):
     ):
         raise ValueError(
             "audit_collector.export_dir must be a safe absolute directory path"
+        )
+    if export in {"/etc", "/var", "/usr", "/root", "/home", "/opt", "/srv", "/tmp"}:
+        raise ValueError(
+            "audit_collector.export_dir must be a removable private directory"
         )
     collector_dir = "/etc/forcad/audit-collector"
     if export and (

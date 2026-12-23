@@ -39,7 +39,7 @@ class AuditArchiveTests(unittest.TestCase):
                     live,
                     export,
                     retention_days=30,
-                    max_size_bytes=1,
+                    max_size_bytes=1000,
                     state_file=state,
                     now=datetime.now(timezone.utc),
                 )
@@ -119,6 +119,154 @@ class AuditArchiveTests(unittest.TestCase):
                 ],
             )
 
+    def test_restart_recovery_attempt_runs_when_archive_sources_are_gone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live, export, state = self._layout(directory)
+            event = live / "10.183.101.2" / "events.jsonl.gz"
+            event.write_bytes(b"event")
+
+            with mock.patch.object(
+                audit_archive.subprocess,
+                "run",
+                side_effect=[
+                    None,
+                    None,
+                    None,
+                    audit_archive.subprocess.CalledProcessError(1, ["systemctl", "start"]),
+                ],
+            ):
+                with self.assertRaises(audit_archive.subprocess.CalledProcessError):
+                    audit_archive.archive_if_due(
+                        live,
+                        export,
+                        retention_days=30,
+                        max_size_bytes=1000,
+                        state_file=state,
+                        now=datetime.now(timezone.utc),
+                    )
+
+            self.assertFalse(event.exists())
+            with mock.patch.object(audit_archive.subprocess, "run") as run:
+                self.assertIsNone(
+                    audit_archive.archive_if_due(
+                        live,
+                        export,
+                        retention_days=30,
+                        max_size_bytes=1000,
+                        state_file=state,
+                        now=datetime.now(timezone.utc),
+                    )
+                )
+
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    mock.call(["systemctl", "start", "rsyslog.service"], check=True),
+                    mock.call(["systemctl", "start", "forcad-ssh-flows.service"], check=True),
+                ],
+            )
+
+    def test_prunes_orphan_and_malformed_archive_artifacts_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive_dir = Path(directory) / "audit-archive"
+            archive_dir.mkdir()
+            for name in (
+                "audit-20200101T000000Z.tar.gz",
+                "audit-20200102T000000Z.tar.gz.sha256",
+                "audit-malformed.tar.gz",
+                "audit-malformed.tar.gz.sha256",
+            ):
+                (archive_dir / name).write_bytes(b"not a valid archive")
+            unrelated = archive_dir / "audit-notes.txt"
+            unrelated.write_bytes(b"keep me")
+            target = Path(directory) / "outside"
+            target.write_bytes(b"do not delete")
+            symlink = archive_dir / "audit-link.tar.gz"
+            symlink.symlink_to(target)
+
+            audit_archive._prune_archives(archive_dir, 1, None)
+
+            self.assertFalse((archive_dir / "audit-20200101T000000Z.tar.gz").exists())
+            self.assertFalse((archive_dir / "audit-20200102T000000Z.tar.gz.sha256").exists())
+            self.assertFalse((archive_dir / "audit-malformed.tar.gz").exists())
+            self.assertFalse((archive_dir / "audit-malformed.tar.gz.sha256").exists())
+            self.assertFalse(symlink.exists())
+            self.assertTrue(target.exists())
+            self.assertTrue(unrelated.exists())
+
+    def test_rejects_single_oversized_current_archive_before_deleting_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live, export, state = self._layout(directory)
+            event = live / "10.183.101.2" / "events.jsonl.gz"
+            event.write_bytes(b"event")
+
+            with mock.patch.object(audit_archive.subprocess, "run"):
+                with self.assertRaisesRegex(audit_archive.ArchiveError, "exceeds max_size_bytes"):
+                    audit_archive.archive_if_due(
+                        live,
+                        export,
+                        retention_days=30,
+                        max_size_bytes=1,
+                        state_file=state,
+                        now=datetime.now(timezone.utc),
+                    )
+
+            self.assertTrue(event.exists())
+
+    def test_repeated_oversized_archive_failure_does_not_accumulate_pairs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live, export, state = self._layout(directory)
+            event = live / "10.183.101.2" / "events.jsonl.gz"
+            event.write_bytes(b"event")
+            now = datetime.now(timezone.utc)
+
+            with mock.patch.object(audit_archive.subprocess, "run"):
+                for _ in range(2):
+                    with self.assertRaisesRegex(audit_archive.ArchiveError, "exceeds max_size_bytes"):
+                        audit_archive.archive_if_due(
+                            live,
+                            export,
+                            retention_days=30,
+                            max_size_bytes=1,
+                            state_file=state,
+                            now=now,
+                        )
+                    archive_dir = export / "audit-archive"
+                    self.assertEqual(list(archive_dir.glob("audit-*.tar.gz")), [])
+                    self.assertEqual(list(archive_dir.glob("audit-*.tar.gz.sha256")), [])
+
+            self.assertTrue(event.exists())
+
+    def test_prunes_existing_over_limit_archives_without_new_rotation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live, export, state = self._layout(directory)
+            event = live / "10.183.101.2" / "events.jsonl.gz"
+            event.write_bytes(b"event")
+            now = datetime.now(timezone.utc)
+            state.write_text(now.isoformat())
+            archive_dir = export / "audit-archive"
+            archive_dir.mkdir(parents=True)
+            old_archive = archive_dir / "audit-20200101T000000Z.tar.gz"
+            old_sidecar = archive_dir / "audit-20200101T000000Z.tar.gz.sha256"
+            old_archive.write_bytes(b"old archive " * 100)
+            old_sidecar.write_bytes(b"checksum " * 100)
+
+            with mock.patch.object(audit_archive.subprocess, "run") as run:
+                result = audit_archive.archive_if_due(
+                    live,
+                    export,
+                    retention_days=30,
+                    max_size_bytes=100,
+                    state_file=state,
+                    now=now,
+                )
+
+            self.assertIsNone(result)
+            self.assertFalse(old_archive.exists())
+            self.assertFalse(old_sidecar.exists())
+            self.assertTrue(event.exists())
+            run.assert_not_called()
+
     def test_retention_elapsed_triggers_archive_even_under_size_bound(self):
         with tempfile.TemporaryDirectory() as directory:
             live, export, state = self._layout(directory)
@@ -131,7 +279,7 @@ class AuditArchiveTests(unittest.TestCase):
                     live,
                     export,
                     retention_days=30,
-                    max_size_bytes=100,
+                    max_size_bytes=1000,
                     state_file=state,
                     now=now,
                 )

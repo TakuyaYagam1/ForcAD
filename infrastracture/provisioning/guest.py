@@ -15,6 +15,7 @@ from typing import BinaryIO, Callable
 from .profiles import validate_audit
 
 _CHUNK_SIZE = 512 * 1024
+_MAX_CREDENTIAL_SIZE = 64 * 1024
 _PING_ATTEMPTS = 60
 _PING_INTERVAL = 1
 _PING_TIMEOUT = 3
@@ -207,6 +208,17 @@ if [ "$role" = vulnbox ]; then
     docker buildx version >/dev/null 2>&1 || exit 24
 fi"""
 
+_READ_FILE_SCRIPT = r"""set -eu
+path=$1
+max_size=$2
+[ -f "$path" ] && [ ! -L "$path" ]
+[ "$(stat -c '%u:%g' -- "$path")" = 0:0 ]
+size=$(stat -c '%s' -- "$path")
+[ "$size" -le "$max_size" ]
+base64 --wrap=0 -- "$path"
+"""
+
+
 _RUNTIME_CHECK_FAILURES = {
     11: "required Python interpreter 'python3' is missing",
     12: "required Go command 'go' is missing",
@@ -232,6 +244,7 @@ _SCRIPT_LABELS = {
     "verify": "guest-provision-verify",
     "install": "guest-provision-install",
     "runtime": "guest-provision-runtime-check",
+    "read-file": "audit-credential-read",
 }
 
 
@@ -364,13 +377,25 @@ def read_guest_file(vmid: int, path: str, run: Callable[..., str]) -> bytes:
     encoded = _guest_exec(
         vmid,
         run,
-        ["base64", "--wrap=0", "--", path],
+        [
+            "bash",
+            "-c",
+            _READ_FILE_SCRIPT,
+            _SCRIPT_LABELS["read-file"],
+            path,
+            str(_MAX_CREDENTIAL_SIZE),
+        ],
         stage="audit-credential-read",
     ).strip()
+    if len(encoded) > ((_MAX_CREDENTIAL_SIZE + 2) // 3) * 4:
+        raise GuestProvisioningError("audit credential data is too large")
     try:
-        return base64.b64decode(encoded, validate=True)
+        value = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError):
         raise GuestProvisioningError("audit credential data is invalid") from None
+    if len(value) > _MAX_CREDENTIAL_SIZE:
+        raise GuestProvisioningError("audit credential data is too large")
+    return value
 
 
 def _wait_for_guest_agent(vmid: int, run: Callable[..., str]) -> None:

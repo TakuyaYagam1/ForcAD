@@ -12,6 +12,7 @@ from hostlib.base import BundleBase
 from hostlib.cli import main as run_cli
 from hostlib.common import ROUTER_ACTIVE_INCLUDES, ROUTER_PHASES, run
 
+COLLECTOR_INSTALL = Path("audit-collector/install.sh")
 COLLECTOR_UNINSTALL = Path("audit-collector/uninstall.sh")
 
 
@@ -48,17 +49,7 @@ class Bundle(BundleBase):
         )
         try:
             if audit.get("enabled"):
-                collector = self.directory / "audit-collector"
-                args = [
-                    "bash", str(collector / "install.sh"),
-                    "--gateway-list", str(collector / "gateway-ips.txt"),
-                    "--identity-map", str(collector / "network.csv"),
-                    "--export-dir", audit["export_dir"],
-                    "--listen-port", str(audit["listen_port"]),
-                    "--retention-days", str(audit["retention_days"]),
-                    "--max-size-bytes", str(audit["max_size_gb"] * 1_000_000_000),
-                ]
-                subprocess.run(args, check=True)
+                self._install_collector(audit)
             elif old_audit.get("enabled"):
                 self._uninstall_collector(old_audit["export_dir"])
         except BaseException as error:  # noqa: BLE001 - restore router after collector failure
@@ -66,14 +57,8 @@ class Bundle(BundleBase):
                 lifecycle,
                 saved,
                 error,
-                [
-                    export_dir
-                    for export_dir in (
-                        old_audit.get("export_dir"),
-                        audit.get("export_dir"),
-                    )
-                    if export_dir
-                ],
+                old_audit,
+                audit,
             )
         return result
 
@@ -92,8 +77,24 @@ class Bundle(BundleBase):
             "audit_collector", self.config.get("audit_collector", {})
         )
         if audit.get("enabled") and not dry_run:
+            lifecycle.preflight_uninstall(force=force, resume=resume)
             self._uninstall_collector(audit.get("export_dir"))
         return lifecycle.uninstall(force=force, dry_run=dry_run, resume=resume)
+
+    def _install_collector(self, audit):
+        collector = self.directory / COLLECTOR_INSTALL
+        if not collector.is_file():
+            raise ValueError(f"Missing collector install helper: {collector}")
+        args = [
+            "bash", str(collector),
+            "--gateway-list", str(self.directory / "audit-collector/gateway-ips.txt"),
+            "--identity-map", str(self.directory / "audit-collector/network.csv"),
+            "--export-dir", audit["export_dir"],
+            "--listen-port", str(audit["listen_port"]),
+            "--retention-days", str(audit["retention_days"]),
+            "--max-size-bytes", str(audit["max_size_gb"] * 1_000_000_000),
+        ]
+        subprocess.run(args, check=True)
 
     def _uninstall_collector(self, export_dir):
         helper = self.directory / COLLECTOR_UNINSTALL
@@ -105,16 +106,27 @@ class Bundle(BundleBase):
         subprocess.run(args, check=True)
 
     def _restore_after_collector_failure(
-        self, lifecycle, saved, error, export_dirs
+        self, lifecycle, saved, error, old_audit, audit
     ):
         failures = []
-        seen = set()
-        for export_dir in export_dirs:
-            if export_dir in seen:
-                continue
-            seen.add(export_dir)
+        old_enabled = old_audit.get("enabled", False)
+        new_enabled = audit.get("enabled", False)
+        old_export = old_audit.get("export_dir")
+        new_export = audit.get("export_dir")
+        if old_enabled:
+            if new_enabled and new_export != old_export:
+                try:
+                    self._uninstall_collector(new_export)
+                except BaseException as failure:  # noqa: BLE001 - attempt every cleanup
+                    failures.append(str(failure))
+            if new_enabled:
+                try:
+                    self._install_collector(old_audit)
+                except BaseException as failure:  # noqa: BLE001 - restore prior collector
+                    failures.append(str(failure))
+        elif new_enabled:
             try:
-                self._uninstall_collector(export_dir)
+                self._uninstall_collector(new_export)
             except BaseException as failure:  # noqa: BLE001 - attempt every cleanup
                 failures.append(str(failure))
         try:

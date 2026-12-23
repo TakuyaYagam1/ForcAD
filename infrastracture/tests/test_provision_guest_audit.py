@@ -122,10 +122,31 @@ class GuestAuditTests(unittest.TestCase):
         self.assertEqual(
             guest.read_guest_file(402, "/var/lib/audit/ca.pem", run), b"credential"
         )
+        command = calls[0][calls[0].index("--") + 1 :]
+        self.assertEqual(command[:2], ("bash", "-c"))
+        self.assertEqual(command[-2:], ("/var/lib/audit/ca.pem", str(guest._MAX_CREDENTIAL_SIZE)))
+
+    def test_read_guest_file_requires_bounded_root_owned_regular_file(self):
+        calls = []
+
+        def run(*args, timeout=None, data=None):
+            calls.append(args)
+            return json.dumps(
+                {
+                    "exitcode": 0,
+                    "out-data": base64.b64encode(b"credential").decode(),
+                }
+            )
+
         self.assertEqual(
-            calls[0][-5:],
-            ("--", "base64", "--wrap=0", "--", "/var/lib/audit/ca.pem"),
+            guest.read_guest_file(402, "/var/lib/audit/ca.pem", run), b"credential"
         )
+        command = calls[0][calls[0].index("--") + 1 :]
+        self.assertEqual(command[:2], ("bash", "-c"))
+        self.assertIn('[ -f "$path" ]', command[2])
+        self.assertIn('[ ! -L "$path" ]', command[2])
+        self.assertIn('[ "$(stat -c \'%u:%g\' -- "$path")" = 0:0 ]', command[2])
+        self.assertIn(str(guest._MAX_CREDENTIAL_SIZE), command)
 
     def test_read_guest_file_rejects_unsafe_posix_paths(self):
         def run(*args, timeout=None, data=None):

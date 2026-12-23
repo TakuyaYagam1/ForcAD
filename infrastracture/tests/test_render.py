@@ -87,6 +87,9 @@ class RenderTests(unittest.TestCase):
             'export_dir = "/root/audit-export"\nlisten_port = 6514\n'
             'retention_days = 30\nmax_size_gb = 10\n',
             '[audit_collector]\nenabled = false\n'
+            'export_dir = "/root"\nlisten_port = 6514\n'
+            'retention_days = 30\nmax_size_gb = 10\n',
+            '[audit_collector]\nenabled = false\n'
             'export_dir = "relative"\nlisten_port = 6514\n'
             'retention_days = 30\nmax_size_gb = 10\n',
             '[audit_collector]\nenabled = false\n'
@@ -112,6 +115,23 @@ class RenderTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "proxmox"):
                 render.load_config(path)
+
+    def test_enabled_audit_collector_rejects_empty_or_root_export_dir(self):
+        source = (ROOT / "settings.example.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            for export_dir in ("", "/root"):
+                with self.subTest(export_dir=export_dir):
+                    settings = source.replace(
+                        "enabled = false",
+                        "enabled = true",
+                    ).replace(
+                        'export_dir = "/root/forcad-audit-export"',
+                        f'export_dir = "{export_dir}"',
+                    )
+                    path.write_text(settings)
+                    with self.assertRaisesRegex(ValueError, "export_dir"):
+                        render.load_config(path)
 
     def test_enabled_audit_collector_renders_exact_24_team_and_npc_inventory(self):
         config = self._audit_config()

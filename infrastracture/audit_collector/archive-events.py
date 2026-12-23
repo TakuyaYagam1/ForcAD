@@ -193,43 +193,94 @@ def _write_state(state_file: Path, now: dt.datetime) -> None:
         raise
 
 
-def _prune_archives(archive_dir: Path, max_size_bytes: int, current: Path) -> None:
-    pairs: list[tuple[float, str, Path, Path, int]] = []
-    for archive in archive_dir.glob("audit-*.tar.gz"):
-        sidecar = archive.with_name(archive.name + ".sha256")
-        if (
-            archive == current
-            or archive.is_symlink()
-            or not archive.is_file()
-            or sidecar.is_symlink()
-            or not sidecar.is_file()
-        ):
+def _archive_artifact(path: Path) -> bool:
+    return path.name.startswith("audit-") and path.name.endswith((".tar.gz", ".tar.gz.sha256"))
+
+
+def _artifact_size(path: Path) -> int:
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or stat.S_ISREG(info.st_mode):
+        return info.st_size
+    raise ArchiveError(f"Refusing malformed archive artifact: {path}")
+
+
+def _prune_archives(
+    archive_dir: Path,
+    max_size_bytes: int,
+    current: Path | None,
+) -> None:
+    groups: dict[Path, list[Path]] = {}
+    for artifact in archive_dir.iterdir():
+        if not _archive_artifact(artifact):
             continue
-        archive_size = archive.stat().st_size
-        sidecar_size = sidecar.stat().st_size
-        pairs.append(
-            (
-                archive.stat().st_mtime,
-                archive.name,
-                archive,
-                sidecar,
-                archive_size + sidecar_size,
-            )
+        base = (
+            artifact.with_name(artifact.name[: -len(".sha256")])
+            if artifact.name.endswith(".sha256")
+            else artifact
+        )
+        _artifact_size(artifact)
+        groups.setdefault(base, []).append(artifact)
+
+    current_paths = (
+        {current, current.with_name(current.name + ".sha256")}
+        if current is not None
+        else set()
+    )
+    current_size = sum(
+        _artifact_size(path) for path in current_paths if path.exists() or path.is_symlink()
+    )
+    if current_size > max_size_bytes:
+        raise ArchiveError(
+            f"Current archive and sidecar size {current_size} exceeds max_size_bytes "
+            f"{max_size_bytes}"
         )
 
-    current_sidecar = current.with_name(current.name + ".sha256")
-    if current.is_file() and not current.is_symlink() and current_sidecar.is_file() and not current_sidecar.is_symlink():
-        total = current.stat().st_size + current_sidecar.stat().st_size
-    else:
-        total = 0
-    total += sum(pair[4] for pair in pairs)
-    for _, _, archive, sidecar, size in sorted(pairs):
+    candidates: list[tuple[float, str, Path, int]] = []
+    total = current_size
+    for base, artifacts in groups.items():
+        if current is not None and base == current:
+            continue
+        size = sum(_artifact_size(path) for path in artifacts)
+        oldest = min(path.lstat().st_mtime for path in artifacts)
+        candidates.append((oldest, base.name, base, size))
+        total += size
+
+    for _, _, base, size in sorted(candidates):
         if total <= max_size_bytes:
             break
-        sidecar.unlink()
-        archive.unlink()
+        for artifact in groups[base]:
+            artifact.unlink()
         total -= size
     _fsync_directory(archive_dir)
+
+
+def _discard_archive_pair(archive: Path, failure: BaseException) -> None:
+    for artifact in (
+        archive.with_name(archive.name + ".sha256"),
+        archive,
+    ):
+        try:
+            artifact.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            failure.add_note(f"Could not discard unaccepted archive {artifact}: {error}")
+
+
+def _restart_collectors(failure: BaseException | None) -> None:
+    restart_error: BaseException | None = None
+    for service in ("rsyslog.service", "forcad-ssh-flows.service"):
+        try:
+            subprocess.run(["systemctl", "start", service], check=True)
+        except BaseException as error:
+            if restart_error is None:
+                restart_error = error
+            else:
+                restart_error.add_note(f"Could not restart {service}: {error}")
+    if restart_error is not None:
+        if failure is None:
+            raise restart_error
+        failure.add_note(f"Could not restart collectors: {restart_error}")
 
 
 def archive_if_due(
@@ -252,16 +303,31 @@ def archive_if_due(
     state = Path(state_file)
     current = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     sources = event_files(live)
+    archive_dir = export / "audit-archive"
     if not sources:
+        failure: BaseException | None = None
+        try:
+            if archive_dir.exists() and (archive_dir.is_symlink() or not archive_dir.is_dir()):
+                raise ArchiveError(f"Archive destination is not a directory: {archive_dir}")
+            if archive_dir.is_dir():
+                _prune_archives(archive_dir, max_size_bytes, None)
+        except BaseException as error:
+            failure = error
+            raise
+        finally:
+            _restart_collectors(failure)
         return None
+
+    if archive_dir.exists() and (archive_dir.is_symlink() or not archive_dir.is_dir()):
+        raise ArchiveError(f"Archive destination is not a directory: {archive_dir}")
+
     total = sum(path.stat().st_size for path in sources)
     previous = _read_state(state)
     if total < max_size_bytes and previous is not None and current - previous < dt.timedelta(days=retention_days):
+        if archive_dir.is_dir():
+            _prune_archives(archive_dir, max_size_bytes, None)
         return None
 
-    archive_dir = export / "audit-archive"
-    if archive_dir.exists() and (archive_dir.is_symlink() or not archive_dir.is_dir()):
-        raise ArchiveError(f"Archive destination is not a directory: {archive_dir}")
     archive_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     archive_dir.chmod(0o700)
     archive = _archive_name(archive_dir, current)
@@ -271,7 +337,11 @@ def archive_if_due(
         subprocess.run(["systemctl", "stop", "rsyslog.service"], check=True)
         _write_archive(archive, live, sources)
         write_sidecar(archive)
-        _prune_archives(archive_dir, max_size_bytes, archive)
+        try:
+            _prune_archives(archive_dir, max_size_bytes, archive)
+        except BaseException as error:
+            _discard_archive_pair(archive, error)
+            raise
         for source in sources:
             if source.is_symlink() or not source.is_file():
                 raise ArchiveError(f"Source changed before deletion: {source}")
@@ -282,19 +352,7 @@ def archive_if_due(
         failure = error
         raise
     finally:
-        restart_error: BaseException | None = None
-        for service in ("rsyslog.service", "forcad-ssh-flows.service"):
-            try:
-                subprocess.run(["systemctl", "start", service], check=True)
-            except BaseException as error:
-                if restart_error is None:
-                    restart_error = error
-                else:
-                    restart_error.add_note(f"Could not restart {service}: {error}")
-        if restart_error is not None:
-            if failure is None:
-                raise restart_error
-            failure.add_note(f"Could not restart collectors: {restart_error}")
+        _restart_collectors(failure)
 
 
 def read_policy(path: str | Path) -> dict[str, str]:

@@ -144,6 +144,7 @@ class GuestProvisioningTests(unittest.TestCase):
             guest._VERIFY_SCRIPT,
             guest._INSTALL_SCRIPT,
             guest._GUEST_RUNTIME_CHECK_SCRIPT,
+            guest._READ_FILE_SCRIPT,
         )
         for script in scripts:
             with self.subTest(script=script[:24]):

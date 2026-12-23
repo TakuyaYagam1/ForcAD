@@ -118,11 +118,17 @@ logs. TCP/6514 is admitted only on the matching team VLAN/source rule.
 collector policy. Once either bound is reached, the 15-minute archive service stops
 `forcad-ssh-flows.service` and rsyslog, writes a root-only compressed archive
 under `audit_collector.export_dir/audit-archive`, writes and fsyncs a SHA-256
-sidecar, prunes the oldest archive+sidecar pairs to the configured size bound,
-then removes only the archived event files. If archive creation or verification
-fails, live logs remain intact. Local archives are not external backups. Run
-the bundled `health.py probe` from a team VLAN client and `health.py check` on
-the Router after the first deployment.
+sidecar, prunes the oldest managed archive artifacts to the configured size
+bound, then removes only the archived event files. Managed artifacts include
+`audit-*.tar.gz` files and their `.sha256` sidecars; orphan or malformed managed
+artifacts count toward the bound and can be removed, while unrelated files are
+left untouched. Existing over-limit artifacts are pruned on every timer run, even
+when no new rotation is due. If the new archive and sidecar alone exceed
+`max_size_bytes`, the run fails explicitly and live event files remain intact;
+the service reports the failure for operator recovery. Collector services are
+started on runs with no event files so a prior restart failure can recover.
+Local archives are not external backups. Run the bundled `health.py probe` from a
+team VLAN client and `health.py check` on the Router after the first deployment.
 
 No audit collector or forwarding is installed when the feature is disabled.
 

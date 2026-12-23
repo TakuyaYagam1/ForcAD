@@ -27,7 +27,7 @@ while (($#)); do
 done
 
 safe_tree() {
-    local path=$1 strict=${2:-0}
+    local path=$1 remove=${2:-1}
     [[ $path == /* && $path != */ && $path != *'//'* ]] || {
         echo "Unsafe collector path: $path" >&2
         exit 1
@@ -73,28 +73,29 @@ safe_tree() {
             echo "Collector directory is writable by another user: $path" >&2
             exit 1
         }
-        if (( strict )); then
-            local child name found=0
-            while IFS= read -r -d '' child; do
-                name=${child##*/}
-                case $name in
-                    ca.pem|clients|audit-archive)
-                        [[ ! -L $child ]] || {
-                            echo "Refusing symlink: $child" >&2
-                            exit 1
-                        }
-                        found=1
-                        ;;
-                    *)
-                        echo "Refusing unrelated export entry: $child" >&2
-                        exit 1
-                        ;;
-                esac
-            done < <(find "$path" -mindepth 1 -maxdepth 1 -print0)
-            (( found )) || return
-        fi
     fi
-    rm -rf -- "$path"
+    (( remove )) && rm -rf -- "$path"
+}
+
+safe_export_tree() {
+    local path=$1 child
+    safe_tree "$path" 0
+    [[ -e $path ]] || return
+    for child in \
+        "$path/ca.pem" \
+        "$path"/clients/*/client.crt \
+        "$path"/clients/*/client.key \
+        "$path"/audit-archive/*.tar.gz \
+        "$path"/audit-archive/*.tar.gz.sha256 \
+        "$path"/audit-archive/.*.tmp; do
+        [[ -e $child || -L $child ]] || continue
+        safe_file "$child"
+    done
+    for child in "$path/clients"/* "$path/audit-archive"; do
+        [[ -d $child && ! -L $child ]] || continue
+        rmdir -- "$child" 2>/dev/null || true
+    done
+    rmdir -- "$path/clients" "$path/audit-archive" "$path" 2>/dev/null || true
 }
 
 safe_file() {
@@ -117,7 +118,17 @@ for unit in \
     forcad-ssh-flows.service; do
     systemctl disable --now "$unit" 2>/dev/null || true
 done
-systemctl daemon-reload 2>/dev/null || true
+systemctl stop rsyslog.service 2>/dev/null || true
+for unit in \
+    rsyslog.service \
+    forcad-audit-archive.timer \
+    forcad-audit-archive.service \
+    forcad-ssh-flows.service; do
+    if systemctl is-active --quiet "$unit"; then
+        echo "Collector unit is still active: $unit" >&2
+        exit 1
+    fi
+done
 
 for path in \
     /etc/rsyslog.d/30-forcad-audit-collector.conf \
@@ -129,5 +140,7 @@ done
 safe_tree /etc/forcad/audit-collector
 safe_tree /var/log/forcad/audit
 if [[ -n $export_dir ]]; then
-    safe_tree "$export_dir" 1
+    safe_export_tree "$export_dir"
 fi
+systemctl daemon-reload 2>/dev/null || true
+systemctl start rsyslog.service

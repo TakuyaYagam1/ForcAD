@@ -48,6 +48,14 @@ def show_plan(settings, vms):
             print(f"  {nic['name']} {nic['bridge']}{tag}  {address}")
 
 
+def _validate_audit_config(config):
+    audit = config["audit_collector"]
+    if audit["enabled"] and not audit["export_dir"].rstrip("/"):
+        raise ValueError(
+            "audit_collector.export_dir must not be empty when audit is enabled"
+        )
+
+
 def _check_runtime(config, runtime):
     snapshot = render.load_runtime_snapshot(
         runtime / "settings.toml", config, require_assets=False
@@ -60,6 +68,7 @@ def _check_runtime(config, runtime):
 
 def execute(args):
     config = render.load_config(args.config, require_assets=False)
+    _validate_audit_config(config)
     vms = machines(config)
     settings = config["proxmox"]
     if args.vmid is not None:

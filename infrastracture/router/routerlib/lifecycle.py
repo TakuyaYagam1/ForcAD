@@ -434,6 +434,22 @@ class Lifecycle:
         print("PASS router settings applied and selected services enabled and running.")
         print("Run bash test.sh to check connectivity to VPN, ForcAD and vulnboxes.")
 
+    def preflight_uninstall(self, force=False, resume=False):
+        with self.locked():
+            previous = self.load(resume=resume)
+            plan = self.bundle.preflight_uninstall(force=force)
+            if previous is None:
+                return
+            if not plan["installed"]:
+                raise ValueError(
+                    "Live installation has no file manifest; recover its saved files first"
+                )
+            options = previous["options"]
+            before = self.snapshot(
+                options, previous["baseline"]["network"].get("config")
+            )
+            self.check_drift(previous, before, force=force, removing=True)
+
     def uninstall(self, force=False, dry_run=False, resume=False):
         bundle = self.bundle
         with self.locked():

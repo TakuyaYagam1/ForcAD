@@ -201,6 +201,25 @@ class Proxmox:
                     f"Template {vmid}: {mode} clone unsupported (missing {feature} feature)"
                 )
 
+    def _check_router_ownership(self):
+        router = {
+            "role": "router",
+            "vmid": self.settings["router"]["vmid"],
+            "name": "forcad-router",
+        }
+        inventory = self._inventory()
+        row = inventory.get(router["vmid"])
+        record = self._record(router)
+        if row is None:
+            raise ValueError(
+                f"Router VMID {router['vmid']}: ownership not established"
+            )
+        phase = self._owned(router, row, record)
+        if phase != "ready" or row.get("status") != "running":
+            raise ValueError(
+                f"Router VMID {router['vmid']}: configured running ownership is required"
+            )
+
     def _audit_profile(self, vm):
         identity = vm.get("audit_identity")
         if not identity:
@@ -208,7 +227,11 @@ class Proxmox:
         audit = self.audit_collector
         if not isinstance(audit, dict):
             raise ValueError("Audit collector configuration is unavailable")
-        base = audit["export_dir"].rstrip("/")
+        export_dir = audit.get("export_dir")
+        if not isinstance(export_dir, str) or not export_dir.rstrip("/"):
+            raise ValueError("audit_collector.export_dir must not be empty")
+        base = export_dir.rstrip("/")
+        self._check_router_ownership()
         router_vmid = self.settings["router"]["vmid"]
         try:
             ca = read_guest_file(router_vmid, f"{base}/ca.pem", self.run)
@@ -346,9 +369,52 @@ class Proxmox:
             path.parent.mkdir(mode=0o700, exist_ok=True)
             _private_file(path, body.encode())
             record["snippets"][volume] = hashlib.sha256(body.encode()).hexdigest()
+            if kind == "user" and vm.get("audit") is not None:
+                record["private_snippet"] = {
+                    "volume": volume,
+                    "digest": record["snippets"][volume],
+                    "cleanup": "pending",
+                }
             snippets.append(f"{kind}={volume}")
         _save(self._path(vm), record)
         return ",".join(snippets)
+
+    def _cleanup_private_snippet(self, vm, record):
+        private = record.get("private_snippet")
+        if private is None:
+            return
+        if not isinstance(private, dict):
+            raise ValueError("Invalid private snippet receipt")
+        volume = private.get("volume")
+        digest = private.get("digest")
+        cleanup = private.get("cleanup")
+        if (
+            not isinstance(volume, str)
+            or not isinstance(digest, str)
+            or cleanup not in {None, "pending", "done"}
+        ):
+            raise ValueError("Invalid private snippet receipt")
+        if cleanup != "done":
+            private["cleanup"] = "pending"
+            _save(self._path(vm), record)
+        path = Path(self.run("pvesm", "path", volume).strip())
+        filename = volume.rsplit("/", 1)[-1]
+        if not path.is_absolute() or path.name != filename:
+            raise ValueError("Unexpected private snippet path")
+        if path.is_symlink():
+            raise ValueError("Refusing symlink private snippet")
+        if path.exists():
+            info = path.stat()
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077
+                or hashlib.sha256(path.read_bytes()).hexdigest() != digest
+            ):
+                raise ValueError("Modified private snippet; refusing removal")
+            path.unlink()
+        private["cleanup"] = "done"
+        _save(self._path(vm), record)
 
     def _deploy(self, vm, keys, fingerprint, row):
         record = self._reserve(vm, fingerprint)
@@ -403,6 +469,7 @@ class Proxmox:
         if not row or row["status"] == "stopped":
             self.run("qm", "start", vmid)
         configure(deploy_vm, self.runtime, self.run)
+        self._cleanup_private_snippet(vm, record)
         self._phase(vm, record, "ready")
         print(f"{vmid} {vm['name']}: ready", flush=True)
 
@@ -507,14 +574,22 @@ class Proxmox:
             if row["status"] != "stopped":
                 raise ValueError(f"VMID {vmid}: must be stopped before removal")
             paths = []
+            private = record.get("private_snippet")
+            private_volume = private.get("volume") if isinstance(private, dict) else None
+            private_cleanup = private.get("cleanup") if isinstance(private, dict) else None
             for volume, digest in record.get("snippets", {}).items():
                 path = Path(self.run("pvesm", "path", volume).strip())
                 if (
                     not path.is_absolute()
                     or path.is_symlink()
                     or not path.name.startswith(record["marker"] + "-")
-                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest
                 ):
+                    raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
+                if not path.exists():
+                    if volume == private_volume and private_cleanup in {"pending", "done"}:
+                        continue
+                    raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
+                if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                     raise ValueError(f"VMID {vmid}: modified snippet; refusing removal")
                 paths.append(path)
             selected.append((vm, record, paths))

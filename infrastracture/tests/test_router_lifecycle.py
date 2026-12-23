@@ -207,8 +207,9 @@ class LifecycleTests(unittest.TestCase):
     def test_collector_failure_restores_existing_router_installation(self):
         from router import host as router_host
 
-        first = self.make()
-        first.install()
+        first = self.make_audit()
+        with patch.object(router_host.subprocess, "run"):
+            first.install()
         old_manifest = first.manifest.read_bytes()
         old_journal = self.Lifecycle(first).journal.read_bytes()
         second = self.make_audit()
@@ -217,12 +218,37 @@ class LifecycleTests(unittest.TestCase):
                 router_host.subprocess,
                 "run",
                 side_effect=[ValueError("collector startup failed"), None],
-            ),
+            ) as run,
             self.assertRaisesRegex(ValueError, "collector startup failed"),
         ):
             second.install()
         self.assertEqual(second.manifest.read_bytes(), old_manifest)
         self.assertEqual(self.Lifecycle(second).journal.read_bytes(), old_journal)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            run.call_args_list[1].args[0][0:2],
+            ["bash", str(second.directory / router_host.COLLECTOR_INSTALL)],
+        )
+
+    def test_router_uninstall_checks_drift_before_removing_collector(self):
+        from router import host as router_host
+
+        bundle = self.make_audit()
+        with patch.object(router_host.subprocess, "run"):
+            bundle.install()
+        with (
+            patch.object(router_host.subprocess, "run") as run,
+            patch.object(
+                self.Lifecycle,
+                "check_drift",
+                side_effect=ValueError("collector drift"),
+            ),
+            self.assertRaisesRegex(ValueError, "collector drift"),
+        ):
+            bundle.uninstall()
+        run.assert_not_called()
+        self.assertTrue(bundle.manifest.exists())
+        self.assertTrue(self.Lifecycle(bundle).journal.exists())
 
     def test_router_uninstall_removes_collector_without_touching_router_state(self):
         from router import host as router_host
@@ -242,6 +268,17 @@ class LifecycleTests(unittest.TestCase):
             run.call_args.args[0][:2],
             ["bash", str(bundle.directory / router_host.COLLECTOR_UNINSTALL)],
         )
+
+    def test_router_collector_uninstall_restarts_rsyslog_after_cleanup(self):
+        helper = Path(render.__file__).parent / "audit_collector/uninstall.sh"
+        source = helper.read_text()
+        stop = source.index("systemctl stop rsyslog.service")
+        deletion = source.index("safe_tree /etc/forcad/audit-collector")
+        reload = source.index("systemctl daemon-reload", deletion)
+        start = source.index("systemctl start rsyslog.service", reload)
+        self.assertLess(stop, deletion)
+        self.assertLess(deletion, reload)
+        self.assertLess(reload, start)
 
     def test_disabling_audit_collector_removes_existing_collector(self):
         from router import host as router_host

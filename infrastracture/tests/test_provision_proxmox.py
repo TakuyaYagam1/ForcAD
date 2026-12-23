@@ -10,6 +10,7 @@ from unittest.mock import patch
 from helpers import ROOT
 
 import render
+from provisioning import __main__ as provisioning_main
 from provisioning import proxmox
 from provisioning.inventory import machines
 
@@ -310,6 +311,25 @@ class ProxmoxTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.pve.apply([vm], ["ssh-ed25519 test"])
 
+    def own_router(self, pve, vm=None):
+        router = self.vms[0] if vm is None else vm
+        marker = "forcad-router-owned"
+        proxmox._save(
+            pve._path(router),
+            {
+                "role": "router",
+                "name": router["name"],
+                "phase": "ready",
+                "marker": marker,
+                "fingerprint": "router-fingerprint",
+            },
+        )
+        self.node.vms[router["vmid"]] = {
+            "name": router["name"],
+            "description": marker,
+            "status": "running",
+        }
+
     def test_reservation_without_guest_allows_corrected_clone_mode(self):
         box = self.vms[3]
         self.fail_clone(box)
@@ -497,6 +517,7 @@ class ProxmoxTests(unittest.TestCase):
             self.node,
             audit_collector=config["audit_collector"],
         )
+        self.own_router(pve, vms[0])
 
         with patch.object(
             proxmox, "read_guest_file", side_effect=[_AUDIT_CA, _AUDIT_CERT, _AUDIT_KEY]
@@ -505,6 +526,135 @@ class ProxmoxTests(unittest.TestCase):
 
         self.assertEqual(read_guest_file.call_count, 3)
         self.assertTrue(configure.call_args.args[0]["audit"]["enabled"])
+
+    def test_enabled_audit_rejects_empty_export_dir_at_cli_boundary(self):
+        config = {
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "",
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "export_dir"):
+            provisioning_main._validate_audit_config(config)
+
+    def test_vulnbox_audit_does_not_read_credentials_from_unowned_router(self):
+        config = {
+            **self.config,
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "/root/forcad-audit-export",
+                "listen_port": 6514,
+                "retention_days": 7,
+                "max_size_gb": 50,
+            },
+        }
+        vms = machines(config)
+        pve = proxmox.Proxmox(
+            config["proxmox"],
+            self.runtime,
+            self.state,
+            "pve",
+            self.node,
+            audit_collector=config["audit_collector"],
+        )
+        self.node.vms[vms[0]["vmid"]] = {
+            "name": vms[0]["name"],
+            "description": "foreign-router",
+            "status": "running",
+        }
+
+        with patch.object(
+            proxmox,
+            "read_guest_file",
+            side_effect=[_AUDIT_CA, _AUDIT_CERT, _AUDIT_KEY],
+        ) as read_guest_file:
+            with self.assertRaisesRegex(RuntimeError, "ownership"):
+                pve.apply([vms[3]], ["ssh-ed25519 test"])
+
+        read_guest_file.assert_not_called()
+
+    def test_audit_user_snippet_is_removed_after_bootstrap(self):
+        config = {
+            **self.config,
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "/root/forcad-audit-export",
+                "listen_port": 6514,
+                "retention_days": 7,
+                "max_size_gb": 50,
+            },
+        }
+        vms = machines(config)
+        pve = proxmox.Proxmox(
+            config["proxmox"],
+            self.runtime,
+            self.state,
+            "pve",
+            self.node,
+            audit_collector=config["audit_collector"],
+        )
+        self.own_router(pve, vms[0])
+
+        with (
+            patch.object(
+                proxmox,
+                "read_guest_file",
+                side_effect=[_AUDIT_CA, _AUDIT_CERT, _AUDIT_KEY],
+            ),
+            patch.object(proxmox, "configure"),
+        ):
+            pve.apply([vms[3]], ["ssh-ed25519 test"])
+
+        snippets = list(self.node.path.glob("*.yaml"))
+        self.assertEqual(len(snippets), 1)
+        self.assertNotIn(_AUDIT_KEY, snippets[0].read_bytes())
+
+    def test_audit_bootstrap_retry_keeps_cleanup_idempotent(self):
+        config = {
+            **self.config,
+            "audit_collector": {
+                "enabled": True,
+                "export_dir": "/root/forcad-audit-export",
+                "listen_port": 6514,
+                "retention_days": 7,
+                "max_size_gb": 50,
+            },
+        }
+        vms = machines(config)
+        pve = proxmox.Proxmox(
+            config["proxmox"],
+            self.runtime,
+            self.state,
+            "pve",
+            self.node,
+            audit_collector=config["audit_collector"],
+        )
+        self.own_router(pve, vms[0])
+
+        with (
+            patch.object(
+                proxmox,
+                "read_guest_file",
+                side_effect=[
+                    _AUDIT_CA,
+                    _AUDIT_CERT,
+                    _AUDIT_KEY,
+                    _AUDIT_CA,
+                    _AUDIT_CERT,
+                    _AUDIT_KEY,
+                ],
+            ),
+            patch.object(
+                proxmox,
+                "configure",
+                side_effect=[RuntimeError("bootstrap interrupted"), None],
+            ),
+        ):
+            with self.assertRaises(RuntimeError):
+                pve.apply([vms[3]], ["ssh-ed25519 test"])
+            pve.apply([vms[3]], ["ssh-ed25519 test"])
+
+        self.assertEqual(len(list(self.node.path.glob("*.yaml"))), 1)
 
     def test_audit_enabled_configured_clone_reloads_credentials_before_guest_configure(
         self,
@@ -525,6 +675,7 @@ class ProxmoxTests(unittest.TestCase):
         }
         vm = machines(config)[3]
         pve = proxmox.Proxmox(settings, self.runtime, self.state, "pve", self.node)
+        self.own_router(pve)
         keys = ["ssh-ed25519 test"]
         marker = "forcad-partial"
         proxmox._save(
