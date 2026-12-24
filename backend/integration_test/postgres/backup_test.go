@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -47,6 +48,72 @@ func restoreBackup(t *testing.T, source *pgxpool.Pool) (*pgxpool.Pool, backup.Ma
 	}
 
 	return target, exported
+}
+
+func TestChampionshipDemoArchiveRestores(t *testing.T) {
+	ctx := t.Context()
+	target, _ := testutil.Database(t)
+
+	if _, err := postgres.NewGameStore(target).Initialize(ctx, gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, sourceFile, _, ok := runtime.Caller(0)
+
+	if !ok {
+		t.Fatal("locate backup test source")
+	}
+
+	archivePath := filepath.Join(
+		filepath.Dir(sourceFile),
+		"..", "..", "db", "test_data", "championship-demo.tar.gz",
+	)
+	archive, err := os.ReadFile(archivePath)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store := backup.New(target, t.TempDir())
+	manifest, err := store.Inspect(ctx, bytes.NewReader(archive))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if manifest.Round != 240 {
+		t.Fatalf("archive round = %d, want 240", manifest.Round)
+	}
+
+	if _, err := store.Restore(ctx, bytes.NewReader(archive)); err != nil {
+		t.Fatal(err)
+	}
+
+	board, err := postgres.NewGameStore(target).Board(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var captures, validRecoverySnapshots int
+
+	if err := target.QueryRow(ctx, `
+SELECT
+    (SELECT count(*) FROM stolenflags),
+    (SELECT count(*) FROM gameroundsnapshots
+     WHERE jsonb_typeof(recovery_snapshot -> 'team_tasks') = 'array'
+       AND jsonb_typeof(recovery_snapshot -> 'schedule_history') = 'array')`).
+		Scan(&captures, &validRecoverySnapshots); err != nil {
+		t.Fatal(err)
+	}
+
+	if board.Lifecycle.Config.RealRound != 240 || len(board.Teams) != 21 || len(board.Cells) != 63 ||
+		captures != 218053 || validRecoverySnapshots != 240 {
+		t.Fatalf(
+			"restored championship demo: round=%d teams=%d cells=%d captures=%d recovery_snapshots=%d",
+			board.Lifecycle.Config.RealRound, len(board.Teams), len(board.Cells), captures, validRecoverySnapshots,
+		)
+	}
 }
 
 func TestBackupRoundZero(t *testing.T) {
