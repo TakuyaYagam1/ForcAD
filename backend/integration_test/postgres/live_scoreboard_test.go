@@ -145,6 +145,23 @@ func TestLiveScoreboardProjectionFiltersParticipantsAndReducesReads(t *testing.T
 		t.Fatalf("live scoreboard projection = %+v, want %+v", got, want)
 	}
 
+	if _, err := f.pool.Exec(t.Context(), `UPDATE GameSession SET public_board_frozen=TRUE WHERE id=1`); err != nil {
+		t.Fatal(err)
+	}
+
+	frozen, err := game.LiveScoreboard(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(frozen.TeamTasks) != len(want.TeamTasks) {
+		t.Fatalf("live scoreboard during public freeze returned %d cells, want %d", len(frozen.TeamTasks), len(want.TeamTasks))
+	}
+
+	if _, err := f.pool.Exec(t.Context(), `UPDATE GameSession SET public_board_frozen=FALSE WHERE id=1`); err != nil {
+		t.Fatal(err)
+	}
+
 	t.Logf("Board SQL commands: %d; live projection SQL commands: %d", boardReads, liveReads)
 
 	if _, err := f.pool.Exec(t.Context(), `UPDATE GameConfig SET game_running=FALSE, real_round=0 WHERE id=1`); err != nil {
