@@ -53,6 +53,40 @@ G.FONTS_TO_LOAD = [
   '400 20px monospace', '500 20px monospace', '600 20px monospace',
 ];
 
+const graphemeSegmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+  ? new Intl.Segmenter(undefined, {
+    granularity: 'grapheme'
+  })
+  : null;
+
+G.fitText = (ctx, text, maxWidth, maxGraphemes = Infinity) => {
+  const value = String(text ?? '');
+  const units = graphemeSegmenter
+    ? Array.from(graphemeSegmenter.segment(value), ({ segment }) => segment)
+    : Array.from(value);
+  const clipped = units.length > maxGraphemes;
+  const visible = clipped ? units.slice(0, maxGraphemes) : units;
+  const full = visible.join('');
+  if (!clipped && ctx.measureText(full).width <= maxWidth) {
+    return full;
+  }
+
+  const ellipsis = '…';
+  let low = 0;
+  let high = visible.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = `${visible.slice(0, mid).join('').trimEnd()}${ellipsis}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  return `${visible.slice(0, low).join('').trimEnd()}${ellipsis}`;
+};
+
 /** Dynamic lockup using the configured competition logo and name. */
 G.drawLogo = (ctx, x, y, h, color, name = 'ForcAD', logoUrl = '') => {
   const image = logoUrl ? G.flagTex(logoUrl) : null;
