@@ -439,7 +439,8 @@ function drawPanelStaggered(ctx, F, opts, transition) {
       ctx.fillStyle = pt.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(F.teams[i].name, nx, dy + 1);
+      const nameMaxWidth = Math.max(24, x + w - scoreW - 26 - nx);
+      ctx.fillText(G.fitText(ctx, F.teams[i].name, nameMaxWidth, 30), nx, dy + 1);
 
       G.font(ctx, 'SG', 700, fs);
       ctx.textBaseline = 'alphabetic';

@@ -671,11 +671,7 @@ K.drawScoreBoard = (ctx, F, o) => {
       const nameMaxWidth = Math.max(24, x + w - scoreW - 26 - nx);
       const nameSize = rowH * 0.42;
       G.font(ctx, 'BC', 600, nameSize, 0.4);
-      const nameWidth = ctx.measureText(F.teams[i].name).width;
-      const fittedNameSize = nameWidth > nameMaxWidth
-        ? Math.max(10, Math.floor(nameSize * (nameMaxWidth / nameWidth)))
-        : nameSize;
-      G.font(ctx, 'BC', 600, fittedNameSize, 0.4);
+      const displayName = G.fitText(ctx, F.teams[i].name, nameMaxWidth, 30);
       ctx.fillStyle = pt.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -683,7 +679,7 @@ K.drawScoreBoard = (ctx, F, o) => {
       ctx.beginPath();
       ctx.rect(nx, ry, nameMaxWidth, rowH);
       ctx.clip();
-      ctx.fillText(F.teams[i].name, nx, dy + 1);
+      ctx.fillText(displayName, nx, dy + 1);
       ctx.restore();
       // score
       G.font(ctx, 'SG', 700, fs);

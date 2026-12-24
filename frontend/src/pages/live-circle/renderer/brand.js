@@ -294,8 +294,10 @@ G.drawRingLabel = (ctx, p, cx, cy, rLabel, team, stat, o) => {
   const nameSize = o.nameSize || 24;
   const iconSize = Math.min(24, nameSize * 0.9);
   const gap = 8;
+  const maxNameWidth = align === 'center' ? 220 : 260;
   G.font(ctx, 'BC', 600, nameSize, 0.6);
-  const nameWidth = ctx.measureText(team.name).width;
+  const displayName = G.fitText(ctx, team.name, maxNameWidth, 32);
+  const nameWidth = ctx.measureText(displayName).width;
   const totalWidth = iconSize + gap + nameWidth;
   const startX = align === 'left'
     ? lx
@@ -318,7 +320,7 @@ G.drawRingLabel = (ctx, p, cx, cy, rLabel, team, stat, o) => {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = o.name;
-  ctx.fillText(team.name, textX, textY);
+  ctx.fillText(displayName, textX, textY);
 
   G.font(ctx, 'PM', 500, o.statSize || 14, 0.5);
   const stolenText = `▲${stat.stolen}`;
