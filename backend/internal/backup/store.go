@@ -277,6 +277,10 @@ publicannouncements, backup_team_logos IN EXCLUSIVE MODE NOWAIT`
 		}
 	}
 
+	if _, err := tx.Exec(ctx, "DELETE FROM backup_team_logos"); err != nil {
+		return fmt.Errorf("%s - clear target team logos: %w", location, err)
+	}
+
 	for _, table := range tables {
 		if err := importTable(ctx, tx, table, b.files[table.member()]); err != nil {
 			return fmt.Errorf("%s - restore %s: %w: %w", location, table.archive, ErrInvalid, err)
