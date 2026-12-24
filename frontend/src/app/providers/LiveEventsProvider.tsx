@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import axios from "axios";
+import { useLocation } from "react-router-dom";
 import { DEMO_MODE } from "@/app/demo/mode";
 import { getLiveEventsSocket } from "@/shared/lib/socket";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
@@ -37,6 +38,9 @@ async function getEventPage(signal: AbortSignal, after?: string): Promise<Public
 export function LiveEventsProvider({ children }: {
   children: ReactNode
 }) {
+  const location = useLocation();
+  const adminRoute = location.pathname.startsWith("/admin");
+
   useEffect(() => {
     if (DEMO_MODE) {
       return;
@@ -69,7 +73,11 @@ export function LiveEventsProvider({ children }: {
       try {
         const cursor = useLiveScoreboardStore.getState().events[0]?.id;
         const latest = await getEventPage(signal);
-        if (signal.aborted || !latest || useScoreboardStore.getState().publicBoardFrozen) {
+        if (
+          signal.aborted ||
+          !latest ||
+          (!adminRoute && useScoreboardStore.getState().publicBoardFrozen)
+        ) {
           return;
         }
 
@@ -81,7 +89,10 @@ export function LiveEventsProvider({ children }: {
         let after = cursor;
         for (let page = 0; page < maximumCatchUpPages; page += 1) {
           const events = await getEventPage(signal, after);
-          if (signal.aborted || useScoreboardStore.getState().publicBoardFrozen) {
+          if (
+            signal.aborted ||
+            (!adminRoute && useScoreboardStore.getState().publicBoardFrozen)
+          ) {
             return;
           }
 
@@ -127,7 +138,7 @@ export function LiveEventsProvider({ children }: {
       useLiveScoreboardStore.getState().setError("connectionLost");
     };
     const onEvent = ({ data }: FlagStolenEventPayloadOutput) => {
-      if (useScoreboardStore.getState().publicBoardFrozen) {
+      if (!adminRoute && useScoreboardStore.getState().publicBoardFrozen) {
         return;
       }
 
@@ -136,7 +147,7 @@ export function LiveEventsProvider({ children }: {
     const onAnnouncement = (payload: {
       data: PublicEventRecord
     }) => {
-      if (useScoreboardStore.getState().publicBoardFrozen) {
+      if (!adminRoute && useScoreboardStore.getState().publicBoardFrozen) {
         return;
       }
 
@@ -146,7 +157,7 @@ export function LiveEventsProvider({ children }: {
     const onLiveScoreboard = (payload: {
       data: LiveScoreboardFrame
     }) => {
-      if (useScoreboardStore.getState().publicBoardFrozen) {
+      if (!adminRoute && useScoreboardStore.getState().publicBoardFrozen) {
         return;
       }
 
@@ -191,6 +202,6 @@ export function LiveEventsProvider({ children }: {
       socket.off("live_scoreboard", onLiveScoreboard);
       socket.off("admin_message", onAnnouncement);
     };
-  }, []);
+  }, [adminRoute]);
   return <>{children}</>;
 }

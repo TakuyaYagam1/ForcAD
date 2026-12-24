@@ -77,8 +77,11 @@ export function ScoreboardWidget({
     }));
   }, [firstBlood]);
 
+  const publicBoardFrozen = useScoreboardStore((state) => state.publicBoardFrozen);
   const liveFrame = useCurrentScoreboardStore((state) => {
-    return admin ? null : selectVisibleLiveScoreboardFrame(state)
+    return !admin && publicBoardFrozen
+      ? null
+      : selectVisibleLiveScoreboardFrame(state);
   });
   const tableData = useMemo(() => {
     return liveFrame

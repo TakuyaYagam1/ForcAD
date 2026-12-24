@@ -152,22 +152,21 @@ func (e *Events) subscribe(ctx context.Context) {
 	}
 
 	for ctx.Err() == nil {
-		pubsub := e.client.Subscribe(ctx, "forcad:events", liveScoreboardChannel)
-		stop := context.AfterFunc(ctx, func() {
-			_ = pubsub.Close()
-		})
+		eventsPubsub := e.client.Subscribe(ctx, "forcad:events")
+		livePubsub := e.client.Subscribe(ctx, liveScoreboardChannel)
 		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := pubsub.Receive(probe)
+		_, eventsErr := eventsPubsub.Receive(probe)
+		_, liveErr := livePubsub.Receive(probe)
 		cancel()
 
-		if err == nil {
-			e.consumeRedisEvents(ctx, pubsub)
+		if eventsErr == nil && liveErr == nil {
+			e.consumeRedisEvents(ctx, eventsPubsub, livePubsub)
 		} else if ctx.Err() == nil {
-			e.logger.Warn("event subscription unavailable", "error", err)
+			e.logger.Warn("event subscription unavailable", "events_error", eventsErr, "live_error", liveErr)
 		}
 
-		stop()
-		_ = pubsub.Close()
+		_ = eventsPubsub.Close()
+		_ = livePubsub.Close()
 		timer := time.NewTimer(time.Second)
 
 		select {
@@ -179,28 +178,43 @@ func (e *Events) subscribe(ctx context.Context) {
 	}
 }
 
-func (e *Events) consumeRedisEvents(ctx context.Context, pubsub *redis.PubSub) {
+func (e *Events) consumeRedisEvents(
+	ctx context.Context,
+	eventsPubsub, livePubsub *redis.PubSub,
+) {
 	e.refreshCachedLiveScoreboard(ctx)
-	messages := pubsub.ChannelWithSubscriptions(redis.WithChannelSize(128), redis.WithChannelSendTimeout(time.Second))
+	eventsMessages := eventsPubsub.Channel(
+		redis.WithChannelSize(128),
+		redis.WithChannelSendTimeout(time.Second),
+	)
+	liveMessages := livePubsub.Channel(
+		redis.WithChannelSize(128),
+		redis.WithChannelSendTimeout(time.Second),
+	)
 
-	for message := range messages {
-		if ctx.Err() != nil {
+	for eventsMessages != nil || liveMessages != nil {
+		select {
+		case <-ctx.Done():
 			return
-		}
-
-		switch message := message.(type) {
-		case *redis.Subscription:
-			if message.Kind == "subscribe" && message.Channel == liveScoreboardChannel {
-				e.refreshCachedLiveScoreboard(ctx)
+		case message, ok := <-eventsMessages:
+			if !ok {
+				eventsMessages = nil
+				continue
 			}
-		case *redis.Message:
-			switch message.Channel {
-			case liveScoreboardChannel:
-				e.acceptLiveScoreboard([]byte(message.Payload))
-			case "forcad:events":
+
+			if message != nil {
 				if err := e.hub.Broadcast([]byte(message.Payload)); err != nil && ctx.Err() == nil {
 					e.logger.Warn("event broadcast unavailable", "error", err)
 				}
+			}
+		case message, ok := <-liveMessages:
+			if !ok {
+				liveMessages = nil
+				continue
+			}
+
+			if message != nil {
+				e.acceptLiveScoreboard([]byte(message.Payload))
 			}
 		}
 	}

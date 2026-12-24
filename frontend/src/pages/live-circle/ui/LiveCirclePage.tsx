@@ -3,6 +3,11 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useFirstBlood } from "@/entities/live-scoreboard/api";
+import {
+  applyLiveScoreboardFrame,
+  selectVisibleLiveScoreboardFrame,
+  useCurrentScoreboardStore,
+} from "@/entities/live-scoreboard/model/current";
 import type { CircleFlagTransfer } from "@/entities/live-scoreboard/model/events";
 import { useLiveScoreboardStore } from "@/entities/live-scoreboard/model/store";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
@@ -17,6 +22,17 @@ export function LiveCirclePage() {
   const teams = useScoreboardStore((state) => state.teams);
   const tasks = useScoreboardStore((state) => state.tasks);
   const teamTasks = useScoreboardStore((state) => state.teamTasks);
+  const publicBoardFrozen = useScoreboardStore((state) => state.publicBoardFrozen);
+  const liveFrame = useCurrentScoreboardStore((state) => {
+    return publicBoardFrozen ? null : selectVisibleLiveScoreboardFrame(state);
+  });
+  const liveSnapshot = useMemo(() => {
+    if (!teams || !teamTasks || !liveFrame) {
+      return null;
+    }
+
+    return applyLiveScoreboardFrame(teams, teamTasks, liveFrame);
+  }, [liveFrame, teamTasks, teams]);
   const round = useScoreboardStore((state) => state.runtimeRound ?? state.round);
   const roundLimit = useScoreboardStore((state) => state.roundLimit);
   const roundStart = useScoreboardStore((state) => state.currentRoundStart);
@@ -26,7 +42,6 @@ export function LiveCirclePage() {
   const pausedSeconds = useScoreboardStore((state) => state.pausedSeconds);
   const generation = useScoreboardStore((state) => state.generation);
   const circleTransfers = useLiveScoreboardStore((state) => state.circleTransfers);
-  const publicBoardFrozen = useScoreboardStore((state) => state.publicBoardFrozen);
   const publicScoreboardFreezeRounds = useScoreboardStore((state) => state.publicScoreboardFreezeRounds);
   const { t } = useTranslation("shell");
   const firstBlood = useFirstBlood();
@@ -80,8 +95,11 @@ export function LiveCirclePage() {
   const liveEvents = useMemo(() => {
     return demoCaptures.length ? [...circleTransfers, ...demoCaptures] : circleTransfers;
   }, [circleTransfers, demoCaptures]);
+  const visibleTeams = liveSnapshot?.teams ?? teams;
+  const visibleTeamTasks = liveSnapshot?.teamTasks ?? teamTasks;
+  const visibleRound = liveFrame?.round ?? round;
   const selectedTeamId = params.get("team");
-  const selectedTeam = teams?.find((team) => team.id === selectedTeamId);
+  const selectedTeam = visibleTeams?.find((team) => team.id === selectedTeamId);
   const scene = selectedTeam ? "spotlight" : "nations";
 
   useEffect(() => {
@@ -116,20 +134,20 @@ export function LiveCirclePage() {
   const source = useMemo<ScreenFrameSource>(() => ({
     brandName: brand.name,
     brandLogo: brand.logo,
-    teams: teams ?? [],
+    teams: visibleTeams ?? [],
     tasks: tasks ?? [],
-    cells: teamTasks ?? [],
+    cells: visibleTeamTasks ?? [],
     events: liveEvents,
     firstBlood,
     countryMode: false,
-    round,
+    round: visibleRound,
     roundLimit,
     roundStart,
     roundTime,
     pausedAt: phase === "paused" ? pausedAt : null,
     pausedSeconds,
     ticking: phase === "running" || phase === "paused",
-  }), [firstBlood, liveEvents, pausedAt, pausedSeconds, phase, round, roundLimit, roundStart, roundTime, tasks, teamTasks, teams]);
+  }), [firstBlood, liveEvents, pausedAt, pausedSeconds, phase, roundLimit, roundStart, roundTime, tasks, visibleRound, visibleTeamTasks, visibleTeams]);
 
   if (!teams?.length) {
     return (
