@@ -21,6 +21,8 @@ const runtime: Scoreboard["runtime"] = {
   round_time: 60,
   round_waiting: false,
   results_pending: false,
+  public_board_frozen: false,
+  public_board_manual_unfreeze: false,
 };
 
 const scoreboard: Scoreboard = {
@@ -89,6 +91,7 @@ const scoreboard: Scoreboard = {
     start_time: runtime.scheduled_start,
     real_round: 13,
     game_running: true,
+    public_scoreboard_freeze_rounds: 0,
   },
   runtime,
 };
