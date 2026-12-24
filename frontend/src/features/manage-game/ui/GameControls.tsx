@@ -135,20 +135,22 @@ export function GameControls() {
           {canStart ? <Play /> : <Flag />}
           {canStart ? t("game.startFinal") : finishLabel}
         </Button>
-        <Button
-          variant={publicBoardFrozen ? "default" : "outline"}
-          aria-pressed={publicBoardFrozen}
-          disabled={disabled || (!playing && !publicBoardFrozen)}
-          onClick={() => {
-            return mutation.mutate(publicBoardFrozen ? "unfreeze" : "freeze")
-          }}
-        >
-          {mutation.isPending
-            && (mutation.variables === "freeze" || mutation.variables === "unfreeze")
-            ? <LoaderCircle className="animate-spin" />
-            : <Flag />}
-          {publicBoardFrozen ? t("game.unfreeze") : t("game.freeze")}
-        </Button>
+        {playing && (
+          <Button
+            variant={publicBoardFrozen ? "default" : "outline"}
+            aria-pressed={publicBoardFrozen}
+            disabled={disabled}
+            onClick={() => {
+              return mutation.mutate(publicBoardFrozen ? "unfreeze" : "freeze")
+            }}
+          >
+            {mutation.isPending
+              && (mutation.variables === "freeze" || mutation.variables === "unfreeze")
+              ? <LoaderCircle className="animate-spin" />
+              : <Flag />}
+            {publicBoardFrozen ? t("game.unfreeze") : t("game.freeze")}
+          </Button>
+        )}
         <GameRoundRollback />
         {canStart && canStartPractice && (
           <Button
