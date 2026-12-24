@@ -32,4 +32,12 @@ func TestAutoPublicBoardFreezeThreshold(t *testing.T) {
 	if life.AutoPublicBoardFreeze() {
 		t.Fatal("manual unfreeze should suppress automatic refreeze")
 	}
+
+	life.Session.PublicBoardManualUnfreeze = false
+	life.Session.FinalStart = nil
+	life.Session.PracticeStart = new(time.Time)
+
+	if life.AutoPublicBoardFreeze() {
+		t.Fatal("practice rounds must not auto-freeze the public scoreboard")
+	}
 }

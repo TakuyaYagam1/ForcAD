@@ -132,7 +132,7 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
         )}
         {showPublicNavigation && publicBoardFrozen && (
           <div
-            className="mx-auto my-3 max-w-screen-xl rounded border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-sm text-sky-100"
+            className="mx-auto my-3 w-fit max-w-[calc(100%-2rem)] rounded border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-center text-sm text-sky-100"
             role="status"
             data-testid="public-board-frozen"
           >
