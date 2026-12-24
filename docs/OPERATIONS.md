@@ -71,16 +71,19 @@ admin credentials/sessions, checker executables, vulnbox data, broker queues
 and host config; it is not a PostgreSQL disaster-recovery backup. Limits: 256
 MiB compressed, 2 GiB unpacked and 4 MiB per logo. Treat archives as secrets.
 
-Restore only to an initialized board with no prior game, results or announcements.
-Set its scheduled start in the future so the game does not start before import.
-Import replaces initial settings, teams and tasks in one transaction; a busy
-configuration lock returns `409` after two seconds without changing the board.
-Imported logos are stored with the event, not over `public/teams/`.
+Restore to an initialized board that has no active game, unfinished results,
+or announcements. This includes a board after **Hard reset**: Hard reset
+clears the played game data but preserves configured teams, services, tokens,
+settings and logos. Import replaces those rows with the archive in one
+transaction; a busy configuration lock returns `409` without changing the
+board.
+Imported logos replace the target logo cache and are stored with the event,
+not over `public/teams/`.
 
 A running snapshot restores paused at its snapshot time, but the original final
 start still applies; an overdue final may start immediately and replace
-practice. A finished final cannot resume. If the target lacks
-`backup_team_logos`, use a separate initialized database.
+practice. A finished final cannot resume. Do not import over a running,
+paused, or finished game; finish it, run Hard reset, then import.
 
 ## Roll back a round
 
@@ -89,15 +92,36 @@ Choose the last round you want to keep. Only completed rounds with a recovery
 point are selectable. The server rejects a rollback while checker work is still
 in flight; queued extra CHECKs in discarded rounds do not block it.
 
-Download the pre-rollback archive and store it privately before confirming.
-The board restores scores, SLA and checker status to the end of the selected
-round. Later captures, flags and checker results are discarded; organizer
+Download the pre-rollback archive and store it privately **before confirming**.
+Its manifest round is the state that can be restored later. The board then
+restores scores, SLA and checker status to the end of the selected round.
+Later captures, flags and checker results are discarded; organizer
 announcements and the current configuration are kept. First Blood is based on
-the remaining captures. The game stays paused. **Resume** starts the next round.
+the remaining captures. The game stays paused. **Resume** starts the next
+round.
 
 Rollback does not rewind team servers. Checker results after resume still
-reflect the state on those servers. To recover the discarded timeline, import
-the pre-rollback archive into a fresh board, not over the active game.
+reflect the state on those servers.
+
+### Restore a discarded rollback branch
+
+The pre-rollback archive is a full point-in-time event snapshot, not a rollback
+diff. Use it to return to the timeline that existed before the rollback:
+
+1. Download the archive in the rollback dialog, then confirm the rollback.
+2. Test or continue the rolled-back branch as needed.
+3. If you want to abandon that branch, finish the current final.
+4. Run **Hard reset**. This returns the board to a clean waiting state while
+   preserving teams, services, tokens, settings and logos.
+5. Open **Game settings → Backup → Import**, select the archive and confirm
+   **Restore game**.
+6. The board returns to the archive's manifest round. If the archive was taken
+   from a paused game, click **Resume** to continue the next round.
+
+This can be repeated indefinitely: each rollback branch can be archived before
+the rollback, tested, discarded with **Finish → Hard reset**, and restored from
+its own archive. An archive exported after the rollback represents the
+post-rollback branch instead; check the manifest round before importing.
 
 Existing databases created without `stolenflags.applied_round` or `gameroundsnapshots.recovery_snapshot` cannot be upgraded in place. See [Database access and upgrades](#database-access-and-upgrades). Older event archives can be imported, but rounds without recovery points cannot be rollback targets.
 

@@ -21,7 +21,7 @@ options without connecting to Docker or storage.
 | `validate` / `validate-config` | Validate YAML without changing it or connecting to storage. `--full` also checks admin/storage settings; `--config PATH` selects a file. |
 | `tokens` / `print_tokens` / `print-tokens` | Print team UUIDs, names and tokens from PostgreSQL. Give each team only its own token. |
 | `backup` | Export competition state and local logos to a private `.tar.gz`, including before the first round. Accepts `--name EVENT` and `--output PATH`. |
-| `restore-backup --confirm ARCHIVE.tar.gz` | Restore to an initialized, clean board before a game starts. Replaces seed settings, teams and tasks; never overwrites a played game. |
+| `restore-backup --confirm ARCHIVE.tar.gz` | Restore to an initialized waiting board or after Hard reset. Replaces settings, teams, services, tokens, logos and game data; never overwrites an active game. |
 | `reset --confirm` | Stop the project, clear game tables and configured Redis DB, remove Compose volumes and leave the project down. External NATS is not purged. See [reset details](OPERATIONS.md#reset). |
 | `clean --confirm` | Full reset plus removal of generated credentials and external-storage Compose file. Preserve YAML/checkers; run `setup` before starting. External NATS is not purged. |
 | `rd` / `compose` | Run Compose arguments with the correct project paths and external-storage configuration. |
@@ -73,7 +73,7 @@ initialize the board but restore before a game starts:
 
 ```sh
 ./control.sh backup --name liga-ctf --output forcad-liga-ctf.tar.gz
-# On the destination, after initialization and before starting a game:
+# On an initialized waiting board, or after Hard reset:
 ./control.sh restore-backup --confirm forcad-liga-ctf.tar.gz
 ```
 
