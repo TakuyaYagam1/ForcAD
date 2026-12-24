@@ -12,6 +12,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	wskit "github.com/wahrwelt-kit/go-wskit"
+
+	"github.com/TakuyaYagam1/ForcAD/internal/domain"
 )
 
 // Keep each client's FIFO bounded. Disposable notifications yield queued
@@ -104,6 +106,14 @@ func (e *Events) Run(ctx context.Context) {
 		e.subscribe(ctx)
 	})
 	workers.Wait()
+}
+
+func (e *Events) PublishCircleTransfer(ctx context.Context, transfer domain.FlagTransfer) error {
+	return e.Publish(ctx, "circle_flag_transfer", map[string]any{
+		"attacker_id": transfer.AttackerID,
+		"victim_id":   transfer.VictimID,
+		"task_id":     transfer.TaskID,
+	})
 }
 
 func (e *Events) Publish(ctx context.Context, event string, payload any) error {

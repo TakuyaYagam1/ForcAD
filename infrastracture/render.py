@@ -339,6 +339,7 @@ def load_config(path, *, require_assets=True):
             "round_time",
             "extra_checks",
             "rounds",
+            "public_scoreboard_freeze_rounds",
             "start_time",
             "timezone",
             "default_score",
@@ -472,6 +473,19 @@ def load_config(path, *, require_assets=True):
         integer(game[field], 1, 2_147_483_647, f"game.{field}")
     if game["rounds"] is not None:
         integer(game["rounds"], 1, 2_147_483_647, "game.rounds")
+    integer(
+        game["public_scoreboard_freeze_rounds"],
+        0,
+        2_147_483_647,
+        "game.public_scoreboard_freeze_rounds",
+    )
+    if (
+        game["rounds"] is not None
+        and game["public_scoreboard_freeze_rounds"] >= game["rounds"]
+    ):
+        raise ValueError(
+            "game.public_scoreboard_freeze_rounds must be less than game.rounds"
+        )
     if game["get_period"] is not None:
         integer(game["get_period"], 1, 2_147_483_647, "game.get_period")
     if not isinstance(game["start_time"], str) or not game["start_time"].strip():

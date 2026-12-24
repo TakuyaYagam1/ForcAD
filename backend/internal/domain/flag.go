@@ -79,6 +79,14 @@ type FlagNotification struct {
 	Generation    int64     `json:"generation"`
 }
 
+// FlagTransfer is the intentionally minimal live projection used by the circle.
+// It never carries scores, flag values, deltas, SLA, or feed metadata.
+type FlagTransfer struct {
+	AttackerID uuid.UUID  `json:"attacker_id"`
+	VictimID   uuid.UUID  `json:"victim_id"`
+	TaskID     *uuid.UUID `json:"task_id,omitempty"`
+}
+
 type FlagSubmission struct {
 	TeamID     uuid.UUID
 	Values     []string

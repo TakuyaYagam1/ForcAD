@@ -1041,6 +1041,41 @@ class RenderTests(unittest.TestCase):
             config = render.load_config(path)
             self.assertIn("  extra_checks: 2\n", render.forcad_config(config))
 
+    def test_public_scoreboard_freeze_rounds_are_rendered_and_bounded(self):
+        example = (ROOT / "settings.example.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(example)
+            config = render.load_config(path)
+            self.assertEqual(config["game"]["public_scoreboard_freeze_rounds"], 0)
+            self.assertIn(
+                "  public_scoreboard_freeze_rounds: 0\n",
+                render.forcad_config(config),
+            )
+
+            for value in ("-1", "true", "1.5", "300"):
+                with self.subTest(value=value):
+                    path.write_text(
+                        example.replace(
+                            "public_scoreboard_freeze_rounds = 0",
+                            f"public_scoreboard_freeze_rounds = {value}",
+                        )
+                    )
+                    with self.assertRaises(ValueError):
+                        render.load_config(path)
+
+            path.write_text(
+                example.replace(
+                    "public_scoreboard_freeze_rounds = 0",
+                    "public_scoreboard_freeze_rounds = 5",
+                )
+            )
+            config = render.load_config(path)
+            self.assertIn(
+                "  public_scoreboard_freeze_rounds: 5\n",
+                render.forcad_config(config),
+            )
+
     def test_team_networks_do_not_overlap_other_configured_networks(self):
         self.config["teams"]["entries"] = [
             {"name": f"team-{number:02}", "logo": None, "highlighted": False}

@@ -7,6 +7,7 @@ SET flag_lifetime = sqlc.arg(flag_lifetime)::INTEGER,
     round_time = sqlc.arg(round_time)::INTEGER,
     rounds = sqlc.narg(rounds)::INTEGER,
     extra_checks = sqlc.arg(extra_checks)::INTEGER,
+    public_scoreboard_freeze_rounds = sqlc.arg(public_scoreboard_freeze_rounds)::INTEGER,
     mode = sqlc.arg(mode)::TEXT,
     timezone = sqlc.arg(timezone)::TEXT,
     start_time = sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE

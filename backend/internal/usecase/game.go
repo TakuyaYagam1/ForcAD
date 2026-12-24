@@ -159,6 +159,8 @@ func cloneLifecycle(life domain.Lifecycle) domain.Lifecycle {
 	life.Session.RoundStartedAt = cloneLifecyclePointer(life.Session.RoundStartedAt)
 	life.Session.SnapshotRound = cloneLifecyclePointer(life.Session.SnapshotRound)
 	life.Session.Snapshot = bytes.Clone(life.Session.Snapshot)
+	life.Session.PublicBoardFrozenAt = cloneLifecyclePointer(life.Session.PublicBoardFrozenAt)
+	life.Session.PublicBoardSnapshot = bytes.Clone(life.Session.PublicBoardSnapshot)
 	return life
 }
 
@@ -235,6 +237,59 @@ func (g *Game) Scoreboard(ctx context.Context) (domain.Scoreboard, error) {
 	return board, nil
 }
 
+func (g *Game) FreezePublicBoard(ctx context.Context, generation *int64) error {
+	const location = "usecase.Game.FreezePublicBoard"
+
+	life, err := g.Lifecycle(ctx)
+
+	if err != nil {
+		return fmt.Errorf("%s - read lifecycle: %w", location, err)
+	}
+
+	if generation == nil {
+		generation = new(life.Session.Generation)
+	}
+
+	if _, err := g.freezePublicBoard(ctx, generation, true); err != nil {
+		return fmt.Errorf("%s - freeze public scoreboard: %w", location, err)
+	}
+
+	return nil
+}
+
+func (g *Game) UnfreezePublicBoard(ctx context.Context, generation *int64) error {
+	const location = "usecase.Game.UnfreezePublicBoard"
+
+	if err := g.repo.SetPublicBoardFreeze(ctx, nil, false, true, generation, time.Now()); err != nil {
+		return fmt.Errorf("%s - unfreeze public scoreboard: %w", location, err)
+	}
+
+	g.Changed()
+	return nil
+}
+
+func (g *Game) freezePublicBoard(ctx context.Context, generation *int64, manual bool) (domain.Scoreboard, error) {
+	board, err := g.loadScoreboard(ctx)
+
+	if err != nil {
+		return domain.Scoreboard{}, err
+	}
+
+	board.Runtime.PublicBoardFrozen = true
+	snapshot, err := json.Marshal(board)
+
+	if err != nil {
+		return domain.Scoreboard{}, fmt.Errorf("encode public scoreboard snapshot: %w", err)
+	}
+
+	if err := g.repo.SetPublicBoardFreeze(ctx, snapshot, true, !manual, generation, time.Now()); err != nil {
+		return domain.Scoreboard{}, err
+	}
+
+	g.Changed()
+	return board, nil
+}
+
 func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 	const location = "usecase.Game.loadScoreboard"
 
@@ -245,6 +300,17 @@ func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 	}
 
 	life, teams, tasks, cells := data.Lifecycle, data.Teams, data.Tasks, data.Cells
+
+	if life.Session.PublicBoardFrozen && !life.Finished() && len(life.Session.PublicBoardSnapshot) > 0 {
+		var frozen domain.Scoreboard
+
+		if err := json.Unmarshal(life.Session.PublicBoardSnapshot, &frozen); err != nil {
+			return domain.Scoreboard{}, fmt.Errorf("%s - decode frozen scoreboard snapshot: %w", location, err)
+		}
+
+		return frozen, nil
+	}
+
 	state := domain.GameState{
 		TeamTasks: make([]domain.PublicCell, 0, len(cells)),
 	}
@@ -289,6 +355,19 @@ func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 
 	for _, task := range tasks {
 		board.Tasks = append(board.Tasks, task.Public())
+	}
+
+	if life.AutoPublicBoardFreeze() {
+		board.Runtime.PublicBoardFrozen = true
+		snapshot, err := json.Marshal(board)
+
+		if err != nil {
+			return domain.Scoreboard{}, fmt.Errorf("%s - encode automatic scoreboard snapshot: %w", location, err)
+		}
+
+		if err := g.repo.SetPublicBoardFreeze(ctx, snapshot, true, false, new(life.Session.Generation), time.Now()); err != nil {
+			return domain.Scoreboard{}, fmt.Errorf("%s - persist automatic scoreboard freeze: %w", location, err)
+		}
 	}
 
 	return board, nil

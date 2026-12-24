@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useFirstBlood } from "@/entities/live-scoreboard/api";
-import type { FlagLiveEvent } from "@/entities/live-scoreboard/model/events";
+import type { CircleFlagTransfer } from "@/entities/live-scoreboard/model/events";
 import { useLiveScoreboardStore } from "@/entities/live-scoreboard/model/store";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { DEMO_MODE } from "@/app/demo/mode";
@@ -24,9 +25,12 @@ export function LiveCirclePage() {
   const pausedAt = useScoreboardStore((state) => state.pausedAt);
   const pausedSeconds = useScoreboardStore((state) => state.pausedSeconds);
   const generation = useScoreboardStore((state) => state.generation);
-  const events = useLiveScoreboardStore((state) => state.events);
+  const circleTransfers = useLiveScoreboardStore((state) => state.circleTransfers);
+  const publicBoardFrozen = useScoreboardStore((state) => state.publicBoardFrozen);
+  const publicScoreboardFreezeRounds = useScoreboardStore((state) => state.publicScoreboardFreezeRounds);
+  const { t } = useTranslation("shell");
   const firstBlood = useFirstBlood();
-  const [demoCaptures, setDemoCaptures] = useState<FlagLiveEvent[]>([]);
+  const [demoCaptures, setDemoCaptures] = useState<CircleFlagTransfer[]>([]);
 
   useEffect(() => {
     if (!DEMO_MODE) {
@@ -53,21 +57,14 @@ export function LiveCirclePage() {
       const attacker = players[attackerIndex];
       const victim = players[victimIndex];
       const task = taskList[Math.floor(Math.random() * taskList.length)];
-      const roundNow = current.runtimeRound ?? current.round;
       const timestamp = Date.now();
-      const nextCapture: FlagLiveEvent = {
+      const nextCapture: CircleFlagTransfer = {
         id: `demo-live-capture:${timestamp}:${sequence}`,
         ts: timestamp,
-        kind: "flag_stolen",
+        kind: "circle_flag_transfer",
         attackerId: attacker.id,
         victimId: victim.id,
         taskId: task.id,
-        attackerName: attacker.name,
-        victimName: victim.name,
-        taskName: task.name,
-        delta: 100 + (sequence % 9) * 25,
-        flagRound: roundNow,
-        captureRound: roundNow,
       };
       setDemoCaptures((current) => [...current, nextCapture].slice(-64));
       sequence += 1;
@@ -81,8 +78,8 @@ export function LiveCirclePage() {
   }, []);
 
   const liveEvents = useMemo(() => {
-    return demoCaptures.length ? [...events, ...demoCaptures] : events;
-  }, [demoCaptures, events]);
+    return demoCaptures.length ? [...circleTransfers, ...demoCaptures] : circleTransfers;
+  }, [circleTransfers, demoCaptures]);
   const selectedTeamId = params.get("team");
   const selectedTeam = teams?.find((team) => team.id === selectedTeamId);
   const scene = selectedTeam ? "spotlight" : "nations";
@@ -153,6 +150,15 @@ export function LiveCirclePage() {
         <ArrowLeft aria-hidden="true" focusable="false" />
         <span>{selectedTeamId ? "Live circle" : "Scoreboard"}</span>
       </Link>
+      {publicBoardFrozen && (
+        <p className="live-circle__frozen" role="status" data-testid="public-board-frozen">
+          {publicScoreboardFreezeRounds > 0
+            ? t("frozenWithRounds", {
+              count: Math.max(0, (roundLimit ?? round) - round + 1),
+            })
+            : t("frozen")}
+        </p>
+      )}
       <ScreenArt
         source={source}
         scene={scene}

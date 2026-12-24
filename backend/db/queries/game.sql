@@ -6,12 +6,15 @@ SELECT game.id, COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
        COALESCE(game.inflation, TRUE)::BOOLEAN AS inflation,
        COALESCE(game.volga_attacks_mode, FALSE)::BOOLEAN AS volga_attacks_mode,
        COALESCE(game.round_time, 60)::INTEGER AS round_time, game.rounds, game.extra_checks,
+       COALESCE(game.public_scoreboard_freeze_rounds, 0)::INTEGER AS public_scoreboard_freeze_rounds,
        COALESCE(game.mode, 'classic')::TEXT AS mode,
        COALESCE(game.timezone, 'UTC')::TEXT AS timezone, game.start_time,
        session.practice_start, session.final_start, session.reset_pending,
        session.generation, session.paused_at, session.paused_seconds,
        session.schedule_paused_seconds, session.round_started_at, session.snapshot_round,
-       session.current_round_time,
+       session.current_round_time, session.public_board_frozen,
+session.public_board_manual_unfreeze, session.public_board_frozen_at,
+session.public_board_snapshot,
        CASE WHEN sqlc.arg(with_snapshot)::BOOLEAN THEN session.snapshot
            ELSE NULL::JSONB END AS snapshot,
        EXISTS(SELECT 1 FROM CheckerJobs WHERE finished_at IS NULL)::BOOLEAN AS pending
@@ -49,7 +52,7 @@ WHERE tm.active AND ts.active ORDER BY tt.team_id,tt.task_id;
 WITH lifecycle AS (
     SELECT COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
            COALESCE(game.real_round, 0)::INTEGER AS round,
-           session.reset_pending, session.generation
+           session.reset_pending, session.generation, session.public_board_frozen
     FROM GameConfig AS game
     JOIN GameSession AS session ON session.id = game.id
     WHERE game.id = 1
@@ -62,7 +65,7 @@ WITH lifecycle AS (
     JOIN Tasks AS task ON task.id = tt.task_id
     WHERE EXISTS (
         SELECT 1 FROM lifecycle
-        WHERE game_running AND NOT reset_pending AND round > 0
+        WHERE game_running AND NOT reset_pending AND NOT public_board_frozen AND round > 0
           AND generation BETWEEN 0 AND 9007199254740991
     )
       AND team.active
@@ -164,7 +167,8 @@ VALUES
 WITH lifecycle AS (
     SELECT COALESCE(game.game_running, FALSE) AS game_running,
            COALESCE(game.real_round, 0)::INTEGER AS real_round,
-           session.reset_pending, session.snapshot_round, session.snapshot
+           session.reset_pending, session.snapshot_round, session.snapshot,
+           session.public_board_frozen, session.public_board_frozen_at
     FROM GameConfig AS game
     JOIN GameSession AS session ON session.id = game.id
     WHERE game.id = 1
@@ -172,7 +176,14 @@ WITH lifecycle AS (
     SELECT snapshot.round, snapshot.round_start, snapshot.snapshot,
            snapshot.recovery_snapshot IS NOT NULL AS recovery_known
     FROM GameRoundSnapshots AS snapshot
+    CROSS JOIN lifecycle
     WHERE snapshot.round > 0
+      AND (
+          NOT lifecycle.game_running
+          OR NOT lifecycle.public_board_frozen
+          OR lifecycle.public_board_frozen_at IS NULL
+          OR to_timestamp(snapshot.round_start) <= lifecycle.public_board_frozen_at
+      )
       AND (
           sqlc.narg(through_round)::INTEGER IS NULL
           OR snapshot.round <= sqlc.narg(through_round)::INTEGER
@@ -451,10 +462,20 @@ ON CONFLICT(team_id,task_id) DO NOTHING;
 
 -- name: StartGameSession :exec
 UPDATE GameSession SET practice_start=$1,final_start=$2,paused_at=NULL,paused_seconds=0,
-schedule_paused_seconds=0,generation=generation+1 WHERE id=1;
+schedule_paused_seconds=0,generation=generation+1,public_board_frozen=FALSE,
+public_board_manual_unfreeze=FALSE,public_board_frozen_at=NULL,
+public_board_snapshot=NULL WHERE id=1;
 
 -- name: SetRunning :exec
 UPDATE GameConfig SET game_running=$1 WHERE id=1;
+
+-- name: SetPublicBoardFreeze :execrows
+UPDATE GameSession
+SET public_board_frozen = sqlc.arg(frozen)::BOOLEAN,
+    public_board_manual_unfreeze = sqlc.arg(manual_unfreeze)::BOOLEAN,
+    public_board_frozen_at = sqlc.narg(frozen_at)::TIMESTAMPTZ,
+    public_board_snapshot = sqlc.narg(snapshot)::JSONB
+WHERE id = 1;
 
 -- name: CancelUnsentJobs :exec
 UPDATE CheckerJobs SET finished_at=clock_timestamp()

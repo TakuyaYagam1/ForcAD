@@ -45,23 +45,25 @@ SET flag_lifetime = $1::INTEGER,
     round_time = $5::INTEGER,
     rounds = $6::INTEGER,
     extra_checks = $7::INTEGER,
-    mode = $8::TEXT,
-    timezone = $9::TEXT,
-    start_time = $10::TIMESTAMP WITH TIME ZONE
+    public_scoreboard_freeze_rounds = $8::INTEGER,
+    mode = $9::TEXT,
+    timezone = $10::TEXT,
+    start_time = $11::TIMESTAMP WITH TIME ZONE
 WHERE id = 1
 `
 
 type UpdateGameSettingsParams struct {
-	FlagLifetime     int32              `json:"flag_lifetime"`
-	GameHardness     float64            `json:"game_hardness"`
-	Inflation        bool               `json:"inflation"`
-	VolgaAttacksMode bool               `json:"volga_attacks_mode"`
-	RoundTime        int32              `json:"round_time"`
-	Rounds           *int32             `json:"rounds"`
-	ExtraChecks      int32              `json:"extra_checks"`
-	Mode             string             `json:"mode"`
-	Timezone         string             `json:"timezone"`
-	StartTime        pgtype.Timestamptz `json:"start_time"`
+	FlagLifetime                 int32              `json:"flag_lifetime"`
+	GameHardness                 float64            `json:"game_hardness"`
+	Inflation                    bool               `json:"inflation"`
+	VolgaAttacksMode             bool               `json:"volga_attacks_mode"`
+	RoundTime                    int32              `json:"round_time"`
+	Rounds                       *int32             `json:"rounds"`
+	ExtraChecks                  int32              `json:"extra_checks"`
+	PublicScoreboardFreezeRounds int32              `json:"public_scoreboard_freeze_rounds"`
+	Mode                         string             `json:"mode"`
+	Timezone                     string             `json:"timezone"`
+	StartTime                    pgtype.Timestamptz `json:"start_time"`
 }
 
 func (q *Queries) UpdateGameSettings(ctx context.Context, arg UpdateGameSettingsParams) (int64, error) {
@@ -73,6 +75,7 @@ func (q *Queries) UpdateGameSettings(ctx context.Context, arg UpdateGameSettings
 		arg.RoundTime,
 		arg.Rounds,
 		arg.ExtraChecks,
+		arg.PublicScoreboardFreezeRounds,
 		arg.Mode,
 		arg.Timezone,
 		arg.StartTime,

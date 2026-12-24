@@ -20,6 +20,7 @@ function initialSnapshotPayload(scoreboard: Scoreboard): InitScoreboardPayload {
     config: {
       round_time: scoreboard.runtime.round_time,
       rounds: scoreboard.config.rounds,
+      public_scoreboard_freeze_rounds: scoreboard.config.public_scoreboard_freeze_rounds,
     },
     snapshotGeneration: scoreboard.runtime.generation,
   };

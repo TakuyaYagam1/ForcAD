@@ -441,6 +441,7 @@ schemas:
     - volga_attacks_mode
     - round_time
     - extra_checks
+    - public_scoreboard_freeze_rounds
     - mode
     - timezone
     - start_time
@@ -479,6 +480,10 @@ schemas:
         format: int32
         minimum: 0
         maximum: 8
+      public_scoreboard_freeze_rounds:
+        type: integer
+        format: int32
+        minimum: 0
       mode:
         type: string
         enum:

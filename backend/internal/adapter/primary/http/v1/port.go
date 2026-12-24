@@ -34,6 +34,8 @@ type GameService interface {
 	Standings(ctx context.Context) ([]usecase.Standing, error)
 	AttackData(ctx context.Context, service *string) (map[string]map[string][]string, error)
 	ChangeState(ctx context.Context, action string, generation *int64) error
+	FreezePublicBoard(ctx context.Context, generation *int64) error
+	UnfreezePublicBoard(ctx context.Context, generation *int64) error
 	UpdateGameSettings(ctx context.Context, input domain.GameSettingsUpdate) (domain.Lifecycle, error)
 	RoundRollbackPreview(ctx context.Context) (domain.RoundRollbackPreview, error)
 	RollbackRound(ctx context.Context, request domain.RoundRollbackRequest) (domain.RuntimeStatus, error)

@@ -50,6 +50,12 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   const resultsPending = useScoreboardStore((state) => {
     return state.resultsPending
   });
+  const publicBoardFrozen = useScoreboardStore((state) => {
+    return state.publicBoardFrozen
+  });
+  const publicBoardFreezeRounds = useScoreboardStore((state) => {
+    return state.publicScoreboardFreezeRounds
+  });
   const disconnected = Boolean(error) || (!connected && teams !== null);
   const indicatorState = disconnected ? "disconnected" : teams ? phase : "connecting";
   const gameStatus = phase === "finished" && resultsPending ? t("pending") : gameStatusLabel(phase);
@@ -122,6 +128,19 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
             role="status"
           >
             {t("paused")}
+          </div>
+        )}
+        {showPublicNavigation && publicBoardFrozen && (
+          <div
+            className="mx-auto my-3 max-w-screen-xl rounded border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-sm text-sky-100"
+            role="status"
+            data-testid="public-board-frozen"
+          >
+            {publicBoardFreezeRounds > 0
+              ? t("frozenWithRounds", {
+                count: Math.max(0, (roundLimit ?? round) - round + 1),
+              })
+              : t("frozen")}
           </div>
         )}
         {children}

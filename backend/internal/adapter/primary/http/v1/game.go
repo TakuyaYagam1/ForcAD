@@ -25,8 +25,19 @@ func (h *gameHandler) ChangeAdminGameState(ctx context.Context, req api.OptGameA
 		return nil, fmt.Errorf("%s - validate game action: %w", location, err)
 	}
 
-	if err := h.game.ChangeState(ctx, action, generation); err != nil {
-		return nil, fmt.Errorf("%s - change game state: %w", location, err)
+	switch action {
+	case "freeze":
+		if err := h.game.FreezePublicBoard(ctx, generation); err != nil {
+			return nil, fmt.Errorf("%s - freeze public scoreboard: %w", location, err)
+		}
+	case "unfreeze":
+		if err := h.game.UnfreezePublicBoard(ctx, generation); err != nil {
+			return nil, fmt.Errorf("%s - unfreeze public scoreboard: %w", location, err)
+		}
+	default:
+		if err := h.game.ChangeState(ctx, action, generation); err != nil {
+			return nil, fmt.Errorf("%s - change game state: %w", location, err)
+		}
 	}
 
 	runtime, err := h.game.Runtime(ctx)

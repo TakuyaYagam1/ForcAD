@@ -7,17 +7,21 @@ import (
 )
 
 type Session struct {
-	PracticeStart         *time.Time
-	FinalStart            *time.Time
-	ResetPending          bool
-	Generation            int64
-	PausedAt              *time.Time
-	PausedSeconds         float64
-	SchedulePausedSeconds float64
-	RoundStartedAt        *time.Time
-	CurrentRoundTime      *int32
-	SnapshotRound         *int32
-	Snapshot              json.RawMessage
+	PracticeStart             *time.Time
+	FinalStart                *time.Time
+	ResetPending              bool
+	Generation                int64
+	PausedAt                  *time.Time
+	PausedSeconds             float64
+	SchedulePausedSeconds     float64
+	RoundStartedAt            *time.Time
+	CurrentRoundTime          *int32
+	SnapshotRound             *int32
+	Snapshot                  json.RawMessage
+	PublicBoardFrozen         bool
+	PublicBoardManualUnfreeze bool
+	PublicBoardFrozenAt       *time.Time
+	PublicBoardSnapshot       json.RawMessage
 }
 
 type JobAction string

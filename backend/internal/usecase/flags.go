@@ -32,6 +32,10 @@ var (
 	ErrInvalidBatch = errors.New("expected at most 100 strings of at most 32 characters")
 )
 
+type CircleTransferPublisher interface {
+	PublishCircleTransfer(ctx context.Context, transfer domain.FlagTransfer) error
+}
+
 type LifecycleReader interface {
 	Lifecycle(ctx context.Context) (domain.Lifecycle, error)
 }
@@ -396,10 +400,29 @@ func (f *Flags) Run(ctx context.Context) {
 				Generation:    event.Generation,
 			}
 
-			if err := f.publisher.Publish(ctx, string(domain.EventFlagStolen), flagStolenPayload{
-				Data: data,
-			}); err != nil && ctx.Err() == nil {
-				f.logger.Warn("live flag event unavailable", "error", err)
+			life, lifecycleErr := f.lifecycle.Lifecycle(ctx)
+			publicEventAllowed := lifecycleErr == nil && (!life.Session.PublicBoardFrozen || life.Finished())
+
+			if lifecycleErr != nil && ctx.Err() == nil {
+				f.logger.Warn("public flag event lifecycle unavailable", "error", lifecycleErr)
+			}
+
+			if publicEventAllowed {
+				if err := f.publisher.Publish(ctx, string(domain.EventFlagStolen), flagStolenPayload{
+					Data: data,
+				}); err != nil && ctx.Err() == nil {
+					f.logger.Warn("live flag event unavailable", "error", err)
+				}
+			}
+
+			if circle, ok := f.publisher.(CircleTransferPublisher); ok {
+				if err := circle.PublishCircleTransfer(ctx, domain.FlagTransfer{
+					AttackerID: data.AttackerID,
+					VictimID:   data.VictimID,
+					TaskID:     &data.TaskID,
+				}); err != nil && ctx.Err() == nil {
+					f.logger.Warn("circle flag transfer unavailable", "error", err)
+				}
 			}
 		}
 	}

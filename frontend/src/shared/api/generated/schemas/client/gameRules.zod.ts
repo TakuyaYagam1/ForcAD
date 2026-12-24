@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const gameRulesConfigPublicScoreboardFreezeRoundsMin = 0;
+
 export const gameRulesExtraChecksMin = 0;
 
 export const gameRulesServicesItemInitialFpMin = 0;
@@ -37,7 +39,8 @@ export const GameRules = zod.object({
     "timezone": zod.string(),
     "start_time": zod.string(),
     "real_round": zod.int().nullable(),
-    "game_running": zod.boolean().nullable()
+    "game_running": zod.boolean().nullable(),
+    "public_scoreboard_freeze_rounds": zod.int().min(gameRulesConfigPublicScoreboardFreezeRoundsMin)
   }),
   "runtime": zod.object({
     "phase": zod.enum(['waiting', 'running', 'paused', 'finished']),
@@ -53,7 +56,9 @@ export const GameRules = zod.object({
     "paused_seconds": zod.number(),
     "round_time": zod.int(),
     "round_waiting": zod.boolean(),
-    "results_pending": zod.boolean()
+    "results_pending": zod.boolean(),
+    "public_board_frozen": zod.boolean(),
+    "public_board_manual_unfreeze": zod.boolean()
   }),
   "extra_checks": zod.int().min(gameRulesExtraChecksMin),
   "services": zod.array(zod.object({

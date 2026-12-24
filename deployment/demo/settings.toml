@@ -103,6 +103,8 @@ round_time = 60
 # Show the main CHECK result as soon as it completes.
 extra_checks = 0
 rounds = 300
+# Freeze public scoreboard updates for the final N rounds; 0 keeps it live.
+public_scoreboard_freeze_rounds = 0
 start_time = "2027-01-01 12:00:00"
 timezone = "Europe/Moscow"
 default_score = 2500

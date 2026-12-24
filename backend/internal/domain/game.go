@@ -6,19 +6,20 @@ import (
 )
 
 type GameConfig struct {
-	ID               int32     `json:"id"`
-	FlagLifetime     int32     `json:"flag_lifetime"`
-	GameHardness     float64   `json:"game_hardness"`
-	Inflation        bool      `json:"inflation"`
-	VolgaAttacksMode bool      `json:"volga_attacks_mode"`
-	RoundTime        int32     `json:"round_time"`
-	ExtraChecks      int32     `json:"extra_checks"`
-	Rounds           *int32    `json:"rounds"`
-	Mode             string    `json:"mode"`
-	Timezone         string    `json:"timezone"`
-	StartTime        time.Time `json:"start_time"`
-	RealRound        int32     `json:"real_round"`
-	GameRunning      bool      `json:"game_running"`
+	ID                           int32     `json:"id"`
+	FlagLifetime                 int32     `json:"flag_lifetime"`
+	GameHardness                 float64   `json:"game_hardness"`
+	Inflation                    bool      `json:"inflation"`
+	VolgaAttacksMode             bool      `json:"volga_attacks_mode"`
+	RoundTime                    int32     `json:"round_time"`
+	ExtraChecks                  int32     `json:"extra_checks"`
+	Rounds                       *int32    `json:"rounds"`
+	PublicScoreboardFreezeRounds int32     `json:"public_scoreboard_freeze_rounds"`
+	Mode                         string    `json:"mode"`
+	Timezone                     string    `json:"timezone"`
+	StartTime                    time.Time `json:"start_time"`
+	RealRound                    int32     `json:"real_round"`
+	GameRunning                  bool      `json:"game_running"`
 }
 
 const (
@@ -177,20 +178,22 @@ type GameState struct {
 }
 
 type RuntimeStatus struct {
-	Phase            string    `json:"phase"`
-	Practice         bool      `json:"practice"`
-	ResetPending     bool      `json:"reset_pending"`
-	Generation       int64     `json:"generation"`
-	ScheduledStart   time.Time `json:"scheduled_start"`
-	CanStart         bool      `json:"can_start"`
-	CanStartPractice bool      `json:"can_start_practice"`
-	Round            int32     `json:"round"`
-	RoundStart       *int64    `json:"round_start"`
-	PausedAt         *float64  `json:"paused_at"`
-	PausedSeconds    float64   `json:"paused_seconds"`
-	RoundTime        int32     `json:"round_time"`
-	RoundWaiting     bool      `json:"round_waiting"`
-	ResultsPending   bool      `json:"results_pending"`
+	Phase                     string    `json:"phase"`
+	Practice                  bool      `json:"practice"`
+	ResetPending              bool      `json:"reset_pending"`
+	Generation                int64     `json:"generation"`
+	ScheduledStart            time.Time `json:"scheduled_start"`
+	CanStart                  bool      `json:"can_start"`
+	CanStartPractice          bool      `json:"can_start_practice"`
+	Round                     int32     `json:"round"`
+	RoundStart                *int64    `json:"round_start"`
+	PausedAt                  *float64  `json:"paused_at"`
+	PausedSeconds             float64   `json:"paused_seconds"`
+	RoundTime                 int32     `json:"round_time"`
+	RoundWaiting              bool      `json:"round_waiting"`
+	ResultsPending            bool      `json:"results_pending"`
+	PublicBoardFrozen         bool      `json:"public_board_frozen"`
+	PublicBoardManualUnfreeze bool      `json:"public_board_manual_unfreeze"`
 }
 
 type RoundRollbackPreview struct {
@@ -231,6 +234,17 @@ type BoardData struct {
 func (l Lifecycle) Finished() bool {
 	return !l.Config.GameRunning && (l.Config.RealRound > 0 || l.Session.PracticeStart != nil || l.Session.FinalStart != nil)
 }
+func (l Lifecycle) AutoPublicBoardFreeze() bool {
+	if l.Session.PublicBoardFrozen || l.Session.PublicBoardManualUnfreeze ||
+		!l.Config.GameRunning || l.Session.FinalStart == nil ||
+		l.Config.PublicScoreboardFreezeRounds <= 0 || l.Config.Rounds == nil {
+		return false
+	}
+
+	threshold := *l.Config.Rounds - l.Config.PublicScoreboardFreezeRounds + 1
+
+	return l.Config.RealRound > 0 && l.Config.RealRound >= max(1, threshold)
+}
 
 // RoundDuration is the current round's duration, or the configured duration
 // before the first round and for sessions restored from older backups.
@@ -244,15 +258,17 @@ func (l Lifecycle) RoundDuration() int32 {
 
 func (l Lifecycle) Runtime(now time.Time) RuntimeStatus {
 	r := RuntimeStatus{
-		Phase:          "waiting",
-		Practice:       l.Session.PracticeStart != nil,
-		ResetPending:   l.Session.ResetPending,
-		Generation:     l.Session.Generation,
-		ScheduledStart: l.Config.StartTime,
-		Round:          l.Config.RealRound,
-		PausedSeconds:  l.Session.PausedSeconds,
-		RoundTime:      l.RoundDuration(),
-		ResultsPending: l.Finished() && l.Pending,
+		Phase:                     "waiting",
+		Practice:                  l.Session.PracticeStart != nil,
+		ResetPending:              l.Session.ResetPending,
+		Generation:                l.Session.Generation,
+		ScheduledStart:            l.Config.StartTime,
+		Round:                     l.Config.RealRound,
+		PausedSeconds:             l.Session.PausedSeconds,
+		RoundTime:                 l.RoundDuration(),
+		ResultsPending:            l.Finished() && l.Pending,
+		PublicBoardFrozen:         l.Session.PublicBoardFrozen,
+		PublicBoardManualUnfreeze: l.Session.PublicBoardManualUnfreeze,
 	}
 	r.CanStart = l.canStart()
 	r.CanStartPractice = r.CanStart && now.Before(l.Config.StartTime)

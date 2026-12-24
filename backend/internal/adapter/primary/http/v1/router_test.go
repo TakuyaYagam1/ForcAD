@@ -124,6 +124,15 @@ func (g *testGame) ChangeState(_ context.Context, action string, _ *int64) error
 	g.changed = action
 	return nil
 }
+func (g *testGame) FreezePublicBoard(_ context.Context, _ *int64) error {
+	g.changed = "freeze"
+	return nil
+}
+
+func (g *testGame) UnfreezePublicBoard(_ context.Context, _ *int64) error {
+	g.changed = "unfreeze"
+	return nil
+}
 
 func (*testGame) Scoreboard(context.Context) (domain.Scoreboard, error) {
 	return domain.Scoreboard{
@@ -654,6 +663,24 @@ func TestPublicHistoryForwardsServiceCursor(t *testing.T) {
 		*game.publicHistoryThroughRound != 120 {
 		t.Fatalf("history params: team=%s task=%v through=%v",
 			game.publicHistoryTeam, game.publicHistoryTask, game.publicHistoryThroughRound)
+	}
+}
+
+func TestGameActionFreezesPublicBoard(t *testing.T) {
+	g := &testGame{}
+	r := testRouter(t, "api", g, testAuth{}, &testFlags{})
+	headers := map[string]string{
+		"Cookie":       "session=valid",
+		"X-CSRF-Token": strings.Repeat("c", 64),
+	}
+
+	for _, action := range []string{"freeze", "unfreeze"} {
+		g.changed = ""
+		w := performRequest(r, "POST", "/api/v1/admin/game/"+action+"/", `{"generation":1}`, headers)
+
+		if w.Code != 200 || g.changed != action {
+			t.Fatalf("%s action: status=%d changed=%q body=%s", action, w.Code, g.changed, w.Body.String())
+		}
 	}
 }
 

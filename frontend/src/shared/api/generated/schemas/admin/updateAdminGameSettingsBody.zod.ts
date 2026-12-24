@@ -16,6 +16,8 @@ export const updateAdminGameSettingsBodySettingsVersionMax = 128;
 export const updateAdminGameSettingsBodyExtraChecksMin = 0;
 export const updateAdminGameSettingsBodyExtraChecksMax = 8;
 
+export const updateAdminGameSettingsBodyPublicScoreboardFreezeRoundsMin = 0;
+
 export const updateAdminGameSettingsBodyTimezoneMax = 128;
 
 
@@ -29,6 +31,7 @@ export const UpdateAdminGameSettingsBody = zod.object({
   "volga_attacks_mode": zod.boolean(),
   "round_time": zod.int().min(1),
   "extra_checks": zod.int().min(updateAdminGameSettingsBodyExtraChecksMin).max(updateAdminGameSettingsBodyExtraChecksMax),
+  "public_scoreboard_freeze_rounds": zod.int().min(updateAdminGameSettingsBodyPublicScoreboardFreezeRoundsMin),
   "mode": zod.enum(['classic', 'blitz']),
   "timezone": zod.string().min(1).max(updateAdminGameSettingsBodyTimezoneMax),
   "start_time": zod.iso.datetime({

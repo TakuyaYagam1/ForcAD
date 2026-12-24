@@ -19,7 +19,7 @@ import { GameRoundRollback } from "./GameRoundRollback";
 import { useTranslation } from "react-i18next";
 
 type ConfirmedAction = "start_practice" | "start_final" | "finish";
-type GameAction = ConfirmedAction | "pause" | "resume";
+type GameAction = ConfirmedAction | "pause" | "resume" | "freeze" | "unfreeze";
 
 export function GameControls() {
   const { t } = useTranslation("admin");
@@ -44,6 +44,7 @@ export function GameControls() {
   const generation = useScoreboardStore((state) => {
     return state.generation
   });
+  const publicBoardFrozen = useScoreboardStore((state) => state.publicBoardFrozen);
   const [confirmationGeneration, setConfirmationGeneration] = useState(0);
   const [confirmation, setConfirmation] = useState<ConfirmedAction | null>(null);
   const [error, setError] = useState<unknown | null>(null);
@@ -53,7 +54,7 @@ export function GameControls() {
     mutationFn: async (next: GameAction) => {
       return changeAdminGameState(next, {
         generation:
-          next === "pause" || next === "resume"
+          next === "pause" || next === "resume" || next === "freeze" || next === "unfreeze"
             ? generation
             : confirmationGeneration,
         ...(next === "finish" || next === "start_final"
@@ -133,6 +134,20 @@ export function GameControls() {
           }}>
           {canStart ? <Play /> : <Flag />}
           {canStart ? t("game.startFinal") : finishLabel}
+        </Button>
+        <Button
+          variant={publicBoardFrozen ? "default" : "outline"}
+          aria-pressed={publicBoardFrozen}
+          disabled={disabled || (!playing && !publicBoardFrozen)}
+          onClick={() => {
+            return mutation.mutate(publicBoardFrozen ? "unfreeze" : "freeze")
+          }}
+        >
+          {mutation.isPending
+            && (mutation.variables === "freeze" || mutation.variables === "unfreeze")
+            ? <LoaderCircle className="animate-spin" />
+            : <Flag />}
+          {publicBoardFrozen ? t("game.unfreeze") : t("game.freeze")}
         </Button>
         <GameRoundRollback />
         {canStart && canStartPractice && (

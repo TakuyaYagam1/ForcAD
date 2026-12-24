@@ -112,17 +112,24 @@ func initializeGameConfig(
 		return fmt.Errorf("%s - convert extra check count: %w", location, err)
 	}
 
+	freezeRounds, err := checkedInt32(game.PublicScoreboardFreezeRounds)
+
+	if err != nil {
+		return fmt.Errorf("%s - convert public scoreboard freeze rounds: %w", location, err)
+	}
+
 	err = q.InitializeGame(ctx, sqlc.InitializeGameParams{
-		FlagLifetime:     &flagLifetime,
-		GameHardness:     new(game.GameHardness),
-		Inflation:        new(game.Inflation),
-		VolgaAttacksMode: new(game.VolgaAttacksMode),
-		RoundTime:        &roundTime,
-		Rounds:           rounds,
-		Mode:             new(game.Mode),
-		Timezone:         new(game.Timezone),
-		StartTime:        timestamp(start),
-		ExtraChecks:      extraChecks,
+		FlagLifetime:                 &flagLifetime,
+		GameHardness:                 new(game.GameHardness),
+		Inflation:                    new(game.Inflation),
+		VolgaAttacksMode:             new(game.VolgaAttacksMode),
+		RoundTime:                    &roundTime,
+		Rounds:                       rounds,
+		Mode:                         new(game.Mode),
+		Timezone:                     new(game.Timezone),
+		StartTime:                    timestamp(start),
+		ExtraChecks:                  extraChecks,
+		PublicScoreboardFreezeRounds: freezeRounds,
 	})
 
 	if err != nil {

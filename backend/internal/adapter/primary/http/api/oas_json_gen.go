@@ -1990,6 +1990,10 @@ func (s *AdminGameSettingsUpdate) encodeFields(e *jx.Encoder) {
 		e.Int32(s.ExtraChecks)
 	}
 	{
+		e.FieldStart("public_scoreboard_freeze_rounds")
+		e.Int32(s.PublicScoreboardFreezeRounds)
+	}
+	{
 		e.FieldStart("mode")
 		s.Mode.Encode(e)
 	}
@@ -2003,7 +2007,7 @@ func (s *AdminGameSettingsUpdate) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminGameSettingsUpdate = [12]string{
+var jsonFieldsNameOfAdminGameSettingsUpdate = [13]string{
 	0:  "generation",
 	1:  "settings_version",
 	2:  "rounds",
@@ -2013,9 +2017,10 @@ var jsonFieldsNameOfAdminGameSettingsUpdate = [12]string{
 	6:  "volga_attacks_mode",
 	7:  "round_time",
 	8:  "extra_checks",
-	9:  "mode",
-	10: "timezone",
-	11: "start_time",
+	9:  "public_scoreboard_freeze_rounds",
+	10: "mode",
+	11: "timezone",
+	12: "start_time",
 }
 
 // Decode decodes AdminGameSettingsUpdate from json.
@@ -2133,8 +2138,20 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"extra_checks\"")
 			}
-		case "mode":
+		case "public_scoreboard_freeze_rounds":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.PublicScoreboardFreezeRounds = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public_scoreboard_freeze_rounds\"")
+			}
+		case "mode":
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Mode.Decode(d); err != nil {
 					return err
@@ -2144,7 +2161,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"mode\"")
 			}
 		case "timezone":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Timezone = string(v)
@@ -2156,7 +2173,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"timezone\"")
 			}
 		case "start_time":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.StartTime = v
@@ -2178,7 +2195,7 @@ func (s *AdminGameSettingsUpdate) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8342,9 +8359,13 @@ func (s *GameConfig) encodeFields(e *jx.Encoder) {
 		e.FieldStart("game_running")
 		s.GameRunning.Encode(e)
 	}
+	{
+		e.FieldStart("public_scoreboard_freeze_rounds")
+		e.Int32(s.PublicScoreboardFreezeRounds)
+	}
 }
 
-var jsonFieldsNameOfGameConfig = [12]string{
+var jsonFieldsNameOfGameConfig = [13]string{
 	0:  "id",
 	1:  "flag_lifetime",
 	2:  "game_hardness",
@@ -8357,6 +8378,7 @@ var jsonFieldsNameOfGameConfig = [12]string{
 	9:  "start_time",
 	10: "real_round",
 	11: "game_running",
+	12: "public_scoreboard_freeze_rounds",
 }
 
 // Decode decodes GameConfig from json.
@@ -8506,6 +8528,18 @@ func (s *GameConfig) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"game_running\"")
 			}
+		case "public_scoreboard_freeze_rounds":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int32()
+				s.PublicScoreboardFreezeRounds = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public_scoreboard_freeze_rounds\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -8517,7 +8551,7 @@ func (s *GameConfig) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -9238,9 +9272,17 @@ func (s *GameRuntimeStatus) encodeFields(e *jx.Encoder) {
 		e.FieldStart("results_pending")
 		e.Bool(s.ResultsPending)
 	}
+	{
+		e.FieldStart("public_board_frozen")
+		e.Bool(s.PublicBoardFrozen)
+	}
+	{
+		e.FieldStart("public_board_manual_unfreeze")
+		e.Bool(s.PublicBoardManualUnfreeze)
+	}
 }
 
-var jsonFieldsNameOfGameRuntimeStatus = [14]string{
+var jsonFieldsNameOfGameRuntimeStatus = [16]string{
 	0:  "phase",
 	1:  "practice",
 	2:  "reset_pending",
@@ -9255,6 +9297,8 @@ var jsonFieldsNameOfGameRuntimeStatus = [14]string{
 	11: "round_time",
 	12: "round_waiting",
 	13: "results_pending",
+	14: "public_board_frozen",
+	15: "public_board_manual_unfreeze",
 }
 
 // Decode decodes GameRuntimeStatus from json.
@@ -9428,6 +9472,30 @@ func (s *GameRuntimeStatus) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"results_pending\"")
 			}
+		case "public_board_frozen":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.PublicBoardFrozen = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public_board_frozen\"")
+			}
+		case "public_board_manual_unfreeze":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Bool()
+				s.PublicBoardManualUnfreeze = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public_board_manual_unfreeze\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -9439,7 +9507,7 @@ func (s *GameRuntimeStatus) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

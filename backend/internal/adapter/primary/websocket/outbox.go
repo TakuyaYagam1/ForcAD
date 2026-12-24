@@ -45,7 +45,11 @@ func notificationEvent(data []byte) bool {
 		Type string `json:"type"`
 	}
 
-	return json.Unmarshal(data, &event) == nil && event.Type == "flag_stolen"
+	if json.Unmarshal(data, &event) != nil {
+		return false
+	}
+
+	return event.Type == "flag_stolen" || event.Type == "circle_flag_transfer"
 }
 
 func (q *eventOutbox) position(offset int) int {

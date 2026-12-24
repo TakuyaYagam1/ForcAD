@@ -23,6 +23,13 @@ type GameRepository interface {
 		generation *int64,
 		at time.Time,
 	) error
+	SetPublicBoardFreeze(
+		ctx context.Context,
+		snapshot []byte,
+		frozen, manualUnfreeze bool,
+		generation *int64,
+		at time.Time,
+	) error
 }
 
 type GameMaintenanceRepository interface {

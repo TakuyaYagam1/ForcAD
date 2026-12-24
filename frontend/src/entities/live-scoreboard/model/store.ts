@@ -7,6 +7,8 @@ import {
   notificationToLiveEvent,
   publicEventToLiveEvent,
   resolveEventNames,
+  type CircleFlagTransfer,
+  type CircleFlagTransferPayload,
   type LiveEvent,
   type PublicEventRecord,
 } from "./events";
@@ -15,10 +17,12 @@ export type { LiveEvent } from "./events";
 
 interface LiveScoreboardState {
   events: LiveEvent[];
+  circleTransfers: CircleFlagTransfer[];
   error: "connectionLost" | null;
 
   hydrateEvents: (feed: PublicEventRecord[], replace?: boolean) => void;
   pushNotification: (payload: FlagNotificationOutput) => void;
+  pushCircleTransfer: (payload: CircleFlagTransferPayload) => void;
   setError: (error: "connectionLost" | null) => void;
   clear: () => void;
 }
@@ -27,6 +31,7 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
   devtools((set) => {
     return {
       events: [],
+      circleTransfers: [],
       error: null,
 
       setError: (error) => {
@@ -37,7 +42,8 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
       clear: () => {
         return set({
           events: [],
-          error: null
+          circleTransfers: [],
+          error: null,
         })
       },
 
@@ -72,6 +78,23 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
             error: null,
           }
         });
+      },
+
+      pushCircleTransfer: (payload) => {
+        const now = Date.now();
+        const transfer: CircleFlagTransfer = {
+          id: `${now}:${payload.attacker_id}:${payload.victim_id}:${payload.task_id ?? ""}`,
+          ts: now,
+          kind: "circle_flag_transfer",
+          attackerId: payload.attacker_id,
+          victimId: payload.victim_id,
+          ...(payload.task_id ? {
+            taskId: payload.task_id
+          } : {}),
+        };
+        return set((state) => ({
+          circleTransfers: [...state.circleTransfers.slice(-99), transfer],
+        }));
       },
     }
   }),

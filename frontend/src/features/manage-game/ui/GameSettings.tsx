@@ -37,6 +37,7 @@ import { GameBackup } from "./GameBackup";
 type GameMode = "classic" | "blitz";
 type FieldName =
   | "rounds"
+  | "publicScoreboardFreezeRounds"
   | "flagLifetime"
   | "gameHardness"
   | "roundTime"
@@ -46,7 +47,9 @@ type FieldName =
   | "startTime";
 type ValidationIssue =
   | "positiveInteger"
+  | "nonNegativeInteger"
   | "hardness"
+  | "freezeRoundsLimit"
   | "extraChecks"
   | "roundLimit"
   | "required"
@@ -56,6 +59,7 @@ type ValidationIssue =
 
 type SettingsForm = {
   rounds: string;
+  publicScoreboardFreezeRounds: string;
   flagLifetime: string;
   gameHardness: string;
   inflation: boolean;
@@ -85,6 +89,7 @@ const MIN_VALID_HARDNESS = 1 + Number.EPSILON;
 const selectClassName = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 const formKeys = Object.freeze([
   "rounds",
+  "publicScoreboardFreezeRounds",
   "flagLifetime",
   "gameHardness",
   "inflation",
@@ -148,6 +153,7 @@ function isoToLocalInput(value: string): string {
 function settingsToForm(settings: AdminGameSettings): SettingsForm {
   return {
     rounds: settings.config.rounds === null ? "" : String(settings.config.rounds),
+    publicScoreboardFreezeRounds: String(settings.config.public_scoreboard_freeze_rounds),
     flagLifetime: String(settings.config.flag_lifetime),
     gameHardness: String(settings.config.game_hardness),
     inflation: settings.config.inflation,
@@ -186,7 +192,10 @@ function buildUpdate(
   const errors: Partial<Record<FieldName, ValidationIssue>> = {};
 
   if (!canEditAll && formKeys.some((key) => {
-    return key !== "rounds" && key !== "roundTime" && form[key] !== initial[key]
+    return key !== "rounds"
+      && key !== "roundTime"
+      && key !== "publicScoreboardFreezeRounds"
+      && form[key] !== initial[key]
   })) {
     return {
       errors,
@@ -194,7 +203,11 @@ function buildUpdate(
     };
   }
 
-  if (!canEditRoundSettings && (form.rounds !== initial.rounds || form.roundTime !== initial.roundTime)) {
+  if (!canEditRoundSettings && (
+    form.rounds !== initial.rounds
+    || form.roundTime !== initial.roundTime
+    || form.publicScoreboardFreezeRounds !== initial.publicScoreboardFreezeRounds
+  )) {
     return {
       errors,
       formError: "roundSettingsLocked",
@@ -203,6 +216,7 @@ function buildUpdate(
 
   let rounds = settings.config.rounds;
   let roundTime = settings.config.round_time;
+  let publicScoreboardFreezeRounds = settings.config.public_scoreboard_freeze_rounds;
   if (canEditRoundSettings) {
     if (form.rounds.trim() === "") {
       rounds = null;
@@ -215,6 +229,15 @@ function buildUpdate(
       } else {
         rounds = value;
       }
+    }
+
+    const parsedFreezeRounds = parseInteger(form.publicScoreboardFreezeRounds, 0);
+    if (parsedFreezeRounds === null) {
+      errors.publicScoreboardFreezeRounds = "nonNegativeInteger";
+    } else if (rounds !== null && parsedFreezeRounds >= rounds) {
+      errors.publicScoreboardFreezeRounds = "freezeRoundsLimit";
+    } else {
+      publicScoreboardFreezeRounds = parsedFreezeRounds;
     }
 
     const parsedRoundTime = parseInteger(form.roundTime, 1);
@@ -300,6 +323,12 @@ function buildUpdate(
     errors.roundTime = "positiveInteger";
   }
 
+  if (!Number.isInteger(publicScoreboardFreezeRounds) || publicScoreboardFreezeRounds < 0) {
+    errors.publicScoreboardFreezeRounds = "nonNegativeInteger";
+  } else if (rounds !== null && publicScoreboardFreezeRounds >= rounds) {
+    errors.publicScoreboardFreezeRounds = "freezeRoundsLimit";
+  }
+
   if (!Number.isInteger(extraChecks) || extraChecks < 0 || extraChecks > EXTRA_CHECKS_MAX) {
     errors.extraChecks = "extraChecks";
   }
@@ -335,6 +364,7 @@ function buildUpdate(
     volga_attacks_mode: volgaAttacksMode,
     round_time: roundTime,
     extra_checks: extraChecks,
+    public_scoreboard_freeze_rounds: publicScoreboardFreezeRounds,
     mode,
     timezone,
     start_time: startTime,
@@ -347,6 +377,7 @@ function buildUpdate(
     || body.volga_attacks_mode !== settings.config.volga_attacks_mode
     || body.round_time !== settings.config.round_time
     || body.extra_checks !== settings.extra_checks
+    || body.public_scoreboard_freeze_rounds !== settings.config.public_scoreboard_freeze_rounds
     || body.mode !== settings.config.mode
     || body.timezone !== settings.config.timezone
     || body.start_time !== baselineStartTime;
@@ -651,6 +682,28 @@ export function GameSettings() {
                     data-testid="game-settings-rounds"
                     onChange={(event) => {
                       return updateForm("rounds", event.target.value)
+                    }}
+                  />
+                </Field>
+                <Field
+                  id={fieldId("publicScoreboardFreezeRounds")}
+                  label={t("gameSettings.publicScoreboardFreezeRounds.label")}
+                  help={t("gameSettings.publicScoreboardFreezeRounds.help")}
+                  error={validationMessage("publicScoreboardFreezeRounds")}
+                >
+                  <Input
+                    id={fieldId("publicScoreboardFreezeRounds")}
+                    type="number"
+                    min={0}
+                    max={INT32_MAX}
+                    step={1}
+                    value={form.publicScoreboardFreezeRounds}
+                    disabled={!canEditRoundSettings || mutation.isPending}
+                    aria-describedby={`${fieldId("publicScoreboardFreezeRounds")}-help`}
+                    aria-invalid={fieldErrors.publicScoreboardFreezeRounds ? true : undefined}
+                    data-testid="game-settings-public-scoreboard-freeze-rounds"
+                    onChange={(event) => {
+                      return updateForm("publicScoreboardFreezeRounds", event.target.value)
                     }}
                   />
                 </Field>

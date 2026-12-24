@@ -53,7 +53,7 @@ const DEMO_CAPTURE_DELTA = 185;
 const DEMO_RANK_SCORE_STEP = 1_000;
 const DEMO_FAILED_STATUSES = [102, 103, 104, 110];
 const GAME_ACTION_PATH =
-  /^\/admin\/game\/(start|start_practice|start_final|pause|resume|finish)$/;
+  /^\/admin\/game\/(start|start_practice|start_final|pause|resume|finish|freeze|unfreeze)$/;
 const UUID_PATH = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const UUID_PATTERN = new RegExp(`^${UUID_PATH}$`, "i");
 const ADMIN_ENTITY_PATH = new RegExp(`^/admin/(teams|tasks)(?:/(${UUID_PATH}))?$`, "i");
@@ -70,6 +70,7 @@ const initialDemoGameSettings = (): Omit<AdminGameSettingsUpdate, "generation" |
     volga_attacks_mode: false,
     round_time: DEMO_ROUND_TIME,
     extra_checks: 0,
+    public_scoreboard_freeze_rounds: 0,
     mode: "classic",
     timezone: "UTC",
   }
@@ -104,6 +105,8 @@ let demoSettingsRevision = 0;
 let scheduledStart = new Date(Date.now() - ONE_HOUR_MS).toISOString();
 let pausedAt: number | null = null;
 let pausedSeconds = 0;
+let publicBoardFrozen = false;
+let publicBoardManualUnfreeze = false;
 let demoCsrfToken = "";
 let demoGameSettings = initialDemoGameSettings();
 
@@ -123,6 +126,8 @@ function getRuntime(): GameRuntimeStatus {
     round_start: phase === "waiting" ? null : currentRoundStart,
     round_waiting: false,
     results_pending: false,
+    public_board_frozen: publicBoardFrozen,
+    public_board_manual_unfreeze: publicBoardManualUnfreeze,
   };
 }
 
@@ -135,6 +140,7 @@ function getDemoConfig() {
     volga_attacks_mode: demoGameSettings.volga_attacks_mode,
     round_time: demoGameSettings.round_time,
     rounds: demoGameSettings.rounds,
+    public_scoreboard_freeze_rounds: demoGameSettings.public_scoreboard_freeze_rounds,
     mode: demoGameSettings.mode,
     timezone: demoGameSettings.timezone,
     start_time: scheduledStart,
@@ -440,6 +446,8 @@ export function prepareDemoGame() {
   scheduledStart = new Date(Date.now() + ONE_DAY_MS).toISOString();
   pausedAt = null;
   pausedSeconds = 0;
+  publicBoardFrozen = false;
+  publicBoardManualUnfreeze = false;
   round = 0;
   roundStart = 0;
   currentRoundStart = 0;
@@ -1059,6 +1067,7 @@ function handleGameSettingsRequest(
     volga_attacks_mode: next.volga_attacks_mode,
     round_time: next.round_time,
     extra_checks: next.extra_checks,
+    public_scoreboard_freeze_rounds: next.public_scoreboard_freeze_rounds,
     mode: next.mode,
     timezone: next.timezone,
   };
@@ -1207,6 +1216,9 @@ function handleGameActionRequest(
 
     pausedAt = null;
     phase = "running";
+  } else if (gameAction === "freeze" || gameAction === "unfreeze") {
+    publicBoardFrozen = gameAction === "freeze";
+    publicBoardManualUnfreeze = gameAction === "freeze";
   } else {
     pausedAt ??= Date.now() / 1000;
     phase = gameAction === "finish" ? "finished" : "paused";

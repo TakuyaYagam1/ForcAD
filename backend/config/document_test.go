@@ -53,6 +53,37 @@ func TestDocumentDefaultsAndTimezone(t *testing.T) {
 	}
 }
 
+func TestDocumentScoreboardFreezeRounds(t *testing.T) {
+	document, err := DecodeDocument(strings.NewReader(example))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if document.Game.PublicScoreboardFreezeRounds != 0 {
+		t.Fatalf("default freeze rounds = %d, want 0", document.Game.PublicScoreboardFreezeRounds)
+	}
+
+	configured := strings.Replace(example, "  rounds: 300\n", "  rounds: 300\n  public_scoreboard_freeze_rounds: 5\n", 1)
+	document, err = DecodeDocument(strings.NewReader(configured))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if document.Game.PublicScoreboardFreezeRounds != 5 {
+		t.Fatalf("configured freeze rounds = %d, want 5", document.Game.PublicScoreboardFreezeRounds)
+	}
+
+	for _, value := range []string{"-1", "1.5", "true", "'5'", "300"} {
+		source := strings.Replace(example, "  rounds: 300\n", "  rounds: 300\n  public_scoreboard_freeze_rounds: "+value+"\n", 1)
+
+		if _, err := DecodeDocument(strings.NewReader(source)); err == nil {
+			t.Fatalf("accepted invalid freeze rounds %s", value)
+		}
+	}
+}
+
 func TestDocumentCanEnableInflationExplicitly(t *testing.T) {
 	configured := strings.Replace(example, "  timezone: Europe/Moscow\n", "  timezone: Europe/Moscow\n  inflation: true\n", 1)
 	document, err := DecodeDocument(strings.NewReader(configured))

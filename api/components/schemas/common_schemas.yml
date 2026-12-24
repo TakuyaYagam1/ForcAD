@@ -40,6 +40,7 @@ schemas:
     - start_time
     - real_round
     - game_running
+    - public_scoreboard_freeze_rounds
     properties:
       id:
         type: integer
@@ -76,6 +77,10 @@ schemas:
         type:
         - boolean
         - 'null'
+      public_scoreboard_freeze_rounds:
+        type: integer
+        format: int32
+        minimum: 0
   GameRuntimeStatus:
     type: object
     additionalProperties: false
@@ -94,6 +99,8 @@ schemas:
     - round_time
     - round_waiting
     - results_pending
+    - public_board_frozen
+    - public_board_manual_unfreeze
     properties:
       phase:
         type: string
@@ -134,4 +141,8 @@ schemas:
       round_waiting:
         type: boolean
       results_pending:
+        type: boolean
+      public_board_frozen:
+        type: boolean
+      public_board_manual_unfreeze:
         type: boolean

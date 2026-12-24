@@ -18,6 +18,7 @@ rejects aliases, extra documents, invalid scalar types and out-of-range values.
 | `round_time` | Required round duration in seconds. |
 | `extra_checks` | Experimental extra CHECKs per team/task/round, `0..8`. Default: `0`; positive values require `classic`. |
 | `rounds` | Positive round limit, or `null`/omitted for no limit. |
+| `public_scoreboard_freeze_rounds` | Freeze public scoreboard updates for the final N rounds; `0` keeps the public board live. Must be less than `rounds` when a limit is configured. |
 | `flag_lifetime` | Required flag lifetime in rounds. |
 | `default_score` | Default task score. Default: `2500`. |
 | `game_hardness` | Finite scoring value greater than 1. Default: `10`. |

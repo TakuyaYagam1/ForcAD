@@ -14,6 +14,7 @@ interface SocketEventMap {
   update_scoreboard: EventData<"update_scoreboard">;
   live_scoreboard: EventData<"live_scoreboard">;
   flag_stolen: EventData<"flag_stolen">;
+  circle_flag_transfer: EventData<"circle_flag_transfer">;
   admin_message: EventData<"admin_message">;
 }
 

@@ -23,8 +23,8 @@ type table struct {
 
 // The order ensures referenced rows exist before COPY checks foreign keys.
 var tables = [...]table{
-	{"gameconfig", "game_config", "id, game_running, real_round, flag_lifetime, game_hardness, inflation, volga_attacks_mode, round_time, rounds, mode, timezone, start_time, extra_checks"},
-	{"gamesession", "game_session", "id, practice_start, final_start, reset_pending, generation, paused_at, paused_seconds, schedule_paused_seconds, round_started_at, snapshot_round, snapshot, current_round_time"},
+	{"gameconfig", "game_config", "id, game_running, real_round, flag_lifetime, game_hardness, inflation, volga_attacks_mode, round_time, rounds, mode, timezone, start_time, extra_checks, public_scoreboard_freeze_rounds"},
+	{"gamesession", "game_session", "id, practice_start, final_start, reset_pending, generation, paused_at, paused_seconds, schedule_paused_seconds, round_started_at, snapshot_round, snapshot, current_round_time, public_board_frozen, public_board_manual_unfreeze, public_board_frozen_at, public_board_snapshot"},
 	{"teams", "teams", "id, name, ip, token, highlighted, active, logo_path, kind"},
 	{"tasks", "tasks", "id, name, checker, env_path, gets, puts, places, checker_timeout, checker_type, get_period, default_score, active"},
 	{"flags", "flags", "id, flag, team_id, task_id, round, public_flag_data, private_flag_data, vuln_number, flag_epoch"},

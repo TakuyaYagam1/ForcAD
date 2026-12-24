@@ -153,7 +153,9 @@ FOR SHARE OF session;
 -- name: GetSession :one
 SELECT id, practice_start, final_start, reset_pending, generation,
        paused_at, paused_seconds, schedule_paused_seconds,
-       round_started_at, snapshot_round, snapshot, current_round_time
+       round_started_at, snapshot_round, snapshot, current_round_time,
+       public_board_frozen, public_board_manual_unfreeze, public_board_frozen_at,
+       public_board_snapshot
 FROM GameSession
 WHERE id = 1;
 

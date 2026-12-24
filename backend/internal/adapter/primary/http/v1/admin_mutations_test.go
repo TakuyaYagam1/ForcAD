@@ -165,7 +165,7 @@ func TestAdminGameSettingsRouteAndCSRF(t *testing.T) {
 		t.Fatalf("admin settings: %d %s", got.Code, got.Body.String())
 	}
 
-	body := `{"generation":0,"settings_version":"settings-v1","rounds":360,"flag_lifetime":5,"game_hardness":10,"inflation":true,"volga_attacks_mode":false,"round_time":60,"extra_checks":0,"mode":"classic","timezone":"UTC","start_time":"2027-01-01T12:00:00Z"}`
+	body := `{"generation":0,"settings_version":"settings-v1","rounds":360,"flag_lifetime":5,"game_hardness":10,"inflation":true,"volga_attacks_mode":false,"round_time":60,"extra_checks":0,"public_scoreboard_freeze_rounds":0,"mode":"classic","timezone":"UTC","start_time":"2027-01-01T12:00:00Z"}`
 
 	for _, tc := range []struct {
 		name    string

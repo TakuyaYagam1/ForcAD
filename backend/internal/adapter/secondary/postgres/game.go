@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/TakuyaYagam1/ForcAD/internal/adapter/secondary/postgres/sqlc"
@@ -45,32 +46,37 @@ func readLifecycle(ctx context.Context, q *sqlc.Queries, withSnapshot bool) (dom
 
 	return domain.Lifecycle{
 		Config: domain.GameConfig{
-			ID:               row.ID,
-			GameRunning:      row.GameRunning,
-			RealRound:        row.RealRound,
-			FlagLifetime:     row.FlagLifetime,
-			GameHardness:     row.GameHardness,
-			Inflation:        row.Inflation,
-			VolgaAttacksMode: row.VolgaAttacksMode,
-			RoundTime:        row.RoundTime,
-			ExtraChecks:      row.ExtraChecks,
-			Rounds:           row.Rounds,
-			Mode:             row.Mode,
-			Timezone:         row.Timezone,
-			StartTime:        row.StartTime.Time,
+			ID:                           row.ID,
+			GameRunning:                  row.GameRunning,
+			RealRound:                    row.RealRound,
+			FlagLifetime:                 row.FlagLifetime,
+			GameHardness:                 row.GameHardness,
+			Inflation:                    row.Inflation,
+			VolgaAttacksMode:             row.VolgaAttacksMode,
+			RoundTime:                    row.RoundTime,
+			ExtraChecks:                  row.ExtraChecks,
+			Rounds:                       row.Rounds,
+			PublicScoreboardFreezeRounds: row.PublicScoreboardFreezeRounds,
+			Mode:                         row.Mode,
+			Timezone:                     row.Timezone,
+			StartTime:                    row.StartTime.Time,
 		},
 		Session: domain.Session{
-			PracticeStart:         nullableTime(row.PracticeStart),
-			FinalStart:            nullableTime(row.FinalStart),
-			ResetPending:          row.ResetPending,
-			Generation:            row.Generation,
-			PausedAt:              nullableTime(row.PausedAt),
-			PausedSeconds:         row.PausedSeconds,
-			SchedulePausedSeconds: row.SchedulePausedSeconds,
-			RoundStartedAt:        nullableTime(row.RoundStartedAt),
-			CurrentRoundTime:      row.CurrentRoundTime,
-			SnapshotRound:         row.SnapshotRound,
-			Snapshot:              row.Snapshot,
+			PracticeStart:             nullableTime(row.PracticeStart),
+			FinalStart:                nullableTime(row.FinalStart),
+			ResetPending:              row.ResetPending,
+			Generation:                row.Generation,
+			PausedAt:                  nullableTime(row.PausedAt),
+			PausedSeconds:             row.PausedSeconds,
+			SchedulePausedSeconds:     row.SchedulePausedSeconds,
+			RoundStartedAt:            nullableTime(row.RoundStartedAt),
+			CurrentRoundTime:          row.CurrentRoundTime,
+			SnapshotRound:             row.SnapshotRound,
+			Snapshot:                  row.Snapshot,
+			PublicBoardFrozen:         row.PublicBoardFrozen,
+			PublicBoardManualUnfreeze: row.PublicBoardManualUnfreeze,
+			PublicBoardFrozenAt:       nullableTime(row.PublicBoardFrozenAt),
+			PublicBoardSnapshot:       row.PublicBoardSnapshot,
 		},
 		Pending: row.Pending,
 	}, nil
@@ -663,6 +669,68 @@ func (g *GameStore) DeactivateTask(ctx context.Context, id uuid.UUID) error {
 
 	if err != nil {
 		return fmt.Errorf("%s - commit task deactivation: %w", location, err)
+	}
+
+	return nil
+}
+
+func (g *GameStore) SetPublicBoardFreeze(
+	ctx context.Context,
+	snapshot []byte,
+	frozen, manualUnfreeze bool,
+	generation *int64,
+	at time.Time,
+) error {
+	const location = "postgres.GameStore.SetPublicBoardFreeze"
+
+	err := g.transaction(ctx, func(q *sqlc.Queries) error {
+		if _, err := q.LockSessionForUpdate(ctx); err != nil {
+			return fmt.Errorf("%s - lock session: %w", location, err)
+		}
+
+		life, err := readLifecycle(ctx, q, false)
+
+		if err != nil {
+			return fmt.Errorf("%s - read lifecycle: %w", location, err)
+		}
+
+		if generation != nil && *generation != life.Session.Generation {
+			return fmt.Errorf("%s - validate session generation: %w", location, &domain.StateError{
+				Message: "Game session has changed",
+			})
+		}
+
+		if frozen && manualUnfreeze && life.Session.PublicBoardManualUnfreeze {
+			return nil
+		}
+
+		if !frozen {
+			if _, err := q.SetPublicBoardFreeze(ctx, sqlc.SetPublicBoardFreezeParams{
+				Frozen:         false,
+				ManualUnfreeze: true,
+				FrozenAt:       pgtype.Timestamptz{},
+				Snapshot:       nil,
+			}); err != nil {
+				return fmt.Errorf("%s - persist public scoreboard unfreeze: %w", location, err)
+			}
+
+			return nil
+		}
+
+		if _, err := q.SetPublicBoardFreeze(ctx, sqlc.SetPublicBoardFreezeParams{
+			Frozen:         frozen,
+			ManualUnfreeze: manualUnfreeze,
+			FrozenAt:       timestamp(at),
+			Snapshot:       snapshot,
+		}); err != nil {
+			return fmt.Errorf("%s - persist public scoreboard state: %w", location, err)
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("%s - commit public scoreboard state: %w", location, err)
 	}
 
 	return nil

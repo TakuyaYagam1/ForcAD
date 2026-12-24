@@ -43,16 +43,17 @@ func (g *GameStore) UpdateGameSettings(ctx context.Context, input domain.GameSet
 		}
 
 		rows, err := q.UpdateGameSettings(ctx, sqlc.UpdateGameSettingsParams{
-			FlagLifetime:     input.FlagLifetime,
-			GameHardness:     input.GameHardness,
-			Inflation:        input.Inflation,
-			VolgaAttacksMode: input.VolgaAttacksMode,
-			RoundTime:        input.RoundTime,
-			Rounds:           input.Rounds,
-			ExtraChecks:      input.ExtraChecks,
-			Mode:             input.Mode,
-			Timezone:         input.Timezone,
-			StartTime:        timestamp(input.StartTime),
+			FlagLifetime:                 input.FlagLifetime,
+			GameHardness:                 input.GameHardness,
+			Inflation:                    input.Inflation,
+			VolgaAttacksMode:             input.VolgaAttacksMode,
+			RoundTime:                    input.RoundTime,
+			Rounds:                       input.Rounds,
+			ExtraChecks:                  input.ExtraChecks,
+			PublicScoreboardFreezeRounds: input.PublicScoreboardFreezeRounds,
+			Mode:                         input.Mode,
+			Timezone:                     input.Timezone,
+			StartTime:                    timestamp(input.StartTime),
 		})
 
 		if err != nil {

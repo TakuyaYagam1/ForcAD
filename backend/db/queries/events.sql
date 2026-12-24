@@ -21,15 +21,23 @@ WITH recent_flags AS (
     JOIN Flags AS flag ON flag.id = stolen.flag_id
     JOIN Teams AS attacker ON attacker.id = stolen.attacker_id
     JOIN Teams AS victim ON victim.id = flag.team_id
+    JOIN GameSession AS session ON session.id = 1
+    JOIN GameConfig AS game ON game.id = 1
     WHERE stolen.submit_time IS NOT NULL
       AND attacker.kind <> 'npc'
       AND victim.kind <> 'npc'
+      AND (NOT game.game_running OR NOT session.public_board_frozen OR session.public_board_frozen_at IS NULL
+           OR stolen.submit_time <= session.public_board_frozen_at)
     ORDER BY stolen.submit_time DESC, stolen.flag_id DESC, stolen.attacker_id DESC
     LIMIT sqlc.arg(page_size)::INTEGER
 ), recent_announcements AS (
-    SELECT id, title, markdown, author, created_at
-    FROM PublicAnnouncements
-    ORDER BY created_at DESC, id DESC
+    SELECT announcement.id, announcement.title, announcement.markdown, announcement.author, announcement.created_at
+    FROM PublicAnnouncements AS announcement
+    JOIN GameSession AS session ON session.id = 1
+    JOIN GameConfig AS game ON game.id = 1
+    WHERE NOT game.game_running OR NOT session.public_board_frozen OR session.public_board_frozen_at IS NULL
+       OR announcement.created_at <= session.public_board_frozen_at
+    ORDER BY announcement.created_at DESC, announcement.id DESC
     LIMIT sqlc.arg(page_size)::INTEGER
 ), events AS (
     SELECT ('flag_stolen:' || stolen.flag_id::TEXT || ':' || stolen.attacker_id::TEXT)::TEXT AS id,
@@ -78,21 +86,29 @@ WITH recent_flags AS (
     JOIN Flags AS flag ON flag.id = stolen.flag_id
     JOIN Teams AS attacker ON attacker.id = stolen.attacker_id
     JOIN Teams AS victim ON victim.id = flag.team_id
+    JOIN GameSession AS session ON session.id = 1
+    JOIN GameConfig AS game ON game.id = 1
     WHERE stolen.submit_time IS NOT NULL
       AND attacker.kind <> 'npc'
       AND victim.kind <> 'npc'
+      AND (NOT game.game_running OR NOT session.public_board_frozen OR session.public_board_frozen_at IS NULL
+           OR stolen.submit_time <= session.public_board_frozen_at)
       AND stolen.submit_time >= sqlc.arg(cursor_time)::TIMESTAMPTZ
       AND (stolen.submit_time, ('flag_stolen:' || stolen.flag_id::TEXT || ':' || stolen.attacker_id::TEXT)) >
           (sqlc.arg(cursor_time)::TIMESTAMPTZ, sqlc.arg(event_id)::TEXT)
     ORDER BY stolen.submit_time, stolen.flag_id, stolen.attacker_id
     LIMIT sqlc.arg(page_size)::INTEGER
 ), recent_announcements AS (
-    SELECT id, title, markdown, author, created_at
-    FROM PublicAnnouncements
-    WHERE created_at >= sqlc.arg(cursor_time)::TIMESTAMPTZ
-      AND (created_at, ('admin_message:' || id::TEXT)) >
+    SELECT announcement.id, announcement.title, announcement.markdown, announcement.author, announcement.created_at
+    FROM PublicAnnouncements AS announcement
+    JOIN GameSession AS session ON session.id = 1
+    JOIN GameConfig AS game ON game.id = 1
+    WHERE (NOT game.game_running OR NOT session.public_board_frozen OR session.public_board_frozen_at IS NULL
+       OR announcement.created_at <= session.public_board_frozen_at)
+      AND announcement.created_at >= sqlc.arg(cursor_time)::TIMESTAMPTZ
+      AND (announcement.created_at, ('admin_message:' || announcement.id::TEXT)) >
           (sqlc.arg(cursor_time)::TIMESTAMPTZ, sqlc.arg(event_id)::TEXT)
-    ORDER BY created_at, id
+    ORDER BY announcement.created_at, announcement.id
     LIMIT sqlc.arg(page_size)::INTEGER
 ), events AS (
     SELECT ('flag_stolen:' || stolen.flag_id::TEXT || ':' || stolen.attacker_id::TEXT)::TEXT AS id,

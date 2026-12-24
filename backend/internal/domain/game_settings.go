@@ -18,6 +18,7 @@ type GameSettingsUpdate struct {
 	VolgaAttacksMode bool
 	RoundTime        int32
 	ExtraChecks      int32
+	PublicScoreboardFreezeRounds int32
 	Mode             string
 	Timezone         string
 	StartTime        time.Time
@@ -46,6 +47,7 @@ func (c GameConfig) SettingsVersion() string {
 	data = appendFingerprintBool(data, c.VolgaAttacksMode)
 	data = binary.AppendVarint(data, int64(c.RoundTime))
 	data = binary.AppendVarint(data, int64(c.ExtraChecks))
+	data = binary.AppendVarint(data, int64(c.PublicScoreboardFreezeRounds))
 	data = appendFingerprintString(data, c.Mode)
 	data = appendFingerprintString(data, c.Timezone)
 	data = binary.AppendVarint(data, c.StartTime.Unix())

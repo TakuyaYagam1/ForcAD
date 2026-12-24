@@ -21,8 +21,8 @@ type CheckerActionEvent struct {
 	TeamID        uuid.UUID          `json:"team_id"`
 	Time          pgtype.Timestamptz `json:"time"`
 	Round         int32              `json:"round"`
-	Service       any                `json:"service"`
-	Team          any                `json:"team"`
+	Service       interface{}        `json:"service"`
+	Team          interface{}        `json:"team"`
 	Action        string             `json:"action"`
 	Stage         string             `json:"stage"`
 	Status        int32              `json:"status"`
@@ -32,13 +32,13 @@ type CheckerActionEvent struct {
 }
 
 type CheckerService struct {
-	ID   uuid.UUID `json:"id"`
-	Name any       `json:"name"`
+	ID   uuid.UUID   `json:"id"`
+	Name interface{} `json:"name"`
 }
 
 type CheckerTeam struct {
-	ID   uuid.UUID `json:"id"`
-	Name any       `json:"name"`
+	ID   uuid.UUID   `json:"id"`
+	Name interface{} `json:"name"`
 }
 
 type Checkeractionlog struct {
@@ -105,19 +105,20 @@ type Flag struct {
 }
 
 type Gameconfig struct {
-	ID               int32              `json:"id"`
-	GameRunning      *bool              `json:"game_running"`
-	RealRound        *int32             `json:"real_round"`
-	FlagLifetime     *int32             `json:"flag_lifetime"`
-	GameHardness     *float64           `json:"game_hardness"`
-	Inflation        *bool              `json:"inflation"`
-	VolgaAttacksMode *bool              `json:"volga_attacks_mode"`
-	RoundTime        *int32             `json:"round_time"`
-	Rounds           *int32             `json:"rounds"`
-	Mode             *string            `json:"mode"`
-	Timezone         *string            `json:"timezone"`
-	StartTime        pgtype.Timestamptz `json:"start_time"`
-	ExtraChecks      int32              `json:"extra_checks"`
+	ID                           int32              `json:"id"`
+	GameRunning                  *bool              `json:"game_running"`
+	RealRound                    *int32             `json:"real_round"`
+	FlagLifetime                 *int32             `json:"flag_lifetime"`
+	GameHardness                 *float64           `json:"game_hardness"`
+	Inflation                    *bool              `json:"inflation"`
+	VolgaAttacksMode             *bool              `json:"volga_attacks_mode"`
+	RoundTime                    *int32             `json:"round_time"`
+	Rounds                       *int32             `json:"rounds"`
+	Mode                         *string            `json:"mode"`
+	Timezone                     *string            `json:"timezone"`
+	StartTime                    pgtype.Timestamptz `json:"start_time"`
+	ExtraChecks                  int32              `json:"extra_checks"`
+	PublicScoreboardFreezeRounds int32              `json:"public_scoreboard_freeze_rounds"`
 }
 
 type Gameroundsnapshot struct {
@@ -129,18 +130,22 @@ type Gameroundsnapshot struct {
 }
 
 type Gamesession struct {
-	ID                    int32              `json:"id"`
-	PracticeStart         pgtype.Timestamptz `json:"practice_start"`
-	FinalStart            pgtype.Timestamptz `json:"final_start"`
-	ResetPending          bool               `json:"reset_pending"`
-	Generation            int64              `json:"generation"`
-	PausedAt              pgtype.Timestamptz `json:"paused_at"`
-	PausedSeconds         float64            `json:"paused_seconds"`
-	SchedulePausedSeconds float64            `json:"schedule_paused_seconds"`
-	RoundStartedAt        pgtype.Timestamptz `json:"round_started_at"`
-	SnapshotRound         *int32             `json:"snapshot_round"`
-	Snapshot              []byte             `json:"snapshot"`
-	CurrentRoundTime      *int32             `json:"current_round_time"`
+	ID                        int32              `json:"id"`
+	PracticeStart             pgtype.Timestamptz `json:"practice_start"`
+	FinalStart                pgtype.Timestamptz `json:"final_start"`
+	ResetPending              bool               `json:"reset_pending"`
+	Generation                int64              `json:"generation"`
+	PausedAt                  pgtype.Timestamptz `json:"paused_at"`
+	PausedSeconds             float64            `json:"paused_seconds"`
+	SchedulePausedSeconds     float64            `json:"schedule_paused_seconds"`
+	RoundStartedAt            pgtype.Timestamptz `json:"round_started_at"`
+	SnapshotRound             *int32             `json:"snapshot_round"`
+	Snapshot                  []byte             `json:"snapshot"`
+	CurrentRoundTime          *int32             `json:"current_round_time"`
+	PublicBoardFrozen         bool               `json:"public_board_frozen"`
+	PublicBoardManualUnfreeze bool               `json:"public_board_manual_unfreeze"`
+	PublicBoardFrozenAt       pgtype.Timestamptz `json:"public_board_frozen_at"`
+	PublicBoardSnapshot       []byte             `json:"public_board_snapshot"`
 }
 
 type Publicannouncement struct {

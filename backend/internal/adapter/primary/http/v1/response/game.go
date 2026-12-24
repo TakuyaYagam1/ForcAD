@@ -17,18 +17,19 @@ func GameConfig(c domain.GameConfig) api.GameConfig {
 	}
 
 	return api.GameConfig{
-		ID:               c.ID,
-		FlagLifetime:     c.FlagLifetime,
-		GameHardness:     c.GameHardness,
-		Inflation:        c.Inflation,
-		VolgaAttacksMode: c.VolgaAttacksMode,
-		RoundTime:        c.RoundTime,
-		Rounds:           rounds,
-		Mode:             c.Mode,
-		Timezone:         c.Timezone,
-		StartTime:        c.StartTime.Format(time.RFC3339Nano),
-		RealRound:        api.NewNilInt32(c.RealRound),
-		GameRunning:      api.NewNilBool(c.GameRunning),
+		ID:                           c.ID,
+		FlagLifetime:                 c.FlagLifetime,
+		GameHardness:                 c.GameHardness,
+		Inflation:                    c.Inflation,
+		VolgaAttacksMode:             c.VolgaAttacksMode,
+		RoundTime:                    c.RoundTime,
+		Rounds:                       rounds,
+		PublicScoreboardFreezeRounds: c.PublicScoreboardFreezeRounds,
+		Mode:                         c.Mode,
+		Timezone:                     c.Timezone,
+		StartTime:                    c.StartTime.Format(time.RFC3339Nano),
+		RealRound:                    api.NewNilInt32(c.RealRound),
+		GameRunning:                  api.NewNilBool(c.GameRunning),
 	}
 }
 
@@ -48,19 +49,21 @@ func RuntimeStatus(r domain.RuntimeStatus) *api.GameRuntimeStatus {
 	}
 
 	return &api.GameRuntimeStatus{
-		Phase:            api.GameRuntimeStatusPhase(r.Phase),
-		Practice:         r.Practice,
-		ResetPending:     r.ResetPending,
-		Generation:       r.Generation,
-		ScheduledStart:   r.ScheduledStart.Format(time.RFC3339Nano),
-		CanStart:         r.CanStart,
-		CanStartPractice: r.CanStartPractice,
-		Round:            r.Round,
-		RoundStart:       start,
-		PausedAt:         paused,
-		PausedSeconds:    r.PausedSeconds,
-		RoundTime:        r.RoundTime,
-		RoundWaiting:     r.RoundWaiting,
-		ResultsPending:   r.ResultsPending,
+		Phase:                     api.GameRuntimeStatusPhase(r.Phase),
+		Practice:                  r.Practice,
+		ResetPending:              r.ResetPending,
+		Generation:                r.Generation,
+		ScheduledStart:            r.ScheduledStart.Format(time.RFC3339Nano),
+		CanStart:                  r.CanStart,
+		CanStartPractice:          r.CanStartPractice,
+		Round:                     r.Round,
+		RoundStart:                start,
+		PausedAt:                  paused,
+		PausedSeconds:             r.PausedSeconds,
+		RoundTime:                 r.RoundTime,
+		RoundWaiting:              r.RoundWaiting,
+		ResultsPending:            r.ResultsPending,
+		PublicBoardFrozen:         r.PublicBoardFrozen,
+		PublicBoardManualUnfreeze: r.PublicBoardManualUnfreeze,
 	}
 }

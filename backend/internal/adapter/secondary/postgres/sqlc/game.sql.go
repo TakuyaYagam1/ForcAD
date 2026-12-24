@@ -565,12 +565,15 @@ SELECT game.id, COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
        COALESCE(game.inflation, TRUE)::BOOLEAN AS inflation,
        COALESCE(game.volga_attacks_mode, FALSE)::BOOLEAN AS volga_attacks_mode,
        COALESCE(game.round_time, 60)::INTEGER AS round_time, game.rounds, game.extra_checks,
+       COALESCE(game.public_scoreboard_freeze_rounds, 0)::INTEGER AS public_scoreboard_freeze_rounds,
        COALESCE(game.mode, 'classic')::TEXT AS mode,
        COALESCE(game.timezone, 'UTC')::TEXT AS timezone, game.start_time,
        session.practice_start, session.final_start, session.reset_pending,
        session.generation, session.paused_at, session.paused_seconds,
        session.schedule_paused_seconds, session.round_started_at, session.snapshot_round,
-       session.current_round_time,
+       session.current_round_time, session.public_board_frozen,
+session.public_board_manual_unfreeze, session.public_board_frozen_at,
+session.public_board_snapshot,
        CASE WHEN $1::BOOLEAN THEN session.snapshot
            ELSE NULL::JSONB END AS snapshot,
        EXISTS(SELECT 1 FROM CheckerJobs WHERE finished_at IS NULL)::BOOLEAN AS pending
@@ -580,31 +583,36 @@ WHERE game.id = 1
 `
 
 type ReadGameLifecycleRow struct {
-	ID                    int32              `json:"id"`
-	GameRunning           bool               `json:"game_running"`
-	RealRound             int32              `json:"real_round"`
-	FlagLifetime          int32              `json:"flag_lifetime"`
-	GameHardness          float64            `json:"game_hardness"`
-	Inflation             bool               `json:"inflation"`
-	VolgaAttacksMode      bool               `json:"volga_attacks_mode"`
-	RoundTime             int32              `json:"round_time"`
-	Rounds                *int32             `json:"rounds"`
-	ExtraChecks           int32              `json:"extra_checks"`
-	Mode                  string             `json:"mode"`
-	Timezone              string             `json:"timezone"`
-	StartTime             pgtype.Timestamptz `json:"start_time"`
-	PracticeStart         pgtype.Timestamptz `json:"practice_start"`
-	FinalStart            pgtype.Timestamptz `json:"final_start"`
-	ResetPending          bool               `json:"reset_pending"`
-	Generation            int64              `json:"generation"`
-	PausedAt              pgtype.Timestamptz `json:"paused_at"`
-	PausedSeconds         float64            `json:"paused_seconds"`
-	SchedulePausedSeconds float64            `json:"schedule_paused_seconds"`
-	RoundStartedAt        pgtype.Timestamptz `json:"round_started_at"`
-	SnapshotRound         *int32             `json:"snapshot_round"`
-	CurrentRoundTime      *int32             `json:"current_round_time"`
-	Snapshot              []byte             `json:"snapshot"`
-	Pending               bool               `json:"pending"`
+	ID                           int32              `json:"id"`
+	GameRunning                  bool               `json:"game_running"`
+	RealRound                    int32              `json:"real_round"`
+	FlagLifetime                 int32              `json:"flag_lifetime"`
+	GameHardness                 float64            `json:"game_hardness"`
+	Inflation                    bool               `json:"inflation"`
+	VolgaAttacksMode             bool               `json:"volga_attacks_mode"`
+	RoundTime                    int32              `json:"round_time"`
+	Rounds                       *int32             `json:"rounds"`
+	ExtraChecks                  int32              `json:"extra_checks"`
+	PublicScoreboardFreezeRounds int32              `json:"public_scoreboard_freeze_rounds"`
+	Mode                         string             `json:"mode"`
+	Timezone                     string             `json:"timezone"`
+	StartTime                    pgtype.Timestamptz `json:"start_time"`
+	PracticeStart                pgtype.Timestamptz `json:"practice_start"`
+	FinalStart                   pgtype.Timestamptz `json:"final_start"`
+	ResetPending                 bool               `json:"reset_pending"`
+	Generation                   int64              `json:"generation"`
+	PausedAt                     pgtype.Timestamptz `json:"paused_at"`
+	PausedSeconds                float64            `json:"paused_seconds"`
+	SchedulePausedSeconds        float64            `json:"schedule_paused_seconds"`
+	RoundStartedAt               pgtype.Timestamptz `json:"round_started_at"`
+	SnapshotRound                *int32             `json:"snapshot_round"`
+	CurrentRoundTime             *int32             `json:"current_round_time"`
+	PublicBoardFrozen            bool               `json:"public_board_frozen"`
+	PublicBoardManualUnfreeze    bool               `json:"public_board_manual_unfreeze"`
+	PublicBoardFrozenAt          pgtype.Timestamptz `json:"public_board_frozen_at"`
+	PublicBoardSnapshot          []byte             `json:"public_board_snapshot"`
+	Snapshot                     []byte             `json:"snapshot"`
+	Pending                      bool               `json:"pending"`
 }
 
 func (q *Queries) ReadGameLifecycle(ctx context.Context, withSnapshot bool) (ReadGameLifecycleRow, error) {
@@ -621,6 +629,7 @@ func (q *Queries) ReadGameLifecycle(ctx context.Context, withSnapshot bool) (Rea
 		&i.RoundTime,
 		&i.Rounds,
 		&i.ExtraChecks,
+		&i.PublicScoreboardFreezeRounds,
 		&i.Mode,
 		&i.Timezone,
 		&i.StartTime,
@@ -634,6 +643,10 @@ func (q *Queries) ReadGameLifecycle(ctx context.Context, withSnapshot bool) (Rea
 		&i.RoundStartedAt,
 		&i.SnapshotRound,
 		&i.CurrentRoundTime,
+		&i.PublicBoardFrozen,
+		&i.PublicBoardManualUnfreeze,
+		&i.PublicBoardFrozenAt,
+		&i.PublicBoardSnapshot,
 		&i.Snapshot,
 		&i.Pending,
 	)
@@ -644,7 +657,7 @@ const readLiveScoreboard = `-- name: ReadLiveScoreboard :many
 WITH lifecycle AS (
     SELECT COALESCE(game.game_running, FALSE)::BOOLEAN AS game_running,
            COALESCE(game.real_round, 0)::INTEGER AS round,
-           session.reset_pending, session.generation
+           session.reset_pending, session.generation, session.public_board_frozen
     FROM GameConfig AS game
     JOIN GameSession AS session ON session.id = game.id
     WHERE game.id = 1
@@ -657,7 +670,7 @@ WITH lifecycle AS (
     JOIN Tasks AS task ON task.id = tt.task_id
     WHERE EXISTS (
         SELECT 1 FROM lifecycle
-        WHERE game_running AND NOT reset_pending AND round > 0
+        WHERE game_running AND NOT reset_pending AND NOT public_board_frozen AND round > 0
           AND generation BETWEEN 0 AND 9007199254740991
     )
       AND team.active
@@ -800,7 +813,8 @@ const readPublicGameHistory = `-- name: ReadPublicGameHistory :many
 WITH lifecycle AS (
     SELECT COALESCE(game.game_running, FALSE) AS game_running,
            COALESCE(game.real_round, 0)::INTEGER AS real_round,
-           session.reset_pending, session.snapshot_round, session.snapshot
+           session.reset_pending, session.snapshot_round, session.snapshot,
+           session.public_board_frozen, session.public_board_frozen_at
     FROM GameConfig AS game
     JOIN GameSession AS session ON session.id = game.id
     WHERE game.id = 1
@@ -808,7 +822,14 @@ WITH lifecycle AS (
     SELECT snapshot.round, snapshot.round_start, snapshot.snapshot,
            snapshot.recovery_snapshot IS NOT NULL AS recovery_known
     FROM GameRoundSnapshots AS snapshot
+    CROSS JOIN lifecycle
     WHERE snapshot.round > 0
+      AND (
+          NOT lifecycle.game_running
+          OR NOT lifecycle.public_board_frozen
+          OR lifecycle.public_board_frozen_at IS NULL
+          OR to_timestamp(snapshot.round_start) <= lifecycle.public_board_frozen_at
+      )
       AND (
           $1::INTEGER IS NULL
           OR snapshot.round <= $1::INTEGER
@@ -1148,6 +1169,35 @@ func (q *Queries) SetGameRoundLimit(ctx context.Context, rounds *int32) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const setPublicBoardFreeze = `-- name: SetPublicBoardFreeze :execrows
+UPDATE GameSession
+SET public_board_frozen = $1::BOOLEAN,
+    public_board_manual_unfreeze = $2::BOOLEAN,
+    public_board_frozen_at = $3::TIMESTAMPTZ,
+    public_board_snapshot = $4::JSONB
+WHERE id = 1
+`
+
+type SetPublicBoardFreezeParams struct {
+	Frozen         bool               `json:"frozen"`
+	ManualUnfreeze bool               `json:"manual_unfreeze"`
+	FrozenAt       pgtype.Timestamptz `json:"frozen_at"`
+	Snapshot       []byte             `json:"snapshot"`
+}
+
+func (q *Queries) SetPublicBoardFreeze(ctx context.Context, arg SetPublicBoardFreezeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPublicBoardFreeze,
+		arg.Frozen,
+		arg.ManualUnfreeze,
+		arg.FrozenAt,
+		arg.Snapshot,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setRunning = `-- name: SetRunning :exec
 UPDATE GameConfig SET game_running=$1 WHERE id=1
 `
@@ -1159,7 +1209,9 @@ func (q *Queries) SetRunning(ctx context.Context, gameRunning *bool) error {
 
 const startGameSession = `-- name: StartGameSession :exec
 UPDATE GameSession SET practice_start=$1,final_start=$2,paused_at=NULL,paused_seconds=0,
-schedule_paused_seconds=0,generation=generation+1 WHERE id=1
+schedule_paused_seconds=0,generation=generation+1,public_board_frozen=FALSE,
+public_board_manual_unfreeze=FALSE,public_board_frozen_at=NULL,
+public_board_snapshot=NULL WHERE id=1
 `
 
 type StartGameSessionParams struct {

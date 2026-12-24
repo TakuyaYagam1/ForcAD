@@ -11,6 +11,8 @@ export * from './adminMessageEventPayload.zod';
 export * from './apiError.zod';
 export * from './apiErrorResponse.zod';
 export * from './backupManifestResponse.zod';
+export * from './circleFlagTransferEvent.zod';
+export * from './circleFlagTransferEventPayload.zod';
 export * from './flagNotification.zod';
 export * from './flagStolenEvent.zod';
 export * from './flagStolenEventPayload.zod';

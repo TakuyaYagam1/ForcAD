@@ -286,6 +286,10 @@ export const adminRu = {
       label: "Длительность раунда, с",
       help: "Во время игры новая длительность действует со следующего раунда. Таймер текущего раунда не меняется.",
     },
+    publicScoreboardFreezeRounds: {
+      label: "Заморозка публичного скорборда, раундов",
+      help: "0 отключает автоматическую заморозку. Если задан лимит раундов, значение должно быть меньше лимита.",
+    },
     flagLifetime: {
       label: "Срок жизни флага, раундов",
       help: "Сколько раундов флаг остается доступным для сдачи.",
@@ -343,6 +347,7 @@ export const adminRu = {
       hardness: "Введите конечное число больше 1.",
       extraChecks: "Введите целое число от 0 до 8.",
       roundLimit: "Лимит должен быть больше текущего раунда {{round}}.",
+      freezeRoundsLimit: "Значение должно быть меньше лимита раундов.",
     },
   },
   game: {
@@ -366,6 +371,8 @@ export const adminRu = {
     startFinal: "Начать финал",
     finishPractice: "Завершить тестовую игру",
     finish: "Завершить игру",
+    freeze: "Заморозить публичный скорборд",
+    unfreeze: "Разморозить публичный скорборд",
     confirmTitle: "{{action}}?",
     practiceConfirmation:
       "Проверки и прием флагов начнутся сейчас. Старт по расписанию остается {{date}}. После завершения теста или при наступлении этой даты тестовые очки, флаги и история очистятся. Команды, токены и настройки сохранятся.",
@@ -733,6 +740,10 @@ export const adminEn: typeof adminRu = {
       label: "Round duration, seconds",
       help: "During a game, the new duration applies starting with the next round. The current timer is unchanged.",
     },
+    publicScoreboardFreezeRounds: {
+      label: "Public scoreboard freeze, rounds",
+      help: "0 disables automatic freezing. When a round limit is set, this value must be lower than the limit.",
+    },
     flagLifetime: {
       label: "Flag lifetime, rounds",
       help: "How many rounds a flag remains eligible for submission.",
@@ -790,6 +801,7 @@ export const adminEn: typeof adminRu = {
       hardness: "Enter a finite number greater than 1.",
       extraChecks: "Enter an integer from 0 to 8.",
       roundLimit: "The limit must exceed the current round {{round}}.",
+      freezeRoundsLimit: "The value must be lower than the round limit.",
     },
   },
   game: {
@@ -813,6 +825,8 @@ export const adminEn: typeof adminRu = {
     startFinal: "Start final game",
     finishPractice: "End practice game",
     finish: "End game",
+    freeze: "Freeze public scoreboard",
+    unfreeze: "Unfreeze public scoreboard",
     confirmTitle: "{{action}}?",
     practiceConfirmation:
       "Checks and flag submissions will start now. The scheduled start remains {{date}}. Test points, flags, and history will be cleared when the practice ends or when that time arrives. Teams, tokens, and settings will be kept.",

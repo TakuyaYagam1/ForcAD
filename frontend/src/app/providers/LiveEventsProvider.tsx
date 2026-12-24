@@ -69,7 +69,7 @@ export function LiveEventsProvider({ children }: {
       try {
         const cursor = useLiveScoreboardStore.getState().events[0]?.id;
         const latest = await getEventPage(signal);
-        if (signal.aborted || !latest) {
+        if (signal.aborted || !latest || useScoreboardStore.getState().publicBoardFrozen) {
           return;
         }
 
@@ -81,7 +81,7 @@ export function LiveEventsProvider({ children }: {
         let after = cursor;
         for (let page = 0; page < maximumCatchUpPages; page += 1) {
           const events = await getEventPage(signal, after);
-          if (signal.aborted) {
+          if (signal.aborted || useScoreboardStore.getState().publicBoardFrozen) {
             return;
           }
 
@@ -127,24 +127,47 @@ export function LiveEventsProvider({ children }: {
       useLiveScoreboardStore.getState().setError("connectionLost");
     };
     const onEvent = ({ data }: FlagStolenEventPayloadOutput) => {
+      if (useScoreboardStore.getState().publicBoardFrozen) {
+        return;
+      }
+
       useLiveScoreboardStore.getState().pushNotification(data);
     };
     const onAnnouncement = (payload: {
       data: PublicEventRecord
     }) => {
+      if (useScoreboardStore.getState().publicBoardFrozen) {
+        return;
+      }
+
       useLiveScoreboardStore.getState().hydrateEvents([payload.data]);
     };
 
     const onLiveScoreboard = (payload: {
       data: LiveScoreboardFrame
     }) => {
+      if (useScoreboardStore.getState().publicBoardFrozen) {
+        return;
+      }
+
       useCurrentScoreboardStore.getState().receiveFrame(payload.data);
+    };
+
+    const onCircleTransfer = (payload: {
+      data: {
+        attacker_id: string;
+        victim_id: string;
+        task_id?: string;
+      }
+    }) => {
+      useLiveScoreboardStore.getState().pushCircleTransfer(payload.data);
     };
 
     socket.on("connect", onReady);
     socket.on("disconnect", onError);
     socket.on("connect_error", onError);
     socket.on("flag_stolen", onEvent);
+    socket.on("circle_flag_transfer", onCircleTransfer);
     socket.on("live_scoreboard", onLiveScoreboard);
     socket.on("admin_message", onAnnouncement);
     if (socket.connected) {
@@ -164,6 +187,7 @@ export function LiveEventsProvider({ children }: {
       socket.off("disconnect", onError);
       socket.off("connect_error", onError);
       socket.off("flag_stolen", onEvent);
+      socket.off("circle_flag_transfer", onCircleTransfer);
       socket.off("live_scoreboard", onLiveScoreboard);
       socket.off("admin_message", onAnnouncement);
     };

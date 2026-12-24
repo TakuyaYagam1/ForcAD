@@ -56,6 +56,12 @@ func validateGameSettings(input domain.GameSettingsUpdate) error {
 		})
 	}
 
+	if input.PublicScoreboardFreezeRounds < 0 {
+		return fmt.Errorf("%s - validate public scoreboard freeze rounds: %w", location, &domain.ValidationError{
+			Message: "Public scoreboard freeze rounds must be nonnegative",
+		})
+	}
+
 	if input.Mode != "classic" && input.Mode != "blitz" {
 		return fmt.Errorf("%s - validate game mode: %w", location, &domain.ValidationError{
 			Message: "Game mode must be classic or blitz",

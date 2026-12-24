@@ -7,6 +7,8 @@
  */
 import * as zod from 'zod';
 
+export const realtimeEventOnePayloadDataConfigPublicScoreboardFreezeRoundsMin = 0;
+
 export const realtimeEventThreePayloadDataGenerationMin = 0;
 
 
@@ -64,7 +66,8 @@ export const RealtimeEvent = zod.union([zod.object({
         "timezone": zod.string(),
         "start_time": zod.string(),
         "real_round": zod.int().nullable(),
-        "game_running": zod.boolean().nullable()
+        "game_running": zod.boolean().nullable(),
+        "public_scoreboard_freeze_rounds": zod.int().min(realtimeEventOnePayloadDataConfigPublicScoreboardFreezeRoundsMin)
       }),
       "runtime": zod.object({
         "phase": zod.enum(['waiting', 'running', 'paused', 'finished']),
@@ -80,7 +83,9 @@ export const RealtimeEvent = zod.union([zod.object({
         "paused_seconds": zod.number(),
         "round_time": zod.int(),
         "round_waiting": zod.boolean(),
-        "results_pending": zod.boolean()
+        "results_pending": zod.boolean(),
+        "public_board_frozen": zod.boolean(),
+        "public_board_manual_unfreeze": zod.boolean()
       })
     })
   }),
@@ -164,6 +169,16 @@ export const RealtimeEvent = zod.union([zod.object({
       "title": zod.string().optional(),
       "markdown": zod.string().optional(),
       "author": zod.string().optional()
+    })
+  }),
+  "timestamp": zod.string()
+}),zod.object({
+  "type": zod.enum(['circle_flag_transfer']),
+  "payload": zod.object({
+    "data": zod.object({
+      "attacker_id": zod.uuid(),
+      "victim_id": zod.uuid(),
+      "task_id": zod.uuid().optional()
     })
   }),
   "timestamp": zod.string()

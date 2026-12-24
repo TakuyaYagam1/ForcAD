@@ -33,21 +33,23 @@ func (q *Queries) InitializeEmptySession(ctx context.Context) error {
 
 const initializeGame = `-- name: InitializeGame :exec
 INSERT INTO GameConfig(id,game_running,real_round,flag_lifetime,game_hardness,inflation,
-                      volga_attacks_mode,round_time,rounds,mode,timezone,start_time,extra_checks)
-VALUES(1,FALSE,0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                      volga_attacks_mode,round_time,rounds,mode,timezone,start_time,extra_checks,
+                      public_scoreboard_freeze_rounds)
+VALUES(1,FALSE,0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 `
 
 type InitializeGameParams struct {
-	FlagLifetime     *int32             `json:"flag_lifetime"`
-	GameHardness     *float64           `json:"game_hardness"`
-	Inflation        *bool              `json:"inflation"`
-	VolgaAttacksMode *bool              `json:"volga_attacks_mode"`
-	RoundTime        *int32             `json:"round_time"`
-	Rounds           *int32             `json:"rounds"`
-	Mode             *string            `json:"mode"`
-	Timezone         *string            `json:"timezone"`
-	StartTime        pgtype.Timestamptz `json:"start_time"`
-	ExtraChecks      int32              `json:"extra_checks"`
+	FlagLifetime                 *int32             `json:"flag_lifetime"`
+	GameHardness                 *float64           `json:"game_hardness"`
+	Inflation                    *bool              `json:"inflation"`
+	VolgaAttacksMode             *bool              `json:"volga_attacks_mode"`
+	RoundTime                    *int32             `json:"round_time"`
+	Rounds                       *int32             `json:"rounds"`
+	Mode                         *string            `json:"mode"`
+	Timezone                     *string            `json:"timezone"`
+	StartTime                    pgtype.Timestamptz `json:"start_time"`
+	ExtraChecks                  int32              `json:"extra_checks"`
+	PublicScoreboardFreezeRounds int32              `json:"public_scoreboard_freeze_rounds"`
 }
 
 func (q *Queries) InitializeGame(ctx context.Context, arg InitializeGameParams) error {
@@ -62,6 +64,7 @@ func (q *Queries) InitializeGame(ctx context.Context, arg InitializeGameParams) 
 		arg.Timezone,
 		arg.StartTime,
 		arg.ExtraChecks,
+		arg.PublicScoreboardFreezeRounds,
 	)
 	return err
 }

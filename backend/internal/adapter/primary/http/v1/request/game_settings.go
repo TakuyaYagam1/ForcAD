@@ -13,17 +13,18 @@ func GameSettings(req *api.AdminGameSettingsUpdate) domain.GameSettingsUpdate {
 	}
 
 	return domain.GameSettingsUpdate{
-		Generation:       req.Generation,
-		SettingsVersion:  req.SettingsVersion,
-		Rounds:           rounds,
-		FlagLifetime:     req.FlagLifetime,
-		GameHardness:     req.GameHardness,
-		Inflation:        req.Inflation,
-		VolgaAttacksMode: req.VolgaAttacksMode,
-		RoundTime:        req.RoundTime,
-		ExtraChecks:      req.ExtraChecks,
-		Mode:             string(req.Mode),
-		Timezone:         req.Timezone,
-		StartTime:        req.StartTime,
+		Generation:                   req.Generation,
+		SettingsVersion:              req.SettingsVersion,
+		Rounds:                       rounds,
+		FlagLifetime:                 req.FlagLifetime,
+		GameHardness:                 req.GameHardness,
+		Inflation:                    req.Inflation,
+		VolgaAttacksMode:             req.VolgaAttacksMode,
+		RoundTime:                    req.RoundTime,
+		ExtraChecks:                  req.ExtraChecks,
+		PublicScoreboardFreezeRounds: req.PublicScoreboardFreezeRounds,
+		Mode:                         string(req.Mode),
+		Timezone:                     req.Timezone,
+		StartTime:                    req.StartTime,
 	}
 }

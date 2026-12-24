@@ -1,7 +1,7 @@
 import { STATUS_META_BY_CODE } from "@/shared/config/statuses";
 import { getCombinedSlaPercent } from "@/shared/lib/sla";
 import { SERVER_URL } from "@/shared/config/urls";
-import type { FlagLiveEvent, LiveEvent } from "@/entities/live-scoreboard/model/events";
+import type { CircleFlagTransfer, FlagLiveEvent } from "@/entities/live-scoreboard/model/events";
 import type { ScoreboardTeam } from "@/entities/scoreboard/model/store";
 import type { TeamTask } from "@/entities/team-task/model/types";
 import type { ParticipantTask } from "@/shared/api/generated/schemas/client/participantTask.zod";
@@ -19,7 +19,7 @@ export interface ScreenFrameSource {
   teams: readonly ScoreboardTeam[];
   tasks: readonly ParticipantTask[];
   cells: readonly TeamTask[];
-  events: readonly LiveEvent[];
+  events: readonly CircleFlagTransfer[];
   firstBlood: readonly FlagLiveEvent[] | undefined;
   countryMode: boolean;
   round: number;
@@ -142,10 +142,10 @@ export function prepareScreenFrame(
       msg: "",
     };
   }));
-  const locateCapture = (event: FlagLiveEvent) => {
+  const locateCapture = (event: FlagLiveEvent | CircleFlagTransfer) => {
     const thief = teamIndices.get(event.attackerId);
     const victim = teamIndices.get(event.victimId);
-    const service = serviceIndices.get(event.taskId);
+    const service = event.taskId === undefined ? undefined : serviceIndices.get(event.taskId);
     if (thief === undefined || victim === undefined || thief === victim || service === undefined) {
       return [];
     }
@@ -159,10 +159,10 @@ export function prepareScreenFrame(
       t0,
       ta: t0 + FLIGHT_SECONDS,
       dur: FLIGHT_SECONDS,
-      delta: event.delta ?? 0,
+      delta: event.kind === "flag_stolen" ? event.delta ?? 0 : 0,
     }];
   };
-  const events = source.events.flatMap((event) => event.kind === "flag_stolen" ? locateCapture(event) : []);
+  const events = source.events.flatMap((event) => locateCapture(event));
   const firstBlood = announcements.flatMap(({ event, start }) => locateCapture(event).map(capture => ({
     ...capture,
     t: start,

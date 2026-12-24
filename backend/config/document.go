@@ -75,20 +75,21 @@ type Redis struct {
 }
 
 type Game struct {
-	Mode             string  `yaml:"mode"`
-	RoundTime        int     `yaml:"round_time"`
-	ExtraChecks      int     `yaml:"extra_checks"`
-	Rounds           *int    `yaml:"rounds"`
-	StartTime        string  `yaml:"start_time"`
-	Timezone         string  `yaml:"timezone"`
-	DefaultScore     int     `yaml:"default_score"`
-	FlagLifetime     int     `yaml:"flag_lifetime"`
-	GameHardness     float64 `yaml:"game_hardness"`
-	Inflation        bool    `yaml:"inflation"`
-	VolgaAttacksMode bool    `yaml:"volga_attacks_mode"`
-	CheckersPath     string  `yaml:"checkers_path"`
-	EnvPath          string  `yaml:"env_path"`
-	GetPeriod        *int    `yaml:"get_period"`
+	Mode                         string  `yaml:"mode"`
+	RoundTime                    int     `yaml:"round_time"`
+	ExtraChecks                  int     `yaml:"extra_checks"`
+	Rounds                       *int    `yaml:"rounds"`
+	PublicScoreboardFreezeRounds int     `yaml:"public_scoreboard_freeze_rounds"`
+	StartTime                    string  `yaml:"start_time"`
+	Timezone                     string  `yaml:"timezone"`
+	DefaultScore                 int     `yaml:"default_score"`
+	FlagLifetime                 int     `yaml:"flag_lifetime"`
+	GameHardness                 float64 `yaml:"game_hardness"`
+	Inflation                    bool    `yaml:"inflation"`
+	VolgaAttacksMode             bool    `yaml:"volga_attacks_mode"`
+	CheckersPath                 string  `yaml:"checkers_path"`
+	EnvPath                      string  `yaml:"env_path"`
+	GetPeriod                    *int    `yaml:"get_period"`
 }
 
 type Task struct {
@@ -251,7 +252,7 @@ func validateScalarTypes(node *yaml.Node) error {
 			key, value := node.Content[i].Value, node.Content[i+1]
 
 			switch key {
-			case "round_time", "rounds", "extra_checks", "flag_lifetime", "puts", "gets", "places", "checker_timeout", "get_period", "port", "db":
+			case "round_time", "rounds", "public_scoreboard_freeze_rounds", "extra_checks", "flag_lifetime", "puts", "gets", "places", "checker_timeout", "get_period", "port", "db":
 				// storages.db is a mapping; nullable values retain their defaults.
 				if value.Kind == yaml.ScalarNode && value.Tag != "!!int" && value.Tag != "!!null" {
 					return fmt.Errorf("%s - %s must be an integer", location, key)
@@ -366,6 +367,12 @@ func (g Game) validateRounds() error {
 
 	if g.Rounds != nil && (*g.Rounds < 1 || *g.Rounds > math.MaxInt32) {
 		return fmt.Errorf("%s - game.rounds must be a positive 32-bit integer or null", location)
+	}
+	if g.PublicScoreboardFreezeRounds < 0 || g.PublicScoreboardFreezeRounds > math.MaxInt32 {
+		return fmt.Errorf("%s - game.public_scoreboard_freeze_rounds must be a nonnegative 32-bit integer", location)
+	}
+	if g.Rounds != nil && g.PublicScoreboardFreezeRounds >= *g.Rounds {
+		return fmt.Errorf("%s - game.public_scoreboard_freeze_rounds must be less than game.rounds", location)
 	}
 
 	return nil

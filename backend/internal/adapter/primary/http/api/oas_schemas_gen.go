@@ -617,17 +617,18 @@ func (*AdminGameSettings) updateAdminGameSettingsRes() {
 type AdminGameSettingsUpdate struct {
 	Generation int64 `json:"generation"`
 	// Opaque version returned by the settings GET; it must match the current editable configuration.
-	SettingsVersion  string                      `json:"settings_version"`
-	Rounds           NilInt32                    `json:"rounds"`
-	FlagLifetime     int32                       `json:"flag_lifetime"`
-	GameHardness     float64                     `json:"game_hardness"`
-	Inflation        bool                        `json:"inflation"`
-	VolgaAttacksMode bool                        `json:"volga_attacks_mode"`
-	RoundTime        int32                       `json:"round_time"`
-	ExtraChecks      int32                       `json:"extra_checks"`
-	Mode             AdminGameSettingsUpdateMode `json:"mode"`
-	Timezone         string                      `json:"timezone"`
-	StartTime        time.Time                   `json:"start_time"`
+	SettingsVersion              string                      `json:"settings_version"`
+	Rounds                       NilInt32                    `json:"rounds"`
+	FlagLifetime                 int32                       `json:"flag_lifetime"`
+	GameHardness                 float64                     `json:"game_hardness"`
+	Inflation                    bool                        `json:"inflation"`
+	VolgaAttacksMode             bool                        `json:"volga_attacks_mode"`
+	RoundTime                    int32                       `json:"round_time"`
+	ExtraChecks                  int32                       `json:"extra_checks"`
+	PublicScoreboardFreezeRounds int32                       `json:"public_scoreboard_freeze_rounds"`
+	Mode                         AdminGameSettingsUpdateMode `json:"mode"`
+	Timezone                     string                      `json:"timezone"`
+	StartTime                    time.Time                   `json:"start_time"`
 }
 
 // GetGeneration returns the value of Generation.
@@ -673,6 +674,11 @@ func (s *AdminGameSettingsUpdate) GetRoundTime() int32 {
 // GetExtraChecks returns the value of ExtraChecks.
 func (s *AdminGameSettingsUpdate) GetExtraChecks() int32 {
 	return s.ExtraChecks
+}
+
+// GetPublicScoreboardFreezeRounds returns the value of PublicScoreboardFreezeRounds.
+func (s *AdminGameSettingsUpdate) GetPublicScoreboardFreezeRounds() int32 {
+	return s.PublicScoreboardFreezeRounds
 }
 
 // GetMode returns the value of Mode.
@@ -733,6 +739,11 @@ func (s *AdminGameSettingsUpdate) SetRoundTime(val int32) {
 // SetExtraChecks sets the value of ExtraChecks.
 func (s *AdminGameSettingsUpdate) SetExtraChecks(val int32) {
 	s.ExtraChecks = val
+}
+
+// SetPublicScoreboardFreezeRounds sets the value of PublicScoreboardFreezeRounds.
+func (s *AdminGameSettingsUpdate) SetPublicScoreboardFreezeRounds(val int32) {
+	s.PublicScoreboardFreezeRounds = val
 }
 
 // SetMode sets the value of Mode.
@@ -2397,6 +2408,8 @@ const (
 	ChangeAdminGameStateActionPause         ChangeAdminGameStateAction = "pause"
 	ChangeAdminGameStateActionResume        ChangeAdminGameStateAction = "resume"
 	ChangeAdminGameStateActionFinish        ChangeAdminGameStateAction = "finish"
+	ChangeAdminGameStateActionFreeze        ChangeAdminGameStateAction = "freeze"
+	ChangeAdminGameStateActionUnfreeze      ChangeAdminGameStateAction = "unfreeze"
 )
 
 // AllValues returns all ChangeAdminGameStateAction values.
@@ -2408,6 +2421,8 @@ func (ChangeAdminGameStateAction) AllValues() []ChangeAdminGameStateAction {
 		ChangeAdminGameStateActionPause,
 		ChangeAdminGameStateActionResume,
 		ChangeAdminGameStateActionFinish,
+		ChangeAdminGameStateActionFreeze,
+		ChangeAdminGameStateActionUnfreeze,
 	}
 }
 
@@ -2425,6 +2440,10 @@ func (s ChangeAdminGameStateAction) MarshalText() ([]byte, error) {
 	case ChangeAdminGameStateActionResume:
 		return []byte(s), nil
 	case ChangeAdminGameStateActionFinish:
+		return []byte(s), nil
+	case ChangeAdminGameStateActionFreeze:
+		return []byte(s), nil
+	case ChangeAdminGameStateActionUnfreeze:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2451,6 +2470,12 @@ func (s *ChangeAdminGameStateAction) UnmarshalText(data []byte) error {
 		return nil
 	case ChangeAdminGameStateActionFinish:
 		*s = ChangeAdminGameStateActionFinish
+		return nil
+	case ChangeAdminGameStateActionFreeze:
+		*s = ChangeAdminGameStateActionFreeze
+		return nil
+	case ChangeAdminGameStateActionUnfreeze:
+		*s = ChangeAdminGameStateActionUnfreeze
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3136,18 +3161,19 @@ func (s *GameActionRequestAdditional) init() GameActionRequestAdditional {
 
 // Ref: #/components/schemas/GameConfig
 type GameConfig struct {
-	ID               int32    `json:"id"`
-	FlagLifetime     int32    `json:"flag_lifetime"`
-	GameHardness     float64  `json:"game_hardness"`
-	Inflation        bool     `json:"inflation"`
-	VolgaAttacksMode bool     `json:"volga_attacks_mode"`
-	RoundTime        int32    `json:"round_time"`
-	Rounds           NilInt32 `json:"rounds"`
-	Mode             string   `json:"mode"`
-	Timezone         string   `json:"timezone"`
-	StartTime        string   `json:"start_time"`
-	RealRound        NilInt32 `json:"real_round"`
-	GameRunning      NilBool  `json:"game_running"`
+	ID                           int32    `json:"id"`
+	FlagLifetime                 int32    `json:"flag_lifetime"`
+	GameHardness                 float64  `json:"game_hardness"`
+	Inflation                    bool     `json:"inflation"`
+	VolgaAttacksMode             bool     `json:"volga_attacks_mode"`
+	RoundTime                    int32    `json:"round_time"`
+	Rounds                       NilInt32 `json:"rounds"`
+	Mode                         string   `json:"mode"`
+	Timezone                     string   `json:"timezone"`
+	StartTime                    string   `json:"start_time"`
+	RealRound                    NilInt32 `json:"real_round"`
+	GameRunning                  NilBool  `json:"game_running"`
+	PublicScoreboardFreezeRounds int32    `json:"public_scoreboard_freeze_rounds"`
 }
 
 // GetID returns the value of ID.
@@ -3210,6 +3236,11 @@ func (s *GameConfig) GetGameRunning() NilBool {
 	return s.GameRunning
 }
 
+// GetPublicScoreboardFreezeRounds returns the value of PublicScoreboardFreezeRounds.
+func (s *GameConfig) GetPublicScoreboardFreezeRounds() int32 {
+	return s.PublicScoreboardFreezeRounds
+}
+
 // SetID sets the value of ID.
 func (s *GameConfig) SetID(val int32) {
 	s.ID = val
@@ -3268,6 +3299,11 @@ func (s *GameConfig) SetRealRound(val NilInt32) {
 // SetGameRunning sets the value of GameRunning.
 func (s *GameConfig) SetGameRunning(val NilBool) {
 	s.GameRunning = val
+}
+
+// SetPublicScoreboardFreezeRounds sets the value of PublicScoreboardFreezeRounds.
+func (s *GameConfig) SetPublicScoreboardFreezeRounds(val int32) {
+	s.PublicScoreboardFreezeRounds = val
 }
 
 // Ref: #/components/schemas/GameRules
@@ -3464,20 +3500,22 @@ func (s *GameRulesService) SetInitialFp(val int32) {
 
 // Ref: #/components/schemas/GameRuntimeStatus
 type GameRuntimeStatus struct {
-	Phase            GameRuntimeStatusPhase `json:"phase"`
-	Practice         bool                   `json:"practice"`
-	ResetPending     bool                   `json:"reset_pending"`
-	Generation       int64                  `json:"generation"`
-	ScheduledStart   string                 `json:"scheduled_start"`
-	CanStart         bool                   `json:"can_start"`
-	CanStartPractice bool                   `json:"can_start_practice"`
-	Round            int32                  `json:"round"`
-	RoundStart       NilFloat64             `json:"round_start"`
-	PausedAt         NilFloat64             `json:"paused_at"`
-	PausedSeconds    float64                `json:"paused_seconds"`
-	RoundTime        int32                  `json:"round_time"`
-	RoundWaiting     bool                   `json:"round_waiting"`
-	ResultsPending   bool                   `json:"results_pending"`
+	Phase                     GameRuntimeStatusPhase `json:"phase"`
+	Practice                  bool                   `json:"practice"`
+	ResetPending              bool                   `json:"reset_pending"`
+	Generation                int64                  `json:"generation"`
+	ScheduledStart            string                 `json:"scheduled_start"`
+	CanStart                  bool                   `json:"can_start"`
+	CanStartPractice          bool                   `json:"can_start_practice"`
+	Round                     int32                  `json:"round"`
+	RoundStart                NilFloat64             `json:"round_start"`
+	PausedAt                  NilFloat64             `json:"paused_at"`
+	PausedSeconds             float64                `json:"paused_seconds"`
+	RoundTime                 int32                  `json:"round_time"`
+	RoundWaiting              bool                   `json:"round_waiting"`
+	ResultsPending            bool                   `json:"results_pending"`
+	PublicBoardFrozen         bool                   `json:"public_board_frozen"`
+	PublicBoardManualUnfreeze bool                   `json:"public_board_manual_unfreeze"`
 }
 
 // GetPhase returns the value of Phase.
@@ -3550,6 +3588,16 @@ func (s *GameRuntimeStatus) GetResultsPending() bool {
 	return s.ResultsPending
 }
 
+// GetPublicBoardFrozen returns the value of PublicBoardFrozen.
+func (s *GameRuntimeStatus) GetPublicBoardFrozen() bool {
+	return s.PublicBoardFrozen
+}
+
+// GetPublicBoardManualUnfreeze returns the value of PublicBoardManualUnfreeze.
+func (s *GameRuntimeStatus) GetPublicBoardManualUnfreeze() bool {
+	return s.PublicBoardManualUnfreeze
+}
+
 // SetPhase sets the value of Phase.
 func (s *GameRuntimeStatus) SetPhase(val GameRuntimeStatusPhase) {
 	s.Phase = val
@@ -3618,6 +3666,16 @@ func (s *GameRuntimeStatus) SetRoundWaiting(val bool) {
 // SetResultsPending sets the value of ResultsPending.
 func (s *GameRuntimeStatus) SetResultsPending(val bool) {
 	s.ResultsPending = val
+}
+
+// SetPublicBoardFrozen sets the value of PublicBoardFrozen.
+func (s *GameRuntimeStatus) SetPublicBoardFrozen(val bool) {
+	s.PublicBoardFrozen = val
+}
+
+// SetPublicBoardManualUnfreeze sets the value of PublicBoardManualUnfreeze.
+func (s *GameRuntimeStatus) SetPublicBoardManualUnfreeze(val bool) {
+	s.PublicBoardManualUnfreeze = val
 }
 
 func (*GameRuntimeStatus) changeAdminGameStateRes() {

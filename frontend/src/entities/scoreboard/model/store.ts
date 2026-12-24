@@ -38,6 +38,7 @@ export interface InitScoreboardPayload {
   config: {
     round_time: number;
     rounds: number | null;
+    public_scoreboard_freeze_rounds: number;
   };
   runtime?: GameRuntimeStatus;
   snapshotGeneration?: number;
@@ -69,6 +70,9 @@ interface ScoreboardState {
   pausedSeconds: number;
   runtimeRound: number | null;
   currentRoundStart: number | null;
+  publicScoreboardFreezeRounds: number;
+  publicBoardFrozen: boolean;
+  publicBoardManualUnfreeze: boolean;
   setError(error: ScoreboardError): void;
   setConnected(connected: boolean): void;
   setRoundTime(roundTime: number | null): void;
@@ -107,6 +111,9 @@ export const useScoreboardStore = create<ScoreboardState>()(
       pausedSeconds: 0,
       runtimeRound: null,
       currentRoundStart: null,
+      publicScoreboardFreezeRounds: 0,
+      publicBoardFrozen: false,
+      publicBoardManualUnfreeze: false,
       setError: (error) => {
         return set({
           error
@@ -133,6 +140,8 @@ export const useScoreboardStore = create<ScoreboardState>()(
           pausedSeconds: 0,
           runtimeRound: null,
           currentRoundStart: null,
+          publicBoardFrozen: false,
+          publicBoardManualUnfreeze: false,
         })
       },
       setRuntime: (runtime) => {
@@ -157,6 +166,8 @@ export const useScoreboardStore = create<ScoreboardState>()(
           currentRoundStart: runtime.round_start
             ? finiteNumber(runtime.round_start)
             : null,
+          publicBoardFrozen: runtime.public_board_frozen === true,
+          publicBoardManualUnfreeze: runtime.public_board_manual_unfreeze === true,
           ...(runtime.round_time && runtime.round_time > 0
             ? {
               roundTime: runtime.round_time
@@ -206,6 +217,7 @@ export const useScoreboardStore = create<ScoreboardState>()(
             publishedGeneration: snapshotGeneration,
             generation: Math.max(current.generation, snapshotGeneration),
             roundLimit: config.rounds,
+            publicScoreboardFreezeRounds: config.public_scoreboard_freeze_rounds,
             roundStart: state?.round_start ?? null,
             snapshotEpoch: current.snapshotEpoch + 1,
             error: state === null ? "stateUnavailable" : null,
@@ -224,6 +236,10 @@ export const useScoreboardStore = create<ScoreboardState>()(
       },
       handleUpdateScoreboardMessage: (payload) => {
         const current = get();
+        if (current.publicBoardFrozen) {
+          return false;
+        }
+
         const round = finiteNumber(payload.round);
         if (
           current.publishedGeneration !== null &&

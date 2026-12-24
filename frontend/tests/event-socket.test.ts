@@ -39,6 +39,34 @@ test("event stream URL uses the native WebSocket scheme and endpoint", () => {
   );
 });
 
+test("parses sanitized circle flag transfers without exposing score details", () => {
+  const attacker = "00000000-0000-4000-8000-000000000001";
+  const victim = "00000000-0000-4000-8000-000000000002";
+  const valid = parseRealtimeEvent(JSON.stringify({
+    type: "circle_flag_transfer",
+    payload: {
+      data: {
+        attacker_id: attacker,
+        victim_id: victim,
+        task_id: "00000000-0000-4000-8000-000000000003",
+      },
+    },
+    timestamp: "2026-12-24T00:00:00Z",
+  }));
+  assert.equal(valid?.type, "circle_flag_transfer");
+  assert.equal(parseRealtimeEvent(JSON.stringify({
+    type: "circle_flag_transfer",
+    payload: {
+      data: {
+        attacker_id: attacker,
+        victim_id: victim,
+        delta: 100,
+      },
+    },
+    timestamp: "2026-12-24T00:00:00Z",
+  })), null);
+});
+
 test("event facade dispatches validated payloads and supports off", () => {
   const sockets: FakeSocket[] = [];
   const socket = new EventSocket({

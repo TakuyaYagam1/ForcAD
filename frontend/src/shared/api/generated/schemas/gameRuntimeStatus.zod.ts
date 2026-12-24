@@ -21,7 +21,9 @@ export const GameRuntimeStatus = zod.object({
   "paused_seconds": zod.number(),
   "round_time": zod.int(),
   "round_waiting": zod.boolean(),
-  "results_pending": zod.boolean()
+  "results_pending": zod.boolean(),
+  "public_board_frozen": zod.boolean(),
+  "public_board_manual_unfreeze": zod.boolean()
 })
 
 export type GameRuntimeStatus = zod.input<typeof GameRuntimeStatus>;

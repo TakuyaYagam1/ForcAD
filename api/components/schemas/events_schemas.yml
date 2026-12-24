@@ -105,6 +105,25 @@ schemas:
     properties:
       data:
         "$ref": "#/schemas/PublicEvent"
+  CircleFlagTransferEventPayload:
+    type: object
+    additionalProperties: false
+    required:
+    - data
+    properties:
+      data:
+        type: object
+        additionalProperties: false
+        required:
+        - attacker_id
+        - victim_id
+        properties:
+          attacker_id:
+            "$ref": "#/schemas/Uuid"
+          victim_id:
+            "$ref": "#/schemas/Uuid"
+          task_id:
+            "$ref": "#/schemas/Uuid"
   InitScoreboardEvent:
     type: object
     additionalProperties: false
@@ -186,6 +205,22 @@ schemas:
         "$ref": "#/schemas/AdminMessageEventPayload"
       timestamp:
         type: string
+  CircleFlagTransferEvent:
+    type: object
+    additionalProperties: false
+    required:
+    - type
+    - payload
+    - timestamp
+    properties:
+      type:
+        type: string
+        enum:
+        - circle_flag_transfer
+      payload:
+        "$ref": "#/schemas/CircleFlagTransferEventPayload"
+      timestamp:
+        type: string
   RealtimeEvent:
     description: Public event sent as a JSON text frame on /api/v1/events/ws. No administration
       or checker-private data is included.
@@ -195,6 +230,7 @@ schemas:
     - "$ref": "#/schemas/LiveScoreboardEvent"
     - "$ref": "#/schemas/FlagStolenEvent"
     - "$ref": "#/schemas/AdminMessageEvent"
+    - "$ref": "#/schemas/CircleFlagTransferEvent"
     discriminator:
       propertyName: type
       mapping:
@@ -203,3 +239,4 @@ schemas:
         live_scoreboard: "#/schemas/LiveScoreboardEvent"
         flag_stolen: "#/schemas/FlagStolenEvent"
         admin_message: "#/schemas/AdminMessageEvent"
+        circle_flag_transfer: "#/schemas/CircleFlagTransferEvent"

@@ -2756,7 +2756,7 @@ export const usePostAdminRoundRollback = <TError = ApiError,
  * @summary Apply a game lifecycle action.
  */
 export const changeAdminGameState = (
-  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish',
+  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze',
   gameActionRequest?: GameActionRequest,
   signal?: AbortSignal
 ) => {
@@ -2829,7 +2829,7 @@ export type ChangeAdminGameStateMutationResult = NonNullable<Awaited<ReturnType<
 export type ChangeAdminGameStateMutationBody = GameActionRequest | undefined
 export type ChangeAdminGameStateMutationError = ApiError
 export type ChangeAdminGameStateMutationVariables = {
-  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish';
+  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze';
   data?: GameActionRequest
 }
 

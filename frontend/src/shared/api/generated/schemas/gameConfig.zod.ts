@@ -7,6 +7,9 @@
  */
 import * as zod from 'zod';
 
+export const gameConfigPublicScoreboardFreezeRoundsMin = 0;
+
+
 export const GameConfig = zod.object({
   "id": zod.int(),
   "flag_lifetime": zod.int(),
@@ -19,7 +22,8 @@ export const GameConfig = zod.object({
   "timezone": zod.string(),
   "start_time": zod.string(),
   "real_round": zod.int().nullable(),
-  "game_running": zod.boolean().nullable()
+  "game_running": zod.boolean().nullable(),
+  "public_scoreboard_freeze_rounds": zod.int().min(gameConfigPublicScoreboardFreezeRoundsMin)
 })
 
 export type GameConfig = zod.input<typeof GameConfig>;

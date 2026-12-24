@@ -111,6 +111,54 @@ func (r *boardRepository) Board(context.Context) (domain.BoardData, error) {
 	return r.board, nil
 }
 
+func TestScoreboardUsesPersistedFrozenProjection(t *testing.T) {
+	teamID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	taskID := uuid.MustParse("00000000-0000-7000-8000-000000000002")
+	snapshot, err := json.Marshal(domain.Scoreboard{
+		State: domain.GameState{
+			Round: 4,
+			TeamTasks: []domain.PublicCell{{
+				TeamID: teamID,
+				TaskID: taskID,
+				Score:  123,
+			}},
+		},
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repo := &boardRepository{
+		board: domain.BoardData{
+			Lifecycle: domain.Lifecycle{
+				Config: domain.GameConfig{GameRunning: true, RealRound: 5},
+				Session: domain.Session{
+					PublicBoardFrozen:   true,
+					PublicBoardSnapshot: snapshot,
+				},
+			},
+			Teams: []domain.Team{{ID: teamID}},
+			Tasks: []domain.Task{{ID: taskID}},
+			Cells: []domain.Cell{{
+				TeamID: teamID,
+				TaskID: taskID,
+				Score:  999,
+			}},
+		},
+	}
+	service := NewGame(repo, nil, nil, slog.New(slog.DiscardHandler))
+	board, err := service.Scoreboard(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if board.State.Round != 4 || len(board.State.TeamTasks) != 1 || board.State.TeamTasks[0].Score != 123 {
+		t.Fatalf("scoreboard leaked live cells: %+v", board)
+	}
+}
+
 func TestScoreboardShowsFirstRoundChecks(t *testing.T) {
 	teamID := uuid.MustParse("00000000-0000-7000-8000-000000000001")
 	taskID := uuid.MustParse("00000000-0000-7000-8000-000000000002")

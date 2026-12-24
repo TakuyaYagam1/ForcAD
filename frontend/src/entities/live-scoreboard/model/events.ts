@@ -25,6 +25,21 @@ export interface AnnouncementLiveEvent {
   author?: string;
 }
 
+export interface CircleFlagTransfer {
+  id: string;
+  ts: number;
+  kind: "circle_flag_transfer";
+  attackerId: string;
+  victimId: string;
+  taskId?: string;
+}
+
+export interface CircleFlagTransferPayload {
+  attacker_id: string;
+  victim_id: string;
+  task_id?: string;
+}
+
 export type LiveEvent = FlagLiveEvent | AnnouncementLiveEvent;
 
 export type PublicEventRecord = PublicEventOutput;

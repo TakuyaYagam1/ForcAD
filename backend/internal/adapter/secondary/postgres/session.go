@@ -133,17 +133,21 @@ func (r *Repository) SaveSnapshot(ctx context.Context, snapshot domain.RoundSnap
 
 func domainSession(row sqlc.Gamesession) domain.Session {
 	return domain.Session{
-		PracticeStart:         nullableTime(row.PracticeStart),
-		FinalStart:            nullableTime(row.FinalStart),
-		ResetPending:          row.ResetPending,
-		Generation:            row.Generation,
-		PausedAt:              nullableTime(row.PausedAt),
-		PausedSeconds:         row.PausedSeconds,
-		SchedulePausedSeconds: row.SchedulePausedSeconds,
-		RoundStartedAt:        nullableTime(row.RoundStartedAt),
-		CurrentRoundTime:      row.CurrentRoundTime,
-		SnapshotRound:         row.SnapshotRound,
-		Snapshot:              rawJSON(row.Snapshot),
+		PracticeStart:             nullableTime(row.PracticeStart),
+		FinalStart:                nullableTime(row.FinalStart),
+		ResetPending:              row.ResetPending,
+		Generation:                row.Generation,
+		PausedAt:                  nullableTime(row.PausedAt),
+		PausedSeconds:             row.PausedSeconds,
+		SchedulePausedSeconds:     row.SchedulePausedSeconds,
+		RoundStartedAt:            nullableTime(row.RoundStartedAt),
+		CurrentRoundTime:          row.CurrentRoundTime,
+		SnapshotRound:             row.SnapshotRound,
+		Snapshot:                  rawJSON(row.Snapshot),
+		PublicBoardFrozen:         row.PublicBoardFrozen,
+		PublicBoardManualUnfreeze: row.PublicBoardManualUnfreeze,
+		PublicBoardFrozenAt:       nullableTime(row.PublicBoardFrozenAt),
+		PublicBoardSnapshot:       rawJSON(row.PublicBoardSnapshot),
 	}
 }
 

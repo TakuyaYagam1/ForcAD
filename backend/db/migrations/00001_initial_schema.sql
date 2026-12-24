@@ -64,6 +64,8 @@ CREATE TABLE GameConfig
     timezone           VARCHAR(32) DEFAULT 'UTC',
     start_time         TIMESTAMP WITH TIME ZONE,
     extra_checks       INTEGER NOT NULL DEFAULT 0 CHECK (extra_checks BETWEEN 0 AND 8),
+    public_scoreboard_freeze_rounds INTEGER NOT NULL DEFAULT 0
+        CHECK (public_scoreboard_freeze_rounds >= 0),
     CONSTRAINT extra_checks_classic CHECK (extra_checks = 0 OR mode IS NOT DISTINCT FROM 'classic')
 );
 
@@ -176,7 +178,11 @@ CREATE TABLE GameSession
     round_started_at        TIMESTAMP WITH TIME ZONE,
     snapshot_round          INTEGER,
     snapshot                JSONB,
-    current_round_time      INTEGER CHECK (current_round_time > 0)
+    current_round_time      INTEGER CHECK (current_round_time > 0),
+    public_board_frozen     BOOLEAN NOT NULL DEFAULT FALSE,
+    public_board_manual_unfreeze BOOLEAN NOT NULL DEFAULT FALSE,
+    public_board_frozen_at  TIMESTAMP WITH TIME ZONE,
+    public_board_snapshot   JSONB
 );
 
 CREATE TABLE DispatchRuns

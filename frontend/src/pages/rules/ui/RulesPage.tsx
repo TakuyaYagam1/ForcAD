@@ -83,6 +83,20 @@ export function RulesPage() {
         : integerFormat.format(config.rounds),
     },
     {
+      label: t("rules.current.publicBoardFreeze"),
+      value: config.public_scoreboard_freeze_rounds > 0 && config.rounds !== null
+        ? t("rules.current.publicBoardFreezeValue", {
+          value: integerFormat.format(config.public_scoreboard_freeze_rounds),
+        })
+        : t("rules.current.publicBoardFreezeDisabled"),
+    },
+    {
+      label: t("rules.current.publicBoardState"),
+      value: runtime.public_board_frozen
+        ? t("rules.current.publicBoardFrozen")
+        : t("rules.current.publicBoardLive"),
+    },
+    {
       label: t("rules.current.flagLifetime"),
       value: integerFormat.format(config.flag_lifetime),
     },
@@ -127,6 +141,7 @@ export function RulesPage() {
         {hasPendingRoundDuration && (
           <p className="rules-detail">{t("rules.current.roundDurationNote")}</p>
         )}
+        <p className="rules-detail">{t("rules.current.publicBoardFreezeNote")}</p>
         {config.mode === "blitz" && <p className="rules-detail">{t("rules.current.blitzDescription")}</p>}
       </section>
 

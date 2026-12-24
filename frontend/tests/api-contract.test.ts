@@ -33,6 +33,8 @@ const runtime = {
   round_time: 120,
   round_waiting: false,
   results_pending: false,
+  public_board_frozen: false,
+  public_board_manual_unfreeze: false,
 };
 
 const config = {
@@ -48,6 +50,7 @@ const config = {
   start_time: "2026-10-11T12:00:00Z",
   real_round: 12,
   game_running: true,
+  public_scoreboard_freeze_rounds: 0,
 };
 
 const scoreboard = {

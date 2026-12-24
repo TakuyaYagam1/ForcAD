@@ -41,6 +41,18 @@
   flex: 0 0 auto;
 }
 
+.live-circle__frozen {
+  margin: 0.75rem auto;
+  max-width: 90vw;
+  border: 1px solid rgb(125 211 252 / 20%);
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  color: rgb(224 242 254);
+  background: rgb(125 211 252 / 5%);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .live-circle-art {
   position: relative;
   width: 100%;
