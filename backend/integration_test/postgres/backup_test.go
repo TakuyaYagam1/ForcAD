@@ -531,7 +531,11 @@ INSERT INTO publicannouncements (title, markdown, author) VALUES ('Finished','Re
 
 	if _, err := target.Exec(ctx, `
 UPDATE teams SET logo_path = '/api/v1/client/team-logos/first.svg'
-WHERE token = '0000000000000001';
+WHERE token = '0000000000000001'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := target.Exec(ctx, `
 INSERT INTO backup_team_logos(name, content_type, content)
 VALUES ('first.svg', 'image/svg+xml', $1)`, []byte(logo)); err != nil {
 		t.Fatal(err)
