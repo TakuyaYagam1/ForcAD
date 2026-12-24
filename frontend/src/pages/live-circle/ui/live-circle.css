@@ -10,9 +10,9 @@
 }
 
 .live-circle__back {
-  position: fixed;
-  top: 24px;
-  left: 24px;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + clamp(16px, 2vw, 24px));
+  left: clamp(12px, 2vw, 24px);
   z-index: 30;
   display: inline-flex;
   min-height: 40px;
@@ -39,6 +39,27 @@
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
+}
+.live-circle > .game-status-banners {
+  position: absolute;
+  top: calc(
+    env(safe-area-inset-top) +
+    clamp(16px, 2vw, 24px) +
+    40px +
+    clamp(8px, 1vw, 12px)
+  );
+  inset-inline: 0;
+  z-index: 29;
+  box-sizing: border-box;
+  padding: 0 clamp(12px, 2vw, 24px);
+}
+
+.live-circle > .game-status-banners .game-status-banner {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: clamp(10px, 1.2vw, 14px) clamp(12px, 2vw, 20px);
+  font-size: clamp(11px, 1.1vw, 14px);
 }
 
 .live-circle__frozen {

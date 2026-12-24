@@ -1247,12 +1247,27 @@
   border-bottom: 1px solid rgb(var(--brand-primary-rgb) / 19%);
 }
 .back-link {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   gap: 8px;
   align-items: center;
   color: #98a5b5;
   font-size: 11px;
-  margin-top: 28px;
+  margin-top: clamp(16px, 3vw, 28px);
+}
+
+.team-page .team-hero > .game-status-banners {
+  box-sizing: border-box;
+  width: 100%;
+  padding: clamp(10px, 1.5vw, 16px) 0;
+}
+
+.team-page .team-hero > .game-status-banners .game-status-banner {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: clamp(10px, 1.2vw, 14px) clamp(12px, 2vw, 20px);
+  font-size: clamp(11px, 1.1vw, 14px);
 }
 .back-link:hover {
   color: var(--brand-primary);

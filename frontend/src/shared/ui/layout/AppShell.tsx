@@ -20,6 +20,7 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   const location = useLocation();
   const mainRef = usePageEntrance(location.pathname, location.key);
   const showPublicNavigation = showNavigation && headerNavigation == null;
+  const isTeamPage = location.pathname.startsWith("/team/");
   const navigation = showPublicNavigation ? (
     <nav className="main-nav" aria-label={t("navigation")}>
       <NavLink to="/live">{t("events")}</NavLink>
@@ -117,7 +118,7 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
       </header>
 
       <main ref={mainRef} id="main-content" className="site-main">
-        <GameStatusBanners showPublicFreeze={showPublicNavigation} />
+        {!isTeamPage && <GameStatusBanners showPublicFreeze={showPublicNavigation} />}
         {children}
       </main>
       <footer className="site-footer">

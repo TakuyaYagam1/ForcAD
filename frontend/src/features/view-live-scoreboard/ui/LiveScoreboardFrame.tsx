@@ -32,8 +32,17 @@ export function LiveScoreboardFrame() {
   };
   const pinned = firstBlood?.filter(matches);
   const filtered = events.filter((event) => {
-    return !firstBloodIds.has(event.id) && matches(event);
+    return matches(event);
   });
+  const announcements = filtered.filter((event) => {
+    return event.kind === "admin_message";
+  });
+  const competitionEvents = filtered.filter((event) => {
+    return event.kind !== "admin_message" && !firstBloodIds.has(event.id);
+  });
+  const hasVisibleEvents = Boolean(
+    announcements.length || competitionEvents.length || pinned?.length,
+  );
   return (
     <div className="w-full">
       <h1 className="sr-only">{t("liveScoreboard.title")}</h1>
@@ -57,6 +66,15 @@ export function LiveScoreboardFrame() {
           />
         </label>
       </div>
+      {!!announcements.length && (
+        <section className="announcement-events" aria-label="Announcements">
+          <ul className="events-list">
+            {announcements.map((event) => {
+              return <EventItem key={event.id} event={event} />;
+            })}
+          </ul>
+        </section>
+      )}
       {!!pinned?.length && (
         <section className="first-blood-events" aria-labelledby="first-blood-title">
           <h2 id="first-blood-title">
@@ -70,15 +88,15 @@ export function LiveScoreboardFrame() {
           </ul>
         </section>
       )}
-      {filtered.length ? (
+      {competitionEvents.length ? (
         <section aria-label={t("liveScoreboard.recentCompetitionEvents")}>
           <ul className="events-list">
-            {filtered.map((event) => {
+            {competitionEvents.map((event) => {
               return <EventItem key={event.id} event={event} />;
             })}
           </ul>
         </section>
-      ) : !pinned?.length && (
+      ) : !hasVisibleEvents && (
         <div className="empty-state mt-5">
           <h2>
             {query

@@ -9,6 +9,7 @@ import { getCombinedSlaPercent } from "@/shared/lib/sla";
 import { useViewportAnimations } from "@/shared/lib/useViewportAnimations";
 import { normalizeUuid } from "@/shared/lib/uuid";
 import { RecentEvents } from "@/shared/ui/brand/RecentEvents";
+import { GameStatusBanners } from "@/shared/ui/layout/GameStatusBanners";
 import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { ServiceCell } from "@/shared/ui/brand/ServiceCell";
 import { StatCard } from "@/shared/ui/brand/StatCard";
@@ -149,6 +150,8 @@ export function TeamScoreboardView() {
           <ArrowLeft size={18} />
           {t("teamScoreboard.backToScoreboard")}
         </Link>
+
+        <GameStatusBanners />
 
         <section className="team-header">
           <div className="team-header-identity">
