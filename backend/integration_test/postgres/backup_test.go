@@ -462,6 +462,14 @@ INSERT INTO publicannouncements (title, markdown, author) VALUES ('Finished','Re
 
 	reader := backup.New(target, t.TempDir())
 
+	if _, err := target.Exec(ctx, `
+UPDATE teams SET logo_path = '/api/v1/client/team-logos/first.svg'
+WHERE token = '0000000000000001';
+INSERT INTO backup_team_logos(name, content_type, content)
+VALUES ('first.svg', 'image/svg+xml', $1)`, []byte(logo)); err != nil {
+		t.Fatal(err)
+	}
+
 	if info, err := reader.Inspect(ctx, bytes.NewReader(buf.Bytes())); err != nil || info.Name != "finals" || info.Round != 2 {
 		t.Fatalf("inspect = %+v, %v", info, err)
 	}

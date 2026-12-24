@@ -343,7 +343,7 @@ AND NOT s.reset_pending AND s.paused_at IS NULL AND COALESCE(s.snapshot_round, 0
 AND NOT EXISTS (SELECT 1 FROM flags) AND NOT EXISTS (SELECT 1 FROM stolenflags)
 AND NOT EXISTS (SELECT 1 FROM teamtaskslog) AND NOT EXISTS (SELECT 1 FROM dispatchruns)
 AND NOT EXISTS (SELECT 1 FROM gameroundsnapshots) AND NOT EXISTS (SELECT 1 FROM publicannouncements)
-AND NOT EXISTS (SELECT 1 FROM checkeractionlogs) AND NOT EXISTS (SELECT 1 FROM backup_team_logos)
+AND NOT EXISTS (SELECT 1 FROM checkeractionlogs)
 AND NOT EXISTS (SELECT 1 FROM schedulehistory)
 AND NOT EXISTS (SELECT 1 FROM teamtasks WHERE stolen <> 0 OR lost <> 0 OR checks <> 0 OR checks_passed <> 0)`
 
