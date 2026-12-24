@@ -110,8 +110,21 @@ func (q *Queries) ReadSessionGeneration(ctx context.Context) (int64, error) {
 }
 
 const resetEphemeralGameTables = `-- name: ResetEphemeralGameTables :exec
-TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, CheckerActionLogs, DispatchRuns, PublicAnnouncements,
-    StolenFlags, Flags, TeamTasksLog, TeamTasks, ScheduleHistory, GameSession
+DO $$
+BEGIN
+    DELETE FROM CheckerJobs;
+    DELETE FROM DispatchRuns;
+    DELETE FROM StolenFlags;
+    DELETE FROM Flags;
+    DELETE FROM TeamTasksLog;
+    DELETE FROM TeamTasks;
+    DELETE FROM GameRoundSnapshots;
+    DELETE FROM CheckerActionLogs;
+    DELETE FROM PublicAnnouncements;
+    DELETE FROM ScheduleHistory;
+    DELETE FROM GameSession;
+END;
+$$
 `
 
 func (q *Queries) ResetEphemeralGameTables(ctx context.Context) error {
