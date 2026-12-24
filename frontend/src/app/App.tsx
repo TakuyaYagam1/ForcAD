@@ -22,6 +22,14 @@ const LiveScoreboardPage = lazy(() => {
       }
     })
 });
+const LiveCirclePage = lazy(() => {
+  return import("@/pages/live-circle/ui/LiveCirclePage")
+    .then(({ LiveCirclePage }) => {
+      return {
+        default: LiveCirclePage
+      }
+    })
+});
 const TeamScoreboardPage = lazy(() => {
   return import("@/pages/team-scoreboard/ui/TeamScoreboardPage")
     .then(({ TeamScoreboardPage }) => {
@@ -183,6 +191,9 @@ function AppRoutes({ demoControls }: AppProps) {
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/team/:teamId" element={<TeamScoreboardPage />} />
         <Route path="/rules" element={<RulesPage />} />
+      </Route>
+      <Route element={<RouteContent standalone />}>
+        <Route path="/circle" element={<LiveCirclePage />} />
       </Route>
       <Route element={<RouteContent standalone />}>
         <Route path="/admin/login" element={<AdminLoginPage />} />

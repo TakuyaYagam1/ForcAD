@@ -15,7 +15,7 @@ import { StatCard } from "@/shared/ui/brand/StatCard";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getLocale } from "@/shared/i18n";
@@ -27,7 +27,6 @@ export function TeamScoreboardView() {
   const locale = getLocale();
   const formatNumber = new Intl.NumberFormat(locale).format;
   const heroRef = useRef<HTMLDivElement>(null);
-  const [expandedHistory, setExpandedHistory] = useState(false);
   const { teamId: rawTeamId } = useParams();
   const teamId = normalizeUuid(rawTeamId) ?? null;
   const invalid = teamId === null;
@@ -226,22 +225,6 @@ export function TeamScoreboardView() {
             <div className="section-heading">
               <h2>{t("teamScoreboard.historyTitle")}</h2>
 
-              {history.length > 5 && (
-                <button
-                  type="button"
-                  className="history-expand text-link"
-                  aria-expanded={expandedHistory}
-                  onClick={() => {
-                    return setExpandedHistory(!expandedHistory)
-                  }}
-                >
-                  {expandedHistory
-                    ? t("teamScoreboard.collapseHistory")
-                    : t("teamScoreboard.expandHistory", {
-                      formattedCount: formatNumber(history.length),
-                    })}
-                </button>
-              )}
             </div>
 
             {historyQuery.isError && (
@@ -311,7 +294,7 @@ export function TeamScoreboardView() {
                   </thead>
 
                   <tbody>
-                    {(expandedHistory ? history : history.slice(0, 5)).map(
+                    {history.map(
                       (row, index) => {
                         const formattedRound = formatNumber(row.round);
                         const roundLabel = row.incomplete

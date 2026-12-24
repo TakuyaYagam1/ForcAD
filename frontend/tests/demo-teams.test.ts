@@ -10,11 +10,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  createDemoCaptureTotals,
+  createDemoFlagCounters,
   createDemoHistory,
   createDemoTasks,
   createDemoTeamTasks,
   createDemoTeams,
   demoUuid,
+  DEMO_FLAG_COUNT_MAX,
+  DEMO_FLAG_COUNT_MIN,
   DEMO_INITIAL_CAPTURE_EVENTS,
   DEMO_INITIAL_ROUND,
 } from "../src/app/demo/data.ts";
@@ -51,6 +55,46 @@ test("demo roster is synthetic and lets the generic avatar fallback render", () 
   assert.equal(new Set(teams.map(({ name }) => {
     return name
   })).size, teams.length);
+});
+
+test("demo fixture flag counters are deterministic, stress sized, and cover every player cell", () => {
+  const teams = createDemoTeams().filter(({ kind }) => {
+    return kind === "player";
+  });
+  const tasks = createDemoTasks();
+  const first = createDemoTeamTasks(teams, tasks);
+  const second = createDemoTeamTasks(teams, tasks);
+  const captureTotals = createDemoCaptureTotals(DEMO_INITIAL_CAPTURE_EVENTS);
+
+  assert.deepEqual(first, second);
+  assert.equal(first.length, teams.length * tasks.length);
+  assert.equal(first.every(({ stolen, lost }) => {
+    return stolen >= DEMO_FLAG_COUNT_MIN &&
+      stolen <= DEMO_FLAG_COUNT_MAX &&
+      lost >= DEMO_FLAG_COUNT_MIN &&
+      lost <= DEMO_FLAG_COUNT_MAX;
+  }), true);
+  assert.equal(new Set(first.map(({ stolen }) => {
+    return stolen;
+  })).size, first.length);
+  assert.equal(new Set(first.map(({ lost }) => {
+    return lost;
+  })).size, first.length);
+
+  for (const cell of first) {
+    assert.deepEqual(
+      {
+        stolen: cell.stolen,
+        lost: cell.lost,
+      },
+      {
+        stolen: createDemoFlagCounters(cell.team_id, cell.task_id).stolen +
+          (captureTotals.get(`${cell.team_id}:${cell.task_id}`)?.stolen ?? 0),
+        lost: createDemoFlagCounters(cell.team_id, cell.task_id).lost +
+          (captureTotals.get(`${cell.team_id}:${cell.task_id}`)?.lost ?? 0),
+      },
+    );
+  }
 });
 
 test("demo tasks append Mail without shifting existing seed IDs or statuses", () => {

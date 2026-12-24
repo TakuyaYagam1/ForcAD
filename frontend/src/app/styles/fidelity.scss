@@ -384,6 +384,11 @@ body {
   border-radius: 0;
   background: transparent;
 }
+
+.history-panel .table-scroll {
+  max-height: 690px;
+  overflow-y: auto;
+}
 .history-panel .scoreboard-table {
   min-width: 650px;
   table-layout: fixed;
@@ -450,10 +455,6 @@ body {
 }
 .history-current .total-column {
   font-weight: 600;
-}
-.history-expand {
-  padding: 0;
-  font-size: 12px;
 }
 .history-caption {
   padding: 9px 16px;

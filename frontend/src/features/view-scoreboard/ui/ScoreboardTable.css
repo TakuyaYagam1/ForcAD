@@ -1,3 +1,31 @@
 .table-frame {
   position: relative;
 }
+
+.scoreboard-table .service-cell--wide-values {
+  min-height: 72px;
+}
+
+.scoreboard-table .service-cell--wide-values .service-metrics {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.scoreboard-table .service-cell--wide-values .service-metric {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scoreboard-table .service-cell--wide-values .service-metric:last-child {
+  grid-column: auto;
+}
+
+.scoreboard-table .service-cell--wide-values .service-metric strong {
+  max-width: none;
+  overflow: visible;
+  font-size: 15px;
+  text-overflow: clip;
+  white-space: nowrap;
+}

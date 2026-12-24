@@ -34,7 +34,7 @@ const statusDefinitions: StatusDefinition[] = [
   {
     code: 102,
     label: "CORRUPT",
-    color: "#ffe066",
+    color: "#78b9e6",
     badgeClassName: "bg-amber-500/15 text-amber-300 border-amber-500/40",
   },
   {
@@ -52,7 +52,7 @@ const statusDefinitions: StatusDefinition[] = [
   {
     code: 110,
     label: "CHECK FAILED",
-    color: "#78b9e6",
+    color: "#433f78",
     badgeClassName: "bg-slate-500/15 text-slate-300 border-slate-500/40",
   },
 ];

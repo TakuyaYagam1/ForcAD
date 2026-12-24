@@ -93,8 +93,6 @@ export const publicRu = {
     lost: "Потеряно",
     servicesTitle: "Состояние сервисов",
     historyTitle: "История раундов",
-    collapseHistory: "Свернуть историю",
-    expandHistory: "Показать всю историю ({{formattedCount}})",
     historyLoadError: "Не удалось загрузить историю.",
     retry: "Повторить",
     historyRegionLabel: "История раундов команды",
@@ -113,7 +111,6 @@ export const publicRu = {
   liveScoreboard: {
     title: "События захвата флагов",
     subtitle: "Каждый захват флага меняет расстановку сил.",
-    flagCaptures: "Захваты флагов",
     recentCompetitionEvents: "Последние события соревнования",
     reconnecting: "Ожидаем восстановления соединения с лентой событий.",
     searchLabel: "Найти событие по команде или сервису",
@@ -311,8 +308,6 @@ export const publicEn: typeof publicRu = {
     lost: "Lost",
     servicesTitle: "Service status",
     historyTitle: "Round history",
-    collapseHistory: "Collapse history",
-    expandHistory: "Show full history ({{formattedCount}})",
     historyLoadError: "Could not load the history.",
     retry: "Retry",
     historyRegionLabel: "Team round history",
@@ -331,7 +326,6 @@ export const publicEn: typeof publicRu = {
   liveScoreboard: {
     title: "Flag capture events",
     subtitle: "Every flag capture shifts the standings.",
-    flagCaptures: "Flag captures",
     recentCompetitionEvents: "Recent competition events",
     reconnecting: "Waiting for the event stream to reconnect.",
     searchLabel: "Find events by team or service",

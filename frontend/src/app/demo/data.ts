@@ -4,7 +4,7 @@ import type { TeamTaskStateRaw } from "@/entities/team-scoreboard/api";
 import type { RawTeamTask } from "@/entities/scoreboard/model/store";
 import { STATUS_OK } from "../../shared/config/statuses.ts";
 
-export const DEMO_ROUND_TIME = 120;
+export const DEMO_ROUND_TIME = 60;
 
 export const DEMO_INITIAL_ROUND = 128;
 
@@ -13,6 +13,30 @@ const DEMO_UUID_PREFIX = "0199f7c0-0000-7000-8000-";
 
 export function demoUuid(sequence: number): string {
   return `${DEMO_UUID_PREFIX}${sequence.toString(16).padStart(12, "0")}`;
+}
+
+export const DEMO_FLAG_COUNT_MIN = 10_000;
+
+export const DEMO_FLAG_COUNT_MAX = 100_000;
+
+const DEMO_FLAG_COUNT_SPAN = 89_000;
+
+function demoIdSequence(id: string): number {
+  return Number.parseInt(id.slice(-12), 16);
+}
+
+export function createDemoFlagCounters(
+  teamId: string,
+  taskId: string,
+): {
+  stolen: number;
+  lost: number;
+} {
+  const cellSeed = demoIdSequence(teamId) * 5 + demoIdSequence(taskId);
+  return {
+    stolen: DEMO_FLAG_COUNT_MIN + (cellSeed * 7_919) % DEMO_FLAG_COUNT_SPAN,
+    lost: DEMO_FLAG_COUNT_MIN + (cellSeed * 104_729 + 31) % DEMO_FLAG_COUNT_SPAN,
+  };
 }
 
 export interface DemoCapture {
@@ -281,6 +305,12 @@ export function createDemoTeamTasks(
       const teamId = team.id!;
       const taskId = task.id!;
       const captures = captureTotals.get(`${teamId}:${taskId}`);
+      const initialFlags = isNpc
+        ? {
+          stolen: 0,
+          lost: 0,
+        }
+        : createDemoFlagCounters(teamId, taskId);
       return {
         team_id: teamId,
         task_id: taskId,
@@ -288,8 +318,8 @@ export function createDemoTeamTasks(
           0,
           4800 - index * 350 - column * 90 + (captures?.scoreDelta ?? 0),
         ),
-        stolen: isNpc ? 0 : Math.max(0, 16 - index + column + (captures?.stolen ?? 0)),
-        lost: isNpc ? 0 : index + column + (captures?.lost ?? 0),
+        stolen: initialFlags.stolen + (captures?.stolen ?? 0),
+        lost: initialFlags.lost + (captures?.lost ?? 0),
         checks: 100,
         checks_passed: 100 - index - column,
         status,

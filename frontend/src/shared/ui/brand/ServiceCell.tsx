@@ -49,7 +49,7 @@ export function ServiceCell({
     : null;
   const sla = slaValue === null ? "-" : `${formatScore(slaValue)}%`;
   const score = value ? formatScore(value.score) : "-";
-  const flags = `+${formatScore(value?.stolen ?? 0)}/-${formatScore(value?.lost ?? 0)}`;
+  const flags = `+${formatScore(value?.stolen ?? 0)} / -${formatScore(value?.lost ?? 0)}`;
   const cellRef = useRef<HTMLButtonElement>(null);
   const slaRef = useRef<HTMLElement>(null);
   const flagsRef = useRef<HTMLElement>(null);

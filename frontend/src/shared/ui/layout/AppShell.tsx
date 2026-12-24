@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Radio } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
@@ -72,9 +73,6 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
               <BrandLogo />
               <span>{brand.name}</span>
             </Link>
-            {showPublicNavigation && (
-              <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
-            )}
             {headerProgress && <div className="header-progress">{headerProgress}</div>}
           </div>
 
@@ -89,6 +87,16 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
                   })}
                 </span>
               )}
+              {showPublicNavigation && (
+                <NavLink
+                  to="/circle"
+                  className="header-live-screen"
+                  aria-label={t("liveScreen")}
+                  title={t("liveScreen")}
+                >
+                  <Radio aria-hidden="true" focusable="false" />
+                </NavLink>
+              )}
               <span className="connection-dot" data-state={indicatorState} aria-hidden="true" />
               <span role="status">
                 {disconnected
@@ -100,6 +108,9 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
             </div>
             {headerActions}
             <LanguageSwitch />
+            {showPublicNavigation && (
+              <NavLink className="header-rules" to="/rules" end>{t("rules")}</NavLink>
+            )}
           </div>
         </div>
       </header>
