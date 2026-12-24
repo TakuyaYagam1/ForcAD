@@ -26,6 +26,47 @@ type stateErrorRepository struct {
 	err error
 }
 
+type hardResetRepository struct {
+	outbound.GameRepository
+
+	life       domain.Lifecycle
+	board      domain.BoardData
+	resetErr   error
+	resetCalls int
+}
+
+func (r *hardResetRepository) Lifecycle(context.Context) (domain.Lifecycle, error) {
+	return r.life, nil
+}
+
+func (r *hardResetRepository) ResetGameState(context.Context) error {
+	r.resetCalls++
+	return r.resetErr
+}
+
+func (r *hardResetRepository) Board(context.Context) (domain.BoardData, error) {
+	return r.board, nil
+}
+
+type hardResetPublisher struct {
+	events     []string
+	payloads   []any
+	resetCalls int
+	resetErr   error
+	publishErr error
+}
+
+func (p *hardResetPublisher) Publish(_ context.Context, event string, payload any) error {
+	p.events = append(p.events, event)
+	p.payloads = append(p.payloads, payload)
+	return p.publishErr
+}
+
+func (p *hardResetPublisher) ResetLiveScoreboard(context.Context) error {
+	p.resetCalls++
+	return p.resetErr
+}
+
 type attackDataRepository struct {
 	outbound.GameRepository
 
@@ -132,14 +173,21 @@ func TestScoreboardUsesPersistedFrozenProjection(t *testing.T) {
 	repo := &boardRepository{
 		board: domain.BoardData{
 			Lifecycle: domain.Lifecycle{
-				Config: domain.GameConfig{GameRunning: true, RealRound: 5},
+				Config: domain.GameConfig{
+					GameRunning: true,
+					RealRound:   5,
+				},
 				Session: domain.Session{
 					PublicBoardFrozen:   true,
 					PublicBoardSnapshot: snapshot,
 				},
 			},
-			Teams: []domain.Team{{ID: teamID}},
-			Tasks: []domain.Task{{ID: taskID}},
+			Teams: []domain.Team{{
+				ID: teamID,
+			}},
+			Tasks: []domain.Task{{
+				ID: taskID,
+			}},
 			Cells: []domain.Cell{{
 				TeamID: teamID,
 				TaskID: taskID,
@@ -840,5 +888,185 @@ func TestMutationErrorsKeepContextAndTypedMessage(t *testing.T) {
 
 	if !strings.HasPrefix(err.Error(), "usecase.Game.SaveTask - ") {
 		t.Fatalf("SaveTask() error has no location: %v", err)
+	}
+}
+
+func TestHardResetRejectsInvalidLifecycle(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		life domain.Lifecycle
+	}{
+		{
+			name: "running",
+			life: domain.Lifecycle{
+				Config: domain.GameConfig{
+					GameRunning: true,
+					RealRound:   1,
+				},
+				Session: domain.Session{
+					FinalStart: &now,
+					Generation: 3,
+				},
+			},
+		},
+		{
+			name: "practice",
+			life: domain.Lifecycle{
+				Config: domain.GameConfig{
+					RealRound: 1,
+				},
+				Session: domain.Session{
+					PracticeStart: &now,
+					Generation:    3,
+				},
+			},
+		},
+		{
+			name: "results pending",
+			life: domain.Lifecycle{
+				Config: domain.GameConfig{
+					RealRound: 1,
+				},
+				Session: domain.Session{
+					FinalStart: &now,
+					Generation: 3,
+				},
+				Pending: true,
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repo := &hardResetRepository{
+				life: test.life,
+			}
+			service := NewGame(repo, nil, &hardResetPublisher{}, slog.New(slog.DiscardHandler))
+
+			if err := service.HardReset(t.Context(), new(int64(3))); err == nil {
+				t.Fatal("HardReset() accepted invalid lifecycle")
+			}
+
+			if repo.resetCalls != 0 {
+				t.Fatalf("ResetGameState() calls = %d, want 0", repo.resetCalls)
+			}
+		})
+	}
+}
+
+func TestHardResetRejectsStaleGeneration(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	repo := &hardResetRepository{
+		life: domain.Lifecycle{
+			Config: domain.GameConfig{
+				RealRound: 1,
+			},
+			Session: domain.Session{
+				FinalStart: &now,
+				Generation: 3,
+			},
+		},
+	}
+	service := NewGame(repo, nil, &hardResetPublisher{}, slog.New(slog.DiscardHandler))
+
+	if err := service.HardReset(t.Context(), new(int64(2))); err == nil {
+		t.Fatal("HardReset() accepted stale generation")
+	}
+
+	if repo.resetCalls != 0 {
+		t.Fatalf("ResetGameState() calls = %d, want 0", repo.resetCalls)
+	}
+}
+
+func TestHardResetResetsCacheAndPublishesNewScoreboard(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	repo := &hardResetRepository{
+		life: domain.Lifecycle{
+			Config: domain.GameConfig{
+				RealRound: 1,
+			},
+			Session: domain.Session{
+				FinalStart: &now,
+				Generation: 3,
+			},
+		},
+		board: domain.BoardData{
+			Lifecycle: domain.Lifecycle{
+				Config: domain.GameConfig{
+					StartTime: now,
+				},
+				Session: domain.Session{
+					Generation: 4,
+				},
+			},
+		},
+	}
+	publisher := &hardResetPublisher{}
+	service := NewGame(repo, nil, publisher, slog.New(slog.DiscardHandler))
+
+	if err := service.HardReset(t.Context(), new(int64(3))); err != nil {
+		t.Fatal(err)
+	}
+
+	if repo.resetCalls != 1 {
+		t.Fatalf("ResetGameState() calls = %d, want 1", repo.resetCalls)
+	}
+
+	if publisher.resetCalls != 1 {
+		t.Fatalf("ResetLiveScoreboard() calls = %d, want 1", publisher.resetCalls)
+	}
+
+	if len(publisher.events) != 1 || publisher.events[0] != "init_scoreboard" {
+		t.Fatalf("published events = %v, want [init_scoreboard]", publisher.events)
+	}
+
+	payload, ok := publisher.payloads[0].(map[string]any)
+
+	if !ok {
+		t.Fatalf("published payload type = %T, want map", publisher.payloads[0])
+	}
+
+	board, ok := payload["data"].(domain.Scoreboard)
+
+	if !ok || board.Runtime.Generation != 4 {
+		t.Fatalf("published board = %#v, want generation 4", payload["data"])
+	}
+}
+
+func TestHardResetReportsCacheFailureAfterDatabaseReset(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	repo := &hardResetRepository{
+		life: domain.Lifecycle{
+			Config: domain.GameConfig{
+				RealRound: 1,
+			},
+			Session: domain.Session{
+				FinalStart: &now,
+				Generation: 3,
+			},
+		},
+		board: domain.BoardData{
+			Lifecycle: domain.Lifecycle{
+				Config: domain.GameConfig{
+					StartTime: now,
+				},
+				Session: domain.Session{
+					Generation: 4,
+				},
+			},
+		},
+	}
+	publisher := &hardResetPublisher{
+		resetErr: errors.New("redis unavailable"),
+	}
+	service := NewGame(repo, nil, publisher, slog.New(slog.DiscardHandler))
+
+	if err := service.HardReset(t.Context(), new(int64(3))); err == nil {
+		t.Fatal("HardReset() concealed cache reset failure")
+	}
+
+	if repo.resetCalls != 1 || publisher.resetCalls != 1 {
+		t.Fatalf("reset calls: database=%d cache=%d", repo.resetCalls, publisher.resetCalls)
 	}
 }

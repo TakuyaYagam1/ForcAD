@@ -23,6 +23,7 @@ type GameRepository interface {
 		generation *int64,
 		at time.Time,
 	) error
+	ResetGameState(ctx context.Context) error
 	SetPublicBoardFreeze(
 		ctx context.Context,
 		snapshot []byte,

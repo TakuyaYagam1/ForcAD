@@ -9,19 +9,19 @@ import (
 )
 
 type GameSettingsUpdate struct {
-	Generation       int64
-	SettingsVersion  string
-	Rounds           *int32
-	FlagLifetime     int32
-	GameHardness     float64
-	Inflation        bool
-	VolgaAttacksMode bool
-	RoundTime        int32
-	ExtraChecks      int32
+	Generation                   int64
+	SettingsVersion              string
+	Rounds                       *int32
+	FlagLifetime                 int32
+	GameHardness                 float64
+	Inflation                    bool
+	VolgaAttacksMode             bool
+	RoundTime                    int32
+	ExtraChecks                  int32
 	PublicScoreboardFreezeRounds int32
-	Mode             string
-	Timezone         string
-	StartTime        time.Time
+	Mode                         string
+	Timezone                     string
+	StartTime                    time.Time
 }
 
 const gameSettingsVersionPrefix = "v1:"

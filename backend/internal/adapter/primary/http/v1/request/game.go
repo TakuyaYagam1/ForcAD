@@ -12,10 +12,22 @@ func GameAction(req api.OptGameActionRequest, action string) (*int64, error) {
 
 	data, _ := req.Get()
 
-	if (action == "finish" || action == "start_final") && !data.Confirm.Or(false) {
+	if (action == "finish" || action == "start_final" || action == "hard_reset") && !data.Confirm.Or(false) {
 		return nil, fmt.Errorf("%s - game action confirmation is required: %w", location, &domain.ValidationError{
 			Message: "Game action confirmation is required",
 		})
+	}
+
+	if action == "hard_reset" {
+		value, ok := data.Generation.Get()
+
+		if !ok {
+			return nil, fmt.Errorf("%s - hard reset requires session generation: %w", location, &domain.ValidationError{
+				Message: "Game session generation is required",
+			})
+		}
+
+		return &value, nil
 	}
 
 	if value, ok := data.Generation.Get(); ok {

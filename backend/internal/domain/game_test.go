@@ -14,7 +14,9 @@ func TestAutoPublicBoardFreezeThreshold(t *testing.T) {
 			PublicScoreboardFreezeRounds: 3,
 			RealRound:                    8,
 		},
-		Session: Session{FinalStart: new(time.Time)},
+		Session: Session{
+			FinalStart: new(time.Time),
+		},
 	}
 
 	if !life.AutoPublicBoardFreeze() {

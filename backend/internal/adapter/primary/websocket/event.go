@@ -178,10 +178,7 @@ func (e *Events) subscribe(ctx context.Context) {
 	}
 }
 
-func (e *Events) consumeRedisEvents(
-	ctx context.Context,
-	eventsPubsub, livePubsub *redis.PubSub,
-) {
+func (e *Events) consumeRedisEvents(ctx context.Context, eventsPubsub, livePubsub *redis.PubSub) {
 	e.refreshCachedLiveScoreboard(ctx)
 	eventsMessages := eventsPubsub.Channel(
 		redis.WithChannelSize(128),

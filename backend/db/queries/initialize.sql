@@ -18,6 +18,19 @@ ON CONFLICT(team_id,task_id) DO NOTHING;
 -- name: ResetGameTables :exec
 TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, DispatchRuns, PublicAnnouncements, StolenFlags, Flags,
     TeamTasksLog, TeamTasks, ScheduleHistory, GameSession, GameConfig, Tasks, Teams, backup_team_logos;
+-- name: ReadSessionGeneration :one
+SELECT generation FROM GameSession WHERE id = 1 FOR UPDATE;
+
+-- name: ResetEphemeralGameTables :exec
+TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, CheckerActionLogs, DispatchRuns, PublicAnnouncements,
+    StolenFlags, Flags, TeamTasksLog, TeamTasks, ScheduleHistory, GameSession;
+
+-- name: ResetGameConfigRuntime :exec
+UPDATE GameConfig SET game_running = FALSE, real_round = 0 WHERE id = 1;
+
+-- name: InitializeSessionGeneration :exec
+INSERT INTO GameSession(id, generation) VALUES (1, $1);
+
 
 -- name: InitializeEmptySession :exec
 INSERT INTO GameSession(id) VALUES (1);

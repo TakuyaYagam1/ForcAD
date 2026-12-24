@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/TakuyaYagam1/ForcAD/config"
@@ -336,6 +337,59 @@ func (g *GameStore) ResetGameData(ctx context.Context) error {
 
 	if err := q.InitializeEmptySession(ctx); err != nil {
 		return fmt.Errorf("%s - initialize empty game session: %w", location, err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("%s - commit reset transaction: %w", location, err)
+	}
+
+	return nil
+}
+
+// ResetGameState preserves configuration while rebuilding ephemeral game state.
+func (g *GameStore) ResetGameState(ctx context.Context) error {
+	const location = "postgres.GameStore.ResetGameState"
+
+	tx, err := g.pool.Begin(ctx)
+
+	if err != nil {
+		return fmt.Errorf("%s - begin reset transaction: %w", location, err)
+	}
+
+	defer rollbackTransaction(ctx, tx)
+
+	q := sqlc.New(tx)
+
+	if err := q.LockInitialization(ctx); err != nil {
+		return fmt.Errorf("%s - lock game initialization for reset: %w", location, err)
+	}
+
+	generation, err := q.ReadSessionGeneration(ctx)
+
+	if err != nil {
+		return fmt.Errorf("%s - read current session generation: %w", location, err)
+	}
+
+	if generation == math.MaxInt64 {
+		return fmt.Errorf("%s - increment session generation: %w", location, &domain.StateError{
+			Message: "Game session generation limit reached",
+		})
+	}
+
+	if err := q.ResetEphemeralGameTables(ctx); err != nil {
+		return fmt.Errorf("%s - clear ephemeral game state: %w", location, err)
+	}
+
+	if err := q.ResetGameConfigRuntime(ctx); err != nil {
+		return fmt.Errorf("%s - reset game runtime configuration: %w", location, err)
+	}
+
+	if err := q.InitializeSessionGeneration(ctx, generation+1); err != nil {
+		return fmt.Errorf("%s - initialize reset game session: %w", location, err)
+	}
+
+	if err := q.InitializeGameCells(ctx); err != nil {
+		return fmt.Errorf("%s - initialize team task cells: %w", location, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {

@@ -368,9 +368,11 @@ func (g Game) validateRounds() error {
 	if g.Rounds != nil && (*g.Rounds < 1 || *g.Rounds > math.MaxInt32) {
 		return fmt.Errorf("%s - game.rounds must be a positive 32-bit integer or null", location)
 	}
+
 	if g.PublicScoreboardFreezeRounds < 0 || g.PublicScoreboardFreezeRounds > math.MaxInt32 {
 		return fmt.Errorf("%s - game.public_scoreboard_freeze_rounds must be a nonnegative 32-bit integer", location)
 	}
+
 	if g.Rounds != nil && g.PublicScoreboardFreezeRounds >= *g.Rounds {
 		return fmt.Errorf("%s - game.public_scoreboard_freeze_rounds must be less than game.rounds", location)
 	}

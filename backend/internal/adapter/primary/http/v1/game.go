@@ -34,6 +34,10 @@ func (h *gameHandler) ChangeAdminGameState(ctx context.Context, req api.OptGameA
 		if err := h.game.UnfreezePublicBoard(ctx, generation); err != nil {
 			return nil, fmt.Errorf("%s - unfreeze public scoreboard: %w", location, err)
 		}
+	case "hard_reset":
+		if err := h.game.HardReset(ctx, generation); err != nil {
+			return nil, fmt.Errorf("%s - hard reset game: %w", location, err)
+		}
 	default:
 		if err := h.game.ChangeState(ctx, action, generation); err != nil {
 			return nil, fmt.Errorf("%s - change game state: %w", location, err)

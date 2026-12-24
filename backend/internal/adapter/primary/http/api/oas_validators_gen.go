@@ -2868,6 +2868,8 @@ func (s ChangeAdminGameStateAction) Validate() error {
 		return nil
 	case "unfreeze":
 		return nil
+	case "hard_reset":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

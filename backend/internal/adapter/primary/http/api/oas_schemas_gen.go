@@ -2410,6 +2410,7 @@ const (
 	ChangeAdminGameStateActionFinish        ChangeAdminGameStateAction = "finish"
 	ChangeAdminGameStateActionFreeze        ChangeAdminGameStateAction = "freeze"
 	ChangeAdminGameStateActionUnfreeze      ChangeAdminGameStateAction = "unfreeze"
+	ChangeAdminGameStateActionHardReset     ChangeAdminGameStateAction = "hard_reset"
 )
 
 // AllValues returns all ChangeAdminGameStateAction values.
@@ -2423,6 +2424,7 @@ func (ChangeAdminGameStateAction) AllValues() []ChangeAdminGameStateAction {
 		ChangeAdminGameStateActionFinish,
 		ChangeAdminGameStateActionFreeze,
 		ChangeAdminGameStateActionUnfreeze,
+		ChangeAdminGameStateActionHardReset,
 	}
 }
 
@@ -2444,6 +2446,8 @@ func (s ChangeAdminGameStateAction) MarshalText() ([]byte, error) {
 	case ChangeAdminGameStateActionFreeze:
 		return []byte(s), nil
 	case ChangeAdminGameStateActionUnfreeze:
+		return []byte(s), nil
+	case ChangeAdminGameStateActionHardReset:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2476,6 +2480,9 @@ func (s *ChangeAdminGameStateAction) UnmarshalText(data []byte) error {
 		return nil
 	case ChangeAdminGameStateActionUnfreeze:
 		*s = ChangeAdminGameStateActionUnfreeze
+		return nil
+	case ChangeAdminGameStateActionHardReset:
+		*s = ChangeAdminGameStateActionHardReset
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

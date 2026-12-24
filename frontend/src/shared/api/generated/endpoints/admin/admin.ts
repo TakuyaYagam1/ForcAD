@@ -2752,11 +2752,11 @@ export const usePostAdminRoundRollback = <TError = ApiError,
   return useMutation(getPostAdminRoundRollbackMutationOptions(options), queryClient);
 }
 /**
- * start_final and finish require confirm=true. generation is an optional optimistic concurrency check.
+ * start_final, finish, and hard_reset require confirm=true. hard_reset also requires generation; generation is an optimistic concurrency check.
  * @summary Apply a game lifecycle action.
  */
 export const changeAdminGameState = (
-  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze',
+  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze' | 'hard_reset',
   gameActionRequest?: GameActionRequest,
   signal?: AbortSignal
 ) => {
@@ -2829,12 +2829,12 @@ export type ChangeAdminGameStateMutationResult = NonNullable<Awaited<ReturnType<
 export type ChangeAdminGameStateMutationBody = GameActionRequest | undefined
 export type ChangeAdminGameStateMutationError = ApiError
 export type ChangeAdminGameStateMutationVariables = {
-  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze';
+  action: 'start' | 'start_practice' | 'start_final' | 'pause' | 'resume' | 'finish' | 'freeze' | 'unfreeze' | 'hard_reset';
   data?: GameActionRequest
 }
 
 /**
- * start_final and finish require confirm=true. generation is an optional optimistic concurrency check.
+ * start_final, finish, and hard_reset require confirm=true. hard_reset also requires generation; generation is an optimistic concurrency check.
  * @summary Apply a game lifecycle action.
  */
 export const useChangeAdminGameState = <TError = ApiError,

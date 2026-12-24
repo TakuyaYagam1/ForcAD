@@ -3,8 +3,8 @@ post:
   tags:
   - admin
   summary: Apply a game lifecycle action.
-  description: start_final and finish require confirm=true. generation is an optional
-    optimistic concurrency check.
+  description: start_final, finish, and hard_reset require confirm=true. hard_reset
+    also requires generation; generation is an optimistic concurrency check.
   security:
   - sessionCookie: []
   parameters:
@@ -22,6 +22,7 @@ post:
       - finish
       - freeze
       - unfreeze
+      - hard_reset
   requestBody:
     required: false
     content:

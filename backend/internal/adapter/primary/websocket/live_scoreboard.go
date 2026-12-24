@@ -80,6 +80,42 @@ type liveScoreboardState struct {
 	lastAttemptAt  time.Time
 }
 
+// ResetLiveScoreboard clears all shared and process-local live scoreboard state.
+func (e *Events) ResetLiveScoreboard(ctx context.Context) error {
+	const location = "websocket.Events.ResetLiveScoreboard"
+
+	e.live.mu.Lock()
+	e.live.latest = nil
+	e.live.revision = 0
+	e.live.fingerprint = [sha256.Size]byte{}
+	e.live.hasFingerprint = false
+	e.live.pending = false
+	e.live.lastAttemptAt = time.Time{}
+	e.live.mu.Unlock()
+
+	if e.client == nil {
+		return nil
+	}
+
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+
+	defer cancel()
+
+	if err := e.client.Del(
+		bounded,
+		liveScoreboardLatestKey,
+		liveScoreboardRevisionKey,
+		liveScoreboardLatestRevisionKey,
+		liveScoreboardFingerprintKey,
+		liveScoreboardSampleKey,
+		liveScoreboardPublishedAtKey,
+	).Err(); err != nil {
+		return fmt.Errorf("%s - delete shared live scoreboard state: %w", location, err)
+	}
+
+	return nil
+}
+
 // TryLiveScoreboardSample acquires the per-second sample permit across replicas.
 func (e *Events) TryLiveScoreboardSample(ctx context.Context) (bool, error) {
 	const location = "websocket.Events.TryLiveScoreboardSample"

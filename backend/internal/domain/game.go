@@ -234,6 +234,7 @@ type BoardData struct {
 func (l Lifecycle) Finished() bool {
 	return !l.Config.GameRunning && (l.Config.RealRound > 0 || l.Session.PracticeStart != nil || l.Session.FinalStart != nil)
 }
+
 func (l Lifecycle) AutoPublicBoardFreeze() bool {
 	if l.Session.PublicBoardFrozen || l.Session.PublicBoardManualUnfreeze ||
 		!l.Config.GameRunning || l.Session.FinalStart == nil ||

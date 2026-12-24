@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -33,6 +34,11 @@ const (
 // Publisher sends live events; Game and Flags both use it.
 type Publisher interface {
 	Publish(ctx context.Context, topic string, payload any) error
+}
+
+// LiveScoreboardResetter clears shared and process-local live scoreboard state.
+type LiveScoreboardResetter interface {
+	ResetLiveScoreboard(ctx context.Context) error
 }
 
 type Game struct {
@@ -269,21 +275,23 @@ func (g *Game) UnfreezePublicBoard(ctx context.Context, generation *int64) error
 }
 
 func (g *Game) freezePublicBoard(ctx context.Context, generation *int64, manual bool) (domain.Scoreboard, error) {
+	const location = "usecase.Game.freezePublicBoard"
+
 	board, err := g.loadScoreboard(ctx)
 
 	if err != nil {
-		return domain.Scoreboard{}, err
+		return domain.Scoreboard{}, fmt.Errorf("%s - load scoreboard: %w", location, err)
 	}
 
 	board.Runtime.PublicBoardFrozen = true
 	snapshot, err := json.Marshal(board)
 
 	if err != nil {
-		return domain.Scoreboard{}, fmt.Errorf("encode public scoreboard snapshot: %w", err)
+		return domain.Scoreboard{}, fmt.Errorf("%s - encode public scoreboard snapshot: %w", location, err)
 	}
 
 	if err := g.repo.SetPublicBoardFreeze(ctx, snapshot, true, !manual, generation, time.Now()); err != nil {
-		return domain.Scoreboard{}, err
+		return domain.Scoreboard{}, fmt.Errorf("%s - persist public scoreboard freeze: %w", location, err)
 	}
 
 	g.Changed()
@@ -301,23 +309,49 @@ func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 
 	life, teams, tasks, cells := data.Lifecycle, data.Teams, data.Tasks, data.Cells
 
-	if life.Session.PublicBoardFrozen && !life.Finished() && len(life.Session.PublicBoardSnapshot) > 0 {
-		var frozen domain.Scoreboard
-
-		if err := json.Unmarshal(life.Session.PublicBoardSnapshot, &frozen); err != nil {
-			return domain.Scoreboard{}, fmt.Errorf("%s - decode frozen scoreboard snapshot: %w", location, err)
-		}
-
+	if frozen, ok, err := decodeFrozenScoreboard(life, location); err != nil {
+		return domain.Scoreboard{}, err
+	} else if ok {
 		return frozen, nil
 	}
 
+	state, err := publicGameState(life, cells, location)
+
+	if err != nil {
+		return domain.Scoreboard{}, err
+	}
+
+	board := publicScoreboard(life, teams, tasks, state)
+
+	if err := g.persistAutomaticFreeze(ctx, life, board, location); err != nil {
+		return domain.Scoreboard{}, err
+	}
+
+	return board, nil
+}
+
+func decodeFrozenScoreboard(life domain.Lifecycle, location string) (domain.Scoreboard, bool, error) {
+	if !life.Session.PublicBoardFrozen || life.Finished() || len(life.Session.PublicBoardSnapshot) == 0 {
+		return domain.Scoreboard{}, false, nil
+	}
+
+	var frozen domain.Scoreboard
+
+	if err := json.Unmarshal(life.Session.PublicBoardSnapshot, &frozen); err != nil {
+		return domain.Scoreboard{}, false, fmt.Errorf("%s - decode frozen scoreboard snapshot: %w", location, err)
+	}
+
+	return frozen, true, nil
+}
+
+func publicGameState(life domain.Lifecycle, cells []domain.Cell, location string) (domain.GameState, error) {
 	state := domain.GameState{
 		TeamTasks: make([]domain.PublicCell, 0, len(cells)),
 	}
 
 	if len(life.Session.Snapshot) > 0 {
-		if err = json.Unmarshal(life.Session.Snapshot, &state); err != nil {
-			return domain.Scoreboard{}, fmt.Errorf("%s - decode completed-round snapshot: %w", location, err)
+		if err := json.Unmarshal(life.Session.Snapshot, &state); err != nil {
+			return domain.GameState{}, fmt.Errorf("%s - decode completed-round snapshot: %w", location, err)
 		}
 	}
 
@@ -341,6 +375,15 @@ func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 		state.TeamTasks = append(state.TeamTasks, public)
 	}
 
+	return state, nil
+}
+
+func publicScoreboard(
+	life domain.Lifecycle,
+	teams []domain.Team,
+	tasks []domain.Task,
+	state domain.GameState,
+) domain.Scoreboard {
 	board := domain.Scoreboard{
 		State:   state,
 		Config:  life.Config,
@@ -357,20 +400,31 @@ func (g *Game) loadScoreboard(ctx context.Context) (domain.Scoreboard, error) {
 		board.Tasks = append(board.Tasks, task.Public())
 	}
 
-	if life.AutoPublicBoardFreeze() {
-		board.Runtime.PublicBoardFrozen = true
-		snapshot, err := json.Marshal(board)
+	return board
+}
 
-		if err != nil {
-			return domain.Scoreboard{}, fmt.Errorf("%s - encode automatic scoreboard snapshot: %w", location, err)
-		}
-
-		if err := g.repo.SetPublicBoardFreeze(ctx, snapshot, true, false, new(life.Session.Generation), time.Now()); err != nil {
-			return domain.Scoreboard{}, fmt.Errorf("%s - persist automatic scoreboard freeze: %w", location, err)
-		}
+func (g *Game) persistAutomaticFreeze(
+	ctx context.Context,
+	life domain.Lifecycle,
+	board domain.Scoreboard,
+	location string,
+) error {
+	if !life.AutoPublicBoardFreeze() {
+		return nil
 	}
 
-	return board, nil
+	board.Runtime.PublicBoardFrozen = true
+	snapshot, err := json.Marshal(board)
+
+	if err != nil {
+		return fmt.Errorf("%s - encode automatic scoreboard snapshot: %w", location, err)
+	}
+
+	if err := g.repo.SetPublicBoardFreeze(ctx, snapshot, true, false, new(life.Session.Generation), time.Now()); err != nil {
+		return fmt.Errorf("%s - persist automatic scoreboard freeze: %w", location, err)
+	}
+
+	return nil
 }
 
 type Standing struct {
@@ -506,6 +560,69 @@ func (g *Game) ChangeState(ctx context.Context, action string, generation *int64
 	}
 
 	g.Changed()
+	return nil
+}
+
+// HardReset clears ephemeral state after a completed final game.
+func (g *Game) HardReset(ctx context.Context, generation *int64) error {
+	const location = "usecase.Game.HardReset"
+
+	if generation == nil {
+		return fmt.Errorf("%s - require session generation: %w", location, &domain.ValidationError{
+			Message: "Game session generation is required",
+		})
+	}
+
+	life, err := g.Lifecycle(ctx)
+
+	if err != nil {
+		return fmt.Errorf("%s - read game lifecycle: %w", location, err)
+	}
+
+	runtime := life.Runtime(time.Now())
+
+	if *generation != life.Session.Generation {
+		return fmt.Errorf("%s - validate session generation: %w", location, &domain.StateError{
+			Message: "Game session has changed",
+		})
+	}
+
+	if runtime.Phase != "finished" || runtime.Practice || runtime.ResultsPending || life.Session.FinalStart == nil {
+		return fmt.Errorf("%s - validate hard reset state: %w", location, &domain.StateError{
+			Message: "Hard reset is available only after a finished final game",
+		})
+	}
+
+	if err := g.repo.ResetGameState(ctx); err != nil {
+		return fmt.Errorf("%s - reset game state: %w", location, err)
+	}
+
+	g.Changed()
+
+	var resetErr error
+
+	if resetter, ok := g.publisher.(LiveScoreboardResetter); ok {
+		resetErr = resetter.ResetLiveScoreboard(ctx)
+
+		if resetErr != nil && ctx.Err() != nil {
+			return fmt.Errorf("%s - reset live scoreboard cache: %w", location, resetErr)
+		}
+	}
+
+	board, boardErr := g.loadScoreboard(ctx)
+
+	var publishErr error
+
+	if boardErr == nil && g.publisher != nil {
+		publishErr = g.publisher.Publish(ctx, "init_scoreboard", map[string]any{
+			"data": board,
+		})
+	}
+
+	if err := errors.Join(resetErr, boardErr, publishErr); err != nil {
+		return fmt.Errorf("%s - complete hard reset publication: %w", location, err)
+	}
+
 	return nil
 }
 

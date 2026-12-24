@@ -698,6 +698,191 @@ func TestConfirmedResetPreservesSchemaAndMigrationLedger(t *testing.T) {
 	}
 }
 
+func TestHardResetPreservesConfigurationAndClearsRuntime(t *testing.T) {
+	pool, _ := testutil.Database(t)
+	ctx := t.Context()
+	store := postgres.NewGameStore(pool)
+
+	if _, err := store.Initialize(ctx, gameDocument(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	teams, tasks := gameEntityIDs(ctx, t, store)
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+
+	if err := store.ChangeState(ctx, "start_final", new(int64(0)), now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE GameConfig SET real_round = 1`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.ChangeState(ctx, "finish", new(int64(1)), now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
+	configBefore, err := store.Lifecycle(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	teamsBefore, err := store.Teams(ctx, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tasksBefore, err := store.Tasks(ctx, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var flagID uuid.UUID
+
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO Flags(flag, team_id, task_id, round, public_flag_data, private_flag_data)
+		VALUES ('flag-hard-reset', $1, $2, 1, 'public', 'private')
+		RETURNING id`, teams[0], tasks[0]).Scan(&flagID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `INSERT INTO StolenFlags(flag_id, attacker_id) VALUES ($1, $2)`, flagID, teams[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	var runID uuid.UUID
+
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO DispatchRuns(schedule_id, round, is_round, round_start)
+		VALUES ('hard-reset', 1, TRUE, 1)
+		RETURNING id`).Scan(&runID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO CheckerJobs(run_id, round, payload, action)
+		VALUES ($1, 1, '{}'::JSONB, 'check_only')`,
+		runID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO CheckerActionLogs(team_id, task_id, round, action, stage, started_at, finished_at, duration_ms, status)
+		VALUES ($1, $2, 1, 'check', 'check_only', $3, $3, 0, 101)`,
+		teams[0], tasks[0], now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO TeamTasksLog(team_id, task_id, round, status)
+		VALUES ($1, $2, 1, 103)`,
+		teams[0], tasks[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO GameRoundSnapshots(round, round_start, snapshot)
+		VALUES (1, 1, '{}'::JSONB);
+		INSERT INTO ScheduleHistory(id) VALUES ('hard-reset');
+		INSERT INTO PublicAnnouncements(title, markdown, author)
+		VALUES ('title', 'announcement', 'admin')`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		UPDATE TeamTasks
+		SET status = 103, stolen = 2, lost = 1, score = 99, checks = 3, checks_passed = 2,
+		    public_message = 'public', private_message = 'private', command = 'command'
+		WHERE team_id = $1 AND task_id = $2`, teams[0], tasks[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.ResetGameState(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	life, err := store.Lifecycle(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if life.Config.GameRunning || life.Config.RealRound != 0 || life.Session.Generation != configBefore.Session.Generation+1 ||
+		life.Session.FinalStart != nil || life.Session.PracticeStart != nil || life.Session.PausedAt != nil {
+		t.Fatalf("reset lifecycle: %+v", life)
+	}
+
+	teamsAfter, err := store.Teams(ctx, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tasksAfter, err := store.Tasks(ctx, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(teamsAfter) != len(teamsBefore) || len(tasksAfter) != len(tasksBefore) ||
+		teamsAfter[0].ID != teamsBefore[0].ID || teamsAfter[0].Token != teamsBefore[0].Token ||
+		tasksAfter[0].ID != tasksBefore[0].ID || tasksAfter[0].DefaultScore != tasksBefore[0].DefaultScore {
+		t.Fatalf("configuration changed: teams=%+v tasks=%+v", teamsAfter, tasksAfter)
+	}
+
+	var flags, stolen, logs, jobs, actionLogs, runs, snapshots, schedule, announcements int
+
+	if err := pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM Flags), (SELECT count(*) FROM StolenFlags),
+		       (SELECT count(*) FROM TeamTasksLog), (SELECT count(*) FROM CheckerJobs),
+		       (SELECT count(*) FROM CheckerActionLogs), (SELECT count(*) FROM DispatchRuns),
+		       (SELECT count(*) FROM GameRoundSnapshots), (SELECT count(*) FROM ScheduleHistory),
+		       (SELECT count(*) FROM PublicAnnouncements)`).Scan(
+		&flags, &stolen, &logs, &jobs, &actionLogs, &runs, &snapshots, &schedule, &announcements); err != nil {
+		t.Fatal(err)
+	}
+
+	if flags != 0 || stolen != 0 || logs != 0 || jobs != 0 || actionLogs != 0 || runs != 0 ||
+		snapshots != 0 || schedule != 0 || announcements != 0 {
+		t.Fatalf("ephemeral rows remain: %d %d %d %d %d %d %d %d %d",
+			flags, stolen, logs, jobs, actionLogs, runs, snapshots, schedule, announcements)
+	}
+
+	cells, err := store.Cells(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(cells) != len(teamsBefore)*len(tasksBefore) {
+		t.Fatalf("team task cells = %d, want %d", len(cells), len(teamsBefore)*len(tasksBefore))
+	}
+
+	for _, cell := range cells {
+		if cell.Status != -1 || cell.Stolen != 0 || cell.Lost != 0 || cell.Checks != 0 || cell.ChecksPassed != 0 ||
+			cell.Score != float64(tasksBefore[0].DefaultScore) || cell.PublicMessage != "" || cell.PrivateMessage != "" || cell.Command != "" {
+			t.Fatalf("team task was not reinitialized: %+v", cell)
+		}
+	}
+
+	if err := store.ResetGameState(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	life, err = store.Lifecycle(ctx)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if life.Session.Generation != configBefore.Session.Generation+2 {
+		t.Fatalf("second reset generation = %d, want %d", life.Session.Generation, configBefore.Session.Generation+2)
+	}
+}
+
 func finishRollbackDispatchRun(
 	t *testing.T,
 	pool *pgxpool.Pool,

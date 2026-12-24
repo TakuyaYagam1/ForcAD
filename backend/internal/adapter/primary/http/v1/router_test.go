@@ -108,6 +108,7 @@ type testGame struct {
 	publicHistoryTeam         uuid.UUID
 	publicHistoryTask         *uuid.UUID
 	publicHistoryThroughRound *int32
+	hardResetGeneration       *int64
 }
 
 func (*testGame) Teams(context.Context, bool) ([]domain.Team, error) {
@@ -124,6 +125,13 @@ func (g *testGame) ChangeState(_ context.Context, action string, _ *int64) error
 	g.changed = action
 	return nil
 }
+
+func (g *testGame) HardReset(_ context.Context, generation *int64) error {
+	g.changed = "hard_reset"
+	g.hardResetGeneration = generation
+	return nil
+}
+
 func (g *testGame) FreezePublicBoard(_ context.Context, _ *int64) error {
 	g.changed = "freeze"
 	return nil
@@ -702,6 +710,29 @@ func TestGameActionRequiresConfirmation(t *testing.T) {
 
 	if w := performRequest(r, "POST", "/api/v1/admin/game/finish/", `{"confirm":true}`, headers); w.Code != 200 || g.changed != "finish" {
 		t.Fatalf("confirmed finish: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestGameActionDispatchesHardReset(t *testing.T) {
+	g := &testGame{}
+	r := testRouter(t, "api", g, testAuth{}, &testFlags{})
+	headers := map[string]string{
+		"Cookie":       "session=valid",
+		"X-CSRF-Token": strings.Repeat("c", 64),
+	}
+
+	w := performRequest(r, "POST", "/api/v1/admin/game/hard_reset/", `{"confirm":true,"generation":1}`, headers)
+
+	if w.Code != http.StatusOK || g.changed != "hard_reset" ||
+		g.hardResetGeneration == nil || *g.hardResetGeneration != 1 {
+		t.Fatalf("hard reset action: status=%d changed=%q generation=%v body=%s",
+			w.Code, g.changed, g.hardResetGeneration, w.Body.String())
+	}
+
+	g.changed = ""
+
+	if w = performRequest(r, "POST", "/api/v1/admin/game/hard_reset/", `{"confirm":true}`, headers); w.Code != http.StatusBadRequest || g.changed != "" {
+		t.Fatalf("hard reset generation guard: status=%d changed=%q", w.Code, g.changed)
 	}
 }
 

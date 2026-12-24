@@ -513,7 +513,8 @@ func (s *Server) handleAdminLogoutRequest(
 
 // handleChangeAdminGameStateRequest handles changeAdminGameState operation.
 //
-// Start_final and finish require confirm=true. generation is an optional optimistic concurrency check.
+// Start_final, finish, and hard_reset require confirm=true. hard_reset also requires generation;
+// generation is an optimistic concurrency check.
 //
 // POST /api/v1/admin/game/{action}/
 func (s *Server) handleChangeAdminGameStateRequest(

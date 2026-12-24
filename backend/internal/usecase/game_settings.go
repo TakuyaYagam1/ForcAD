@@ -30,7 +30,23 @@ func (g *Game) UpdateGameSettings(ctx context.Context, input domain.GameSettings
 }
 
 func validateGameSettings(input domain.GameSettingsUpdate) error {
-	const location = "usecase.validateGameSettings"
+	if err := validateGameSettingsNumbers(input); err != nil {
+		return err
+	}
+
+	if err := validateGameSettingsMode(input); err != nil {
+		return err
+	}
+
+	if err := validateGameSettingsTime(input); err != nil {
+		return err
+	}
+
+	return validateGameHardness(input.GameHardness)
+}
+
+func validateGameSettingsNumbers(input domain.GameSettingsUpdate) error {
+	const location = "usecase.validateGameSettingsNumbers"
 
 	if input.Rounds != nil && *input.Rounds < 1 {
 		return fmt.Errorf("%s - validate round limit: %w", location, &domain.ValidationError{
@@ -62,6 +78,12 @@ func validateGameSettings(input domain.GameSettingsUpdate) error {
 		})
 	}
 
+	return nil
+}
+
+func validateGameSettingsMode(input domain.GameSettingsUpdate) error {
+	const location = "usecase.validateGameSettingsMode"
+
 	if input.Mode != "classic" && input.Mode != "blitz" {
 		return fmt.Errorf("%s - validate game mode: %w", location, &domain.ValidationError{
 			Message: "Game mode must be classic or blitz",
@@ -74,11 +96,13 @@ func validateGameSettings(input domain.GameSettingsUpdate) error {
 		})
 	}
 
-	if err := validateGameSettingsTime(input); err != nil {
-		return err
-	}
+	return nil
+}
 
-	if math.IsNaN(input.GameHardness) || math.IsInf(input.GameHardness, 0) || input.GameHardness <= 1 {
+func validateGameHardness(value float64) error {
+	const location = "usecase.validateGameHardness"
+
+	if math.IsNaN(value) || math.IsInf(value, 0) || value <= 1 {
 		return fmt.Errorf("%s - validate game hardness: %w", location, &domain.ValidationError{
 			Message: "Game hardness must be finite and greater than 1",
 		})

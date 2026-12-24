@@ -80,12 +80,51 @@ func (q *Queries) InitializeGameCells(ctx context.Context) error {
 	return err
 }
 
+const initializeSessionGeneration = `-- name: InitializeSessionGeneration :exec
+INSERT INTO GameSession(id, generation) VALUES (1, $1)
+`
+
+func (q *Queries) InitializeSessionGeneration(ctx context.Context, generation int64) error {
+	_, err := q.db.Exec(ctx, initializeSessionGeneration, generation)
+	return err
+}
+
 const lockInitialization = `-- name: LockInitialization :exec
 SELECT pg_advisory_xact_lock(718221946)
 `
 
 func (q *Queries) LockInitialization(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockInitialization)
+	return err
+}
+
+const readSessionGeneration = `-- name: ReadSessionGeneration :one
+SELECT generation FROM GameSession WHERE id = 1 FOR UPDATE
+`
+
+func (q *Queries) ReadSessionGeneration(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, readSessionGeneration)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
+const resetEphemeralGameTables = `-- name: ResetEphemeralGameTables :exec
+TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, CheckerActionLogs, DispatchRuns, PublicAnnouncements,
+    StolenFlags, Flags, TeamTasksLog, TeamTasks, ScheduleHistory, GameSession
+`
+
+func (q *Queries) ResetEphemeralGameTables(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, resetEphemeralGameTables)
+	return err
+}
+
+const resetGameConfigRuntime = `-- name: ResetGameConfigRuntime :exec
+UPDATE GameConfig SET game_running = FALSE, real_round = 0 WHERE id = 1
+`
+
+func (q *Queries) ResetGameConfigRuntime(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, resetGameConfigRuntime)
 	return err
 }
 

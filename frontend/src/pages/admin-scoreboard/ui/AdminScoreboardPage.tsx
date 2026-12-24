@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { StatusesBar } from "@/features/view-scoreboard/ui/StatusesBar";
 import { GameControls } from "@/features/manage-game/ui/GameControls";
 import { GameSettings } from "@/features/manage-game/ui/GameSettings";
+import { HardResetButton } from "@/features/manage-game/ui/HardResetButton";
 import { AdminShell } from "@/widgets/admin-shell/ui/AdminShell";
 import { ScoreboardWidget } from "@/widgets/scoreboard/ui/ScoreboardWidget";
 import { Plus } from "lucide-react";
@@ -45,6 +46,7 @@ export function AdminScoreboardPage({ toolbarActions }: {
             <GameControls />
             <AnnouncementComposer />
             <GameSettings />
+            <HardResetButton />
           </div>
         </div>
         <ScoreboardWidget

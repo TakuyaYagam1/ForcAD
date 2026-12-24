@@ -373,6 +373,11 @@ export const adminRu = {
     finish: "Завершить игру",
     freeze: "Заморозить публичный скорборд",
     unfreeze: "Разморозить публичный скорборд",
+    hardReset: "Полный сброс игры",
+    hardResetConfirmTitle: "Сбросить завершенную игру?",
+    hardResetConfirmation:
+      "Сначала будет скачан архив игры. Затем очки, флаги, проверки и история будут очищены. Команды, сервисы, токены и настройки сохранятся.",
+    hardResetConfirm: "Скачать архив и сбросить",
     confirmTitle: "{{action}}?",
     practiceConfirmation:
       "Проверки и прием флагов начнутся сейчас. Старт по расписанию остается {{date}}. После завершения теста или при наступлении этой даты тестовые очки, флаги и история очистятся. Команды, токены и настройки сохранятся.",
@@ -389,6 +394,8 @@ export const adminRu = {
         "Состояние игры изменилось. Обнови страницу перед следующей командой.",
       commandFailed:
         "Не удалось подтвердить результат команды. Проверь статус игры перед повторной попыткой.",
+      hardResetFailed:
+        "Не удалось выполнить полный сброс. Архив мог быть скачан, проверь статус игры перед повтором.",
     },
   },
   teamTaskLog: {
@@ -827,6 +834,11 @@ export const adminEn: typeof adminRu = {
     finish: "End game",
     freeze: "Freeze public scoreboard",
     unfreeze: "Unfreeze public scoreboard",
+    hardReset: "Hard reset game",
+    hardResetConfirmTitle: "Reset the finished game?",
+    hardResetConfirmation:
+      "The game archive will download first. Then points, flags, checks, and history will be cleared. Teams, services, tokens, and settings will be kept.",
+    hardResetConfirm: "Download archive and reset",
     confirmTitle: "{{action}}?",
     practiceConfirmation:
       "Checks and flag submissions will start now. The scheduled start remains {{date}}. Test points, flags, and history will be cleared when the practice ends or when that time arrives. Teams, tokens, and settings will be kept.",
@@ -843,6 +855,8 @@ export const adminEn: typeof adminRu = {
         "The game state changed. Refresh the page before sending another command.",
       commandFailed:
         "Could not confirm the command result. Check the game status before trying again.",
+      hardResetFailed:
+        "The hard reset failed. The archive may have downloaded; check the game state before retrying.",
     },
   },
   teamTaskLog: {
