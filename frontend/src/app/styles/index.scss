@@ -479,6 +479,35 @@
   align-items: center;
   gap: 10px;
 }
+.game-status-banners {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.game-status-banner {
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid rgb(244 199 101 / 24%);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.game-status-banner--paused {
+  color: #f8e6b0;
+  background: rgb(244 199 101 / 5%);
+}
+
+.game-status-banner--frozen {
+  color: #d7edff;
+  border-color: rgb(125 200 255 / 24%);
+  background: rgb(125 200 255 / 5%);
+}
 .round-line {
   display: flex;
   align-items: center;

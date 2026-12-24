@@ -236,7 +236,7 @@ func (l Lifecycle) Finished() bool {
 }
 
 func (l Lifecycle) AutoPublicBoardFreeze() bool {
-	if l.Session.PublicBoardFrozen || l.Session.PublicBoardManualUnfreeze ||
+	if l.Session.PublicBoardFrozen ||
 		!l.Config.GameRunning || l.Session.FinalStart == nil ||
 		l.Config.PublicScoreboardFreezeRounds <= 0 || l.Config.Rounds == nil {
 		return false

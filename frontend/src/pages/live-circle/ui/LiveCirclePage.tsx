@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 import { useFirstBlood } from "@/entities/live-scoreboard/api";
 import {
   applyLiveScoreboardFrame,
@@ -14,6 +13,7 @@ import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import { DEMO_MODE } from "@/app/demo/mode";
 import { brand } from "@/app/config/brand";
 import { ScreenArt } from "./ScreenArt";
+import { GameStatusBanners } from "@/shared/ui/layout/GameStatusBanners";
 import type { ScreenFrameSource } from "../model/screenFrame";
 import "./live-circle.css";
 
@@ -42,8 +42,6 @@ export function LiveCirclePage() {
   const pausedSeconds = useScoreboardStore((state) => state.pausedSeconds);
   const generation = useScoreboardStore((state) => state.generation);
   const circleTransfers = useLiveScoreboardStore((state) => state.circleTransfers);
-  const publicScoreboardFreezeRounds = useScoreboardStore((state) => state.publicScoreboardFreezeRounds);
-  const { t } = useTranslation("shell");
   const firstBlood = useFirstBlood();
   const [demoCaptures, setDemoCaptures] = useState<CircleFlagTransfer[]>([]);
 
@@ -168,15 +166,7 @@ export function LiveCirclePage() {
         <ArrowLeft aria-hidden="true" focusable="false" />
         <span>{selectedTeamId ? "Live circle" : "Scoreboard"}</span>
       </Link>
-      {publicBoardFrozen && phase !== "finished" && (
-        <p className="live-circle__frozen" role="status" data-testid="public-board-frozen">
-          {publicScoreboardFreezeRounds > 0
-            ? t("frozenWithRounds", {
-              count: Math.max(0, (roundLimit ?? round) - round + 1),
-            })
-            : t("frozen")}
-        </p>
-      )}
+      <GameStatusBanners />
       <ScreenArt
         source={source}
         scene={scene}

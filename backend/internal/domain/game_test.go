@@ -29,10 +29,11 @@ func TestAutoPublicBoardFreezeThreshold(t *testing.T) {
 		t.Fatal("round 7 should remain live")
 	}
 
+	life.Config.RealRound = 8
 	life.Session.PublicBoardManualUnfreeze = true
 
-	if life.AutoPublicBoardFreeze() {
-		t.Fatal("manual unfreeze should suppress automatic refreeze")
+	if !life.AutoPublicBoardFreeze() {
+		t.Fatal("manual unfreeze should not suppress automatic freeze at the threshold")
 	}
 
 	life.Session.PublicBoardManualUnfreeze = false

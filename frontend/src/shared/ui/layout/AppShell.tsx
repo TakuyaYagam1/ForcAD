@@ -7,6 +7,7 @@ import { usePageEntrance } from "@/shared/lib/usePageEntrance";
 import { gameStatusLabel } from "@/shared/lib/gameStatus";
 import { brand } from "@/app/config/brand";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { GameStatusBanners } from "./GameStatusBanners";
 
 export function AppShell({ children, headerActions, headerProgress, headerNavigation, showNavigation = true }: {
   children: ReactNode;
@@ -49,12 +50,6 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
   });
   const resultsPending = useScoreboardStore((state) => {
     return state.resultsPending
-  });
-  const publicBoardFrozen = useScoreboardStore((state) => {
-    return state.publicBoardFrozen
-  });
-  const publicBoardFreezeRounds = useScoreboardStore((state) => {
-    return state.publicScoreboardFreezeRounds
   });
   const disconnected = Boolean(error) || (!connected && teams !== null);
   const indicatorState = disconnected ? "disconnected" : teams ? phase : "connecting";
@@ -122,27 +117,7 @@ export function AppShell({ children, headerActions, headerProgress, headerNaviga
       </header>
 
       <main ref={mainRef} id="main-content" className="site-main">
-        {phase === "paused" && (
-          <div
-            className="mx-auto my-3 max-w-screen-xl rounded border border-amber-300/20 bg-amber-300/5 px-4 py-3 text-sm text-amber-100"
-            role="status"
-          >
-            {t("paused")}
-          </div>
-        )}
-        {showPublicNavigation && publicBoardFrozen && phase !== "finished" && (
-          <div
-            className="mx-auto my-3 w-fit max-w-[calc(100%-2rem)] rounded border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-center text-sm text-sky-100"
-            role="status"
-            data-testid="public-board-frozen"
-          >
-            {publicBoardFreezeRounds > 0
-              ? t("frozenWithRounds", {
-                count: Math.max(0, (roundLimit ?? round) - round + 1),
-              })
-              : t("frozen")}
-          </div>
-        )}
+        <GameStatusBanners showPublicFreeze={showPublicNavigation} />
         {children}
       </main>
       <footer className="site-footer">
