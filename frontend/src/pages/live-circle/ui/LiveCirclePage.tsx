@@ -144,16 +144,15 @@ export function LiveCirclePage() {
 
   return (
     <main className="live-circle" id="main-content" data-scene={scene}>
-      {selectedTeamId && (
-        <Link
-          className="live-circle__back"
-          to="/circle"
-          aria-label="Back to live circle"
-          title="Back to live circle"
-        >
-          <ArrowLeft aria-hidden="true" focusable="false" />
-        </Link>
-      )}
+      <Link
+        className="live-circle__back"
+        to={selectedTeamId ? "/circle" : "/"}
+        aria-label={selectedTeamId ? "Back to live circle" : "Back to scoreboard"}
+        title={selectedTeamId ? "Back to live circle" : "Back to scoreboard"}
+      >
+        <ArrowLeft aria-hidden="true" focusable="false" />
+        <span>{selectedTeamId ? "Live circle" : "Scoreboard"}</span>
+      </Link>
       <ScreenArt
         source={source}
         scene={scene}

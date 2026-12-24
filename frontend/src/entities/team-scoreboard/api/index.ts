@@ -1,6 +1,5 @@
 import { getClientTeamHistory } from "@/shared/api/generated/endpoints";
-import { infiniteQueryOptions, queryOptions, skipToken } from "@tanstack/react-query";
-import type { TeamTaskStateRaw } from "../model/normalizeHistory";
+import { infiniteQueryOptions, skipToken } from "@tanstack/react-query";
 
 export type { TeamTaskState, TeamTaskStateRaw } from "../model/normalizeHistory";
 
@@ -12,13 +11,28 @@ export function teamHistoryQueryOptions(
   generation: number,
 ) {
   const queryKey = ["team-history", teamId, publishedRound, generation] as const;
-  return queryOptions<TeamTaskStateRaw[]>({
+  return infiniteQueryOptions({
     queryKey,
+    initialPageParam: publishedRound,
+    enabled: Boolean(teamId && publishedRound > 0),
     queryFn: teamId === null
       ? skipToken
-      : ({ signal }) => {
-        return getClientTeamHistory(teamId, undefined, signal)
+      : ({ pageParam, signal }) => {
+        return getClientTeamHistory(teamId, {
+          through_round: pageParam,
+        }, signal)
       },
+    getNextPageParam: (page, _pages, through) => {
+      const oldest = page.at(-1)?.round;
+      const rounds = new Set(page.map((entry) => {
+        return entry.round;
+      }));
+      if (rounds.size < TEAM_HISTORY_PAGE_SIZE || oldest === undefined || oldest <= 1 || oldest > through) {
+        return undefined;
+      }
+
+      return oldest - 1;
+    },
     staleTime: 10_000,
   });
 }

@@ -14,14 +14,17 @@
   top: 24px;
   left: 24px;
   z-index: 30;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 11px;
   border: 1px solid rgb(230 237 245 / 28%);
-  border-radius: 50%;
+  border-radius: 999px;
   background: rgb(7 17 27 / 82%);
   color: #e6edf5;
+  font: 600 13px/1 var(--font-sans, "Space Grotesk", sans-serif);
+  letter-spacing: 0.02em;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
@@ -33,8 +36,9 @@
 }
 
 .live-circle__back svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
 }
 
 .live-circle-art {

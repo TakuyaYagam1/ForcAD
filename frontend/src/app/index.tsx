@@ -8,6 +8,7 @@ import App from "./App";
 import "./styles/tailwind.css";
 import "./styles/index.scss";
 import "./styles/fidelity.scss";
+import "./styles/public-layout.scss";
 import { LiveEventsProvider } from "./providers/LiveEventsProvider";
 import { DEMO_MODE } from "./demo/mode";
 import type { ComponentType } from "react";

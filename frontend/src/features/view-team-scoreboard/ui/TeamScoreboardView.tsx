@@ -13,9 +13,9 @@ import { ScoreValue } from "@/shared/ui/brand/ScoreValue";
 import { ServiceCell } from "@/shared/ui/brand/ServiceCell";
 import { StatCard } from "@/shared/ui/brand/StatCard";
 import { TeamAvatar } from "@/shared/ui/brand/TeamAvatar";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getLocale } from "@/shared/i18n";
@@ -60,13 +60,33 @@ export function TeamScoreboardView() {
     return sum + value.lost
   }, 0);
 
-  const historyQuery = useQuery({
+  const historyQuery = useInfiniteQuery({
     ...teamHistoryQueryOptions(teamId, publishedRound, generation),
     refetchInterval: 10000,
   });
+  const {
+    fetchNextPage,
+    hasNextPage,
+    isFetchNextPageError,
+    isFetchingNextPage,
+  } = historyQuery;
+
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage || isFetchNextPageError) {
+      return;
+    }
+
+    void fetchNextPage();
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchNextPageError,
+    isFetchingNextPage,
+  ]);
+
   const normalizedHistory = useMemo(
     () => {
-      return normalizeTeamTaskHistory(historyQuery.data ?? [])
+      return normalizeTeamTaskHistory(historyQuery.data?.pages.flat() ?? [])
     },
     [historyQuery.data],
   );

@@ -422,6 +422,17 @@
 }
 
 @media (min-width: 901px) {
+  body .scoreboard-page--compact .table-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body .scoreboard-page--compact .scoreboard-table {
+    width: 100%;
+    min-width: 100%;
+    table-layout: fixed;
+  }
+
   .scoreboard-page--compact.scoreboard-page--dense .scoreboard-table td {
     height: var(--scoreboard-row-height, 32px);
     padding: 1px 4px;
@@ -734,3 +745,4 @@
     right: 6px;
   }
 }
+

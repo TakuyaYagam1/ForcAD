@@ -1347,3 +1347,106 @@ body {
     gap: 14px;
   }
 }
+
+/* Public typography */
+.scoreboard-table th,
+.status-legend span,
+.main-nav a,
+.header-rules {
+  font-family: var(--font-display);
+}
+
+.team-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.team-ip {
+  font-family: var(--font-mono);
+}
+
+.score-value {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+.service-metric > span {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.service-metric strong {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .history-panel .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 900px) {
+  .site-header .header-inner {
+    min-height: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 12px 0;
+  }
+
+  .site-header .header-brand {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .site-header .header-tools {
+    order: 2;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .site-header .header-status {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .site-header .header-status .header-round {
+    grid-column: auto;
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+  .site-header .header-status [role="status"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-header .language-switch,
+  .site-header .header-rules {
+    flex: 0 0 auto;
+  }
+
+  .site-header .main-nav {
+    order: 3;
+    flex-basis: 100%;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    margin-top: 0;
+    justify-content: center;
+  }
+}

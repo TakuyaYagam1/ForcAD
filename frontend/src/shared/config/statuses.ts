@@ -28,31 +28,31 @@ const statusDefinitions: StatusDefinition[] = [
   {
     code: STATUS_OK,
     label: "UP",
-    color: "#6be273",
+    color: "#7dfc74",
     badgeClassName: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   },
   {
     code: 102,
     label: "CORRUPT",
-    color: "#78b9e6",
+    color: "#5191ff",
     badgeClassName: "bg-amber-500/15 text-amber-300 border-amber-500/40",
   },
   {
     code: 103,
     label: "MUMBLE",
-    color: "#ff8c42",
+    color: "#ff9114",
     badgeClassName: "bg-orange-500/15 text-orange-300 border-orange-500/40",
   },
   {
     code: 104,
     label: "DOWN",
-    color: "#ff4554",
+    color: "#ff5b5b",
     badgeClassName: "bg-red-500/15 text-red-300 border-red-500/40",
   },
   {
     code: 110,
     label: "CHECK FAILED",
-    color: "#433f78",
+    color: "#ffff00",
     badgeClassName: "bg-slate-500/15 text-slate-300 border-slate-500/40",
   },
 ];

@@ -1,4 +1,81 @@
 @font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-300.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/brand/fonts/BarlowCondensed-800.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/brand/fonts/SpaceGrotesk-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/brand/fonts/SpaceGrotesk-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/brand/fonts/SpaceGrotesk-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/brand/fonts/IBMPlexMono-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/brand/fonts/IBMPlexMono-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/brand/fonts/IBMPlexMono-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
   font-family: "Spectral";
   src: url("/brand/fonts/Spectral-Regular.woff2") format("woff2");
   font-style: normal;
@@ -44,6 +121,9 @@
     --panel: #0c1a28;
     --soft: #9cabc0;
     --line: rgb(143 169 200 / 14%);
+    --font-display: "Barlow Condensed", "Inter Tight", sans-serif;
+    --font-sans: "Space Grotesk", "Inter Tight", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "Inter Tight", ui-monospace, monospace;
   }
   * {
     border-color: hsl(var(--border));
@@ -53,7 +133,7 @@
     margin: 0;
     background: var(--ink);
     color: var(--ivory);
-    font-family: "Inter Tight", Arial, sans-serif;
+    font-family: var(--font-sans);
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
   }
