@@ -150,7 +150,7 @@ export function LiveCirclePage() {
         <ArrowLeft aria-hidden="true" focusable="false" />
         <span>{selectedTeamId ? "Live circle" : "Scoreboard"}</span>
       </Link>
-      {publicBoardFrozen && (
+      {publicBoardFrozen && phase !== "finished" && (
         <p className="live-circle__frozen" role="status" data-testid="public-board-frozen">
           {publicScoreboardFreezeRounds > 0
             ? t("frozenWithRounds", {
