@@ -107,6 +107,17 @@ export function notificationToLiveEvent(
   };
 }
 
+export function circleTransferFromFlagEvent(event: FlagLiveEvent): CircleFlagTransfer {
+  return {
+    id: event.id,
+    ts: event.ts,
+    kind: "circle_flag_transfer",
+    attackerId: event.attackerId,
+    victimId: event.victimId,
+    taskId: event.taskId,
+  };
+}
+
 export function resolveEventNames(
   event: LiveEvent,
   teams: readonly {

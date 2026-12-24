@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  circleTransferFromFlagEvent,
   mergeLiveEvents,
   notificationToLiveEvent,
   publicEventToLiveEvent,
@@ -49,6 +50,34 @@ test("feed hydration replaces a matching live notification with its durable even
 
   assert.equal(capture.flagRound, 7);
   assert.equal(capture.captureRound, 9);
+});
+
+test("durable flag captures can seed a circle transfer with stable identity", () => {
+  const event = publicEventToLiveEvent({
+    id: "flag_stolen:durable:team",
+    kind: "flag_stolen",
+    created_at: "2026-10-28T12:00:00Z",
+    attacker_id: "attacker",
+    victim_id: "victim",
+    task_id: "task",
+    flag_round: 7,
+    capture_round: 9,
+  });
+
+  assert.ok(event);
+  if (event.kind !== "flag_stolen") {
+    assert.fail("expected a flag capture");
+  }
+
+  const transfer = circleTransferFromFlagEvent(event);
+  assert.deepEqual(transfer, {
+    id: "flag_stolen:durable:team",
+    ts: Date.parse("2026-10-28T12:00:00Z"),
+    kind: "circle_flag_transfer",
+    attackerId: "attacker",
+    victimId: "victim",
+    taskId: "task",
+  });
 });
 
 test("live notification uses names from an already loaded scoreboard", () => {

@@ -3,6 +3,7 @@ import { devtools } from "zustand/middleware";
 import { useScoreboardStore } from "@/entities/scoreboard/model/store";
 import type { FlagNotificationOutput } from "@/shared/api/generated/schemas/flagNotification.zod";
 import {
+  circleTransferFromFlagEvent,
   mergeLiveEvents,
   notificationToLiveEvent,
   publicEventToLiveEvent,
@@ -22,9 +23,26 @@ interface LiveScoreboardState {
 
   hydrateEvents: (feed: PublicEventRecord[], replace?: boolean) => void;
   pushNotification: (payload: FlagNotificationOutput) => void;
-  pushCircleTransfer: (payload: CircleFlagTransferPayload) => void;
+  pushCircleTransfer: (
+    payload: CircleFlagTransferPayload,
+    identity?: Pick<CircleFlagTransfer, "id" | "ts">,
+  ) => void;
   setError: (error: "connectionLost" | null) => void;
   clear: () => void;
+}
+
+function mergeCircleTransfers(
+  current: CircleFlagTransfer[],
+  incoming: CircleFlagTransfer[],
+): CircleFlagTransfer[] {
+  const byId = new Map(current.map((transfer) => {
+    return [transfer.id, transfer];
+  }));
+  for (const transfer of incoming) {
+    byId.set(transfer.id, transfer);
+  }
+
+  return [...byId.values()].slice(-100);
 }
 
 export const useLiveScoreboardStore = create<LiveScoreboardState>()(
@@ -53,9 +71,20 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
           .filter((event): event is LiveEvent => {
             return event !== null
           });
+        const transfers = incoming
+          .filter((event): event is Extract<LiveEvent, {
+            kind: "flag_stolen"
+          }> => {
+            return event.kind === "flag_stolen";
+          })
+          .map(circleTransferFromFlagEvent);
         set((state) => {
           return {
             events: mergeLiveEvents(replace ? [] : state.events, incoming),
+            circleTransfers: mergeCircleTransfers(
+              replace ? [] : state.circleTransfers,
+              transfers,
+            ),
             error: null,
           }
         });
@@ -72,19 +101,28 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
         }
 
         const event = resolveEventNames(notificationToLiveEvent(payload), teams, tasks);
+        if (event.kind !== "flag_stolen") {
+          return;
+        }
+
         set((state) => {
           return {
             events: mergeLiveEvents(state.events, [event]),
+            circleTransfers: mergeCircleTransfers(
+              state.circleTransfers,
+              [circleTransferFromFlagEvent(event)],
+            ),
             error: null,
           }
         });
       },
 
-      pushCircleTransfer: (payload) => {
+      pushCircleTransfer: (payload, identity) => {
         const now = Date.now();
         const transfer: CircleFlagTransfer = {
-          id: `${now}:${payload.attacker_id}:${payload.victim_id}:${payload.task_id ?? ""}`,
-          ts: now,
+          id: identity?.id ??
+            `${now}:${payload.attacker_id}:${payload.victim_id}:${payload.task_id ?? ""}`,
+          ts: identity?.ts ?? now,
           kind: "circle_flag_transfer",
           attackerId: payload.attacker_id,
           victimId: payload.victim_id,
@@ -93,7 +131,7 @@ export const useLiveScoreboardStore = create<LiveScoreboardState>()(
           } : {}),
         };
         return set((state) => ({
-          circleTransfers: [...state.circleTransfers.slice(-99), transfer],
+          circleTransfers: mergeCircleTransfers(state.circleTransfers, [transfer]),
         }));
       },
     }
