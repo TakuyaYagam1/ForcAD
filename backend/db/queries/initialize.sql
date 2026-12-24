@@ -22,8 +22,21 @@ TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, DispatchRuns, PublicAnnouncement
 SELECT generation FROM GameSession WHERE id = 1 FOR UPDATE;
 
 -- name: ResetEphemeralGameTables :exec
-TRUNCATE TABLE GameRoundSnapshots, CheckerJobs, CheckerActionLogs, DispatchRuns, PublicAnnouncements,
-    StolenFlags, Flags, TeamTasksLog, TeamTasks, ScheduleHistory, GameSession;
+DO $$
+BEGIN
+    DELETE FROM CheckerJobs;
+    DELETE FROM DispatchRuns;
+    DELETE FROM StolenFlags;
+    DELETE FROM Flags;
+    DELETE FROM TeamTasksLog;
+    DELETE FROM TeamTasks;
+    DELETE FROM GameRoundSnapshots;
+    DELETE FROM CheckerActionLogs;
+    DELETE FROM PublicAnnouncements;
+    DELETE FROM ScheduleHistory;
+    DELETE FROM GameSession;
+END;
+$$;
 
 -- name: ResetGameConfigRuntime :exec
 UPDATE GameConfig SET game_running = FALSE, real_round = 0 WHERE id = 1;
