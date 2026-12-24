@@ -150,6 +150,7 @@ func TestLiveScoreboardProjectionFiltersParticipantsAndReducesReads(t *testing.T
 	}
 
 	frozen, err := game.LiveScoreboard(t.Context())
+
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -670,7 +670,7 @@ WITH lifecycle AS (
     JOIN Tasks AS task ON task.id = tt.task_id
     WHERE EXISTS (
         SELECT 1 FROM lifecycle
-        WHERE game_running AND NOT reset_pending AND NOT public_board_frozen AND round > 0
+        WHERE game_running AND NOT reset_pending AND round > 0
           AND generation BETWEEN 0 AND 9007199254740991
     )
       AND team.active
