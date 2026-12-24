@@ -51,6 +51,8 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
     round_time: 60,
     round_waiting: false,
     results_pending: false,
+    public_board_frozen: false,
+    public_board_manual_unfreeze: false,
   };
   const board: Scoreboard = {
     runtime,
@@ -83,6 +85,7 @@ test("checker stats default to all rounds and apply exact rounds on Enter", asyn
       start_time: runtime.scheduled_start,
       real_round: 7,
       game_running: true,
+      public_scoreboard_freeze_rounds: 0,
     },
   };
   let secondTeamReports = 0;

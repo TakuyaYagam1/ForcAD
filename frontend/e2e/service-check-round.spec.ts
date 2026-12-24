@@ -73,6 +73,7 @@ const scoreboard: Scoreboard = {
     start_time: runtime.scheduled_start,
     real_round: 13,
     game_running: true,
+    public_scoreboard_freeze_rounds: 0,
   },
   runtime,
 };

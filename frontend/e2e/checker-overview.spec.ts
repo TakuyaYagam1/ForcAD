@@ -34,6 +34,8 @@ test("services overview shows completed-round states and drills into the exact c
     round_time: 60,
     round_waiting: false,
     results_pending: false,
+    public_board_frozen: false,
+    public_board_manual_unfreeze: false,
   };
   const teams: Scoreboard["teams"] = [
     {
@@ -80,6 +82,7 @@ test("services overview shows completed-round states and drills into the exact c
       start_time: runtime.scheduled_start,
       real_round: 5,
       game_running: false,
+      public_scoreboard_freeze_rounds: 0,
     },
   };
   const overview: AdminCheckerOverview = {

@@ -21,6 +21,8 @@ function runtime(phase: RuntimePhase, round: number, generation: number): Scoreb
     round_time: 120,
     round_waiting: false,
     results_pending: false,
+    public_board_frozen: false,
+    public_board_manual_unfreeze: false,
   };
 }
 
@@ -68,6 +70,7 @@ function scoreboard(phase: RuntimePhase, round: number, generation: number): Sco
       start_time: gameRuntime.scheduled_start,
       real_round: round,
       game_running: true,
+      public_scoreboard_freeze_rounds: 0,
     },
     runtime: gameRuntime,
   };
