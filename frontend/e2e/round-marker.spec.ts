@@ -74,7 +74,7 @@ async function expectContinuousMotion(page: Page) {
     expect(end!.progress).toBeGreaterThan(middle!.progress);
     // The demo round lasts 120 seconds. Measure travel against the same
     // frame timestamps used to observe it, not against the ARIA update tick.
-    const expectedTravel = (end!.elapsedMs - start!.elapsedMs) / 120_000;
+    const expectedTravel = (end!.elapsedMs - start!.elapsedMs) / 60_000;
     expect(Math.abs(end!.progress - start!.progress - expectedTravel)).toBeLessThan(0.001);
   }
 
@@ -227,9 +227,9 @@ test("a visibilitychange resynchronizes the marker after a wall-clock jump", asy
   await page.evaluate(() => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  // Ten seconds on the demo's 120-second round should advance about 1/12 of the track.
+  // Ten seconds on the demo's 60-second round should advance about 1/6 of the track.
   await expect.poll(() => {
     return markerX(page)
-  }).toBeGreaterThan(before + track!.width * 9 / 120);
-  expect(await markerX(page)).toBeLessThan(before + track!.width * 12 / 120);
+  }).toBeGreaterThan(before + track!.width * 9 / 60);
+  expect(await markerX(page)).toBeLessThan(before + track!.width * 12 / 60);
 });

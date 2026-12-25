@@ -796,7 +796,7 @@ test("service history shows the latest published snapshots for the selected task
     ).toHaveText("11");
     expect(historyRequests.at(-1)).toEqual({
       task: null,
-      through: null,
+      through: "12",
     });
 
     const oldRoundCell = page

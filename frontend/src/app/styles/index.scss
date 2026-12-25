@@ -918,8 +918,13 @@
   color: #ff4554;
 }
 .service-cell--first-blood .service-metrics {
-  padding-top: var(--first-blood-size);
-  transform: translateY(var(--first-blood-size));
+  margin-top: var(--first-blood-size);
+  transform: none;
+}
+
+.service-cell--first-blood.service-cell--wide-values .service-metrics {
+  padding-inline-end: calc(var(--first-blood-size) + 8px);
+  transform: none;
 }
 .service-cell--active .service-first-blood {
   color: #a50e2c;
@@ -1580,7 +1585,7 @@
   --round-gap: 0.25rem;
   min-width: 0;
   /* Header, ten verdicts and the spacing before, between and after them. */
-  max-height: min(calc(11 * var(--round-row-height) + 12 * var(--round-gap) + 2px), 65dvh);
+  max-height: min(calc(11 * var(--round-row-height) + 12 * var(--round-gap)), 65dvh);
   overflow: auto;
   scrollbar-gutter: stable;
   margin-inline-end: -0.5rem;
@@ -1591,6 +1596,7 @@
 }
 .checker-round-list table {
   width: 100%;
+  table-layout: fixed;
   white-space: nowrap;
   border-collapse: separate;
   border-spacing: 0 var(--round-gap);
