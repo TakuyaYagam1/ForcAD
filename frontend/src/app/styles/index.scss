@@ -918,6 +918,7 @@
   color: #ff4554;
 }
 .service-cell--first-blood {
+  --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 48px) * 0.5), 22px);
   justify-content: flex-start;
 }
 
