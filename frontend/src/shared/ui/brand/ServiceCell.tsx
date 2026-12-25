@@ -154,7 +154,7 @@ export function ServiceCell({
     <button
       type="button"
       ref={cellRef}
-      className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}`}
+      className={`service-cell${meta ? " service-cell--active" : ""}${wideValues ? " service-cell--wide-values" : ""}${firstBlood ? " service-cell--first-blood" : ""}`}
       style={meta ? {
         backgroundColor: meta.color
       } : undefined}

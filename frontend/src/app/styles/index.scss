@@ -917,6 +917,9 @@
   height: var(--first-blood-size);
   color: #ff4554;
 }
+.service-cell--first-blood .service-metrics {
+  padding-top: var(--first-blood-size);
+}
 .service-cell--active .service-first-blood {
   color: #a50e2c;
 }

@@ -169,6 +169,7 @@ test("running game saves round duration and limit while other settings stay lock
         volga_attacks_mode: false,
         round_time: 90,
         extra_checks: 2,
+        public_scoreboard_freeze_rounds: 0,
         mode: "classic",
         timezone: "Europe/Moscow",
         start_time: "2026-11-17T06:30:00.000Z",

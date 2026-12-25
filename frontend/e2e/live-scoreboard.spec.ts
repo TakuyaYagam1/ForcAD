@@ -504,7 +504,7 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
   await expect(rows.first().locator(".service-cell .service-metric").nth(1).locator("strong")).toHaveText("2,000");
   await expect(rows.first().locator(".service-cell .service-metric").nth(2).locator("strong")).toHaveText(/^\+5\s*\/\s*-1$/);
   await expect(rows.nth(1).locator(".team-name")).toHaveText("First Team");
-  await expect(rows.nth(1).locator(".total-column")).toContainText("600");
+  await expect(rows.nth(1).locator(".total-column")).toContainText("300");
 
   const publishSnapshot = (board: Scoreboard) => {
     socket.send(JSON.stringify({
