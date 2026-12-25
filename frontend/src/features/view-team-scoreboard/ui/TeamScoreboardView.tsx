@@ -381,7 +381,7 @@ export function TeamScoreboardView() {
                           colSpan={2 + tasks.length}
                           className="quiet-empty text-center"
                         >
-                          {historyQuery.isPending
+                          {historyQuery.isLoading
                             ? t("teamScoreboard.loadingHistory")
                             : t("teamScoreboard.historyUnavailable")}
                         </td>

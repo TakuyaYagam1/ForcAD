@@ -917,22 +917,6 @@
   height: var(--first-blood-size);
   color: #ff4554;
 }
-.service-cell--first-blood {
-  --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 48px) * 0.5), 22px);
-  justify-content: flex-start;
-}
-
-.service-cell--first-blood .service-metrics {
-  box-sizing: border-box;
-  margin-top: calc(var(--first-blood-size) + 4px);
-  padding-top: 0;
-  transform: none;
-}
-
-.service-cell--first-blood.service-cell--wide-values .service-metrics {
-  padding-inline-end: calc(var(--first-blood-size) + 8px);
-  transform: none;
-}
 .service-cell--active .service-first-blood {
   color: #a50e2c;
 }

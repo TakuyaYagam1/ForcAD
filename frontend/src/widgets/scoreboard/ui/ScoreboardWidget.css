@@ -515,10 +515,18 @@
 }
 
 @media (min-width: 901px) {
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell--first-blood {
+    --marker-size: clamp(10px, 1.05vw, 16px);
+    padding-block: 0;
+  }
+
   .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
-    --first-blood-size: clamp(10px, 1.05vw, 16px);
-    top: 2px;
-    right: 4px;
+    --first-blood-size: var(--marker-size);
+    top: 0;
+  }
+
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell--first-blood .service-metric > span {
+    min-height: var(--marker-size);
   }
 }
 
@@ -739,10 +747,9 @@
     font-size: clamp(15px, calc(var(--scoreboard-row-height, 64px) * 0.27), 26px);
   }
 
-  .scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood {
-    --first-blood-size: clamp(16px, calc(var(--scoreboard-row-height, 64px) * 0.23), 22px);
-    top: 4px;
-    right: 6px;
+  .scoreboard-page--compact.scoreboard-page--dense .service-cell--first-blood {
+    --marker-size: clamp(16px, calc(var(--scoreboard-row-height, 64px) * 0.23), 22px);
+    padding-block: 0;
   }
 }
 
