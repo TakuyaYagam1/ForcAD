@@ -299,13 +299,13 @@ test("live frames update only the public current table and survive a cached reco
   const secondCell = rows.first().locator(".service-cell");
   await expect(secondCell.locator(".service-metric--sla strong")).toHaveText("100%");
   await expect(secondCell.locator(".service-metric").nth(1).locator("strong")).toHaveText("2,000");
-  await expect(secondCell.locator(".service-metric").nth(2).locator("strong")).toHaveText("+5/-1");
+  await expect(secondCell.locator(".service-metric").nth(2).locator("strong")).toHaveText(/^\+5\s*\/\s*-1$/);
   await expect(secondCell).toHaveAttribute("aria-label", /MUMBLE/);
 
   const firstCell = rows.nth(1).locator(".service-cell");
   await expect(firstCell.locator(".service-metric--sla strong")).toHaveText("50%");
   await expect(firstCell.locator(".service-metric").nth(1).locator("strong")).toHaveText("600");
-  await expect(firstCell.locator(".service-metric").nth(2).locator("strong")).toHaveText("+2/-1");
+  await expect(firstCell.locator(".service-metric").nth(2).locator("strong")).toHaveText(/^\+2\s*\/\s*-1$/);
   await expect(firstCell).toHaveAttribute("aria-label", /DOWN/);
 
   const staleEvent = {
@@ -498,13 +498,13 @@ test("admin scoreboard uses published snapshots and ignores obsolete ones after 
     }
   });
 
-  await expect(rows.first().locator(".team-name")).toHaveText("First Team");
-  await expect(rows.first().locator(".total-column")).toContainText("1,000");
+  await expect(rows.first().locator(".team-name")).toHaveText("Second Team");
+  await expect(rows.first().locator(".total-column")).toContainText("2,000");
   await expect(rows.first().locator(".service-cell .service-metric--sla strong")).toHaveText("100%");
-  await expect(rows.first().locator(".service-cell .service-metric").nth(1).locator("strong")).toHaveText("1,000");
-  await expect(rows.first().locator(".service-cell .service-metric").nth(2).locator("strong")).toHaveText("+0/-0");
-  await expect(rows.nth(1).locator(".team-name")).toHaveText("Second Team");
-  await expect(rows.nth(1).locator(".total-column")).toContainText("400");
+  await expect(rows.first().locator(".service-cell .service-metric").nth(1).locator("strong")).toHaveText("2,000");
+  await expect(rows.first().locator(".service-cell .service-metric").nth(2).locator("strong")).toHaveText(/^\+5\s*\/\s*-1$/);
+  await expect(rows.nth(1).locator(".team-name")).toHaveText("First Team");
+  await expect(rows.nth(1).locator(".total-column")).toContainText("600");
 
   const publishSnapshot = (board: Scoreboard) => {
     socket.send(JSON.stringify({

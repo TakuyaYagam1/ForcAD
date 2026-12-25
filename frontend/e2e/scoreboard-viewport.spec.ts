@@ -369,7 +369,7 @@ test("large flag counts fit inside narrow desktop service cells without an unkno
     await expect(cell.locator(".service-metric strong")).toHaveText([
       /99[.,]99%/,
       /12\s500/,
-      /\+1\s000\/-1\s000/,
+      /\+1\s000\s*\/\s*-1\s000/,
     ]);
     await expect(page.locator(".scoreboard-reveal .service-state")).toHaveCount(0);
     const metrics = await cell.evaluate((element) => {

@@ -126,10 +126,7 @@ test("public rules stay available across phases and refresh live settings", asyn
     name: "Game rules",
     exact: true,
   })).toBeVisible();
-  await expect(page.locator(".header-brand").getByRole("link", {
-    name: "Rules",
-    exact: true,
-  })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".header-rules")).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".rules-fact").filter({
     hasText: "Round duration (seconds)",
   })).toContainText("60");

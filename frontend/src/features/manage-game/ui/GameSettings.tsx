@@ -153,7 +153,7 @@ function isoToLocalInput(value: string): string {
 function settingsToForm(settings: AdminGameSettings): SettingsForm {
   return {
     rounds: settings.config.rounds === null ? "" : String(settings.config.rounds),
-    publicScoreboardFreezeRounds: String(settings.config.public_scoreboard_freeze_rounds),
+    publicScoreboardFreezeRounds: String(settings.config.public_scoreboard_freeze_rounds ?? 0),
     flagLifetime: String(settings.config.flag_lifetime),
     gameHardness: String(settings.config.game_hardness),
     inflation: settings.config.inflation,
@@ -216,7 +216,7 @@ function buildUpdate(
 
   let rounds = settings.config.rounds;
   let roundTime = settings.config.round_time;
-  let publicScoreboardFreezeRounds = settings.config.public_scoreboard_freeze_rounds;
+  let publicScoreboardFreezeRounds = settings.config.public_scoreboard_freeze_rounds ?? 0;
   if (canEditRoundSettings) {
     if (form.rounds.trim() === "") {
       rounds = null;

@@ -746,3 +746,10 @@
   }
 }
 
+.scoreboard-page--compact:not(.scoreboard-page--dense) .service-cell .service-first-blood,
+.scoreboard-page--compact.scoreboard-page--dense .service-cell .service-first-blood,
+.scoreboard-page--compact .service-cell--wide-values .service-first-blood,
+.scoreboard-page--compact.scoreboard-page--dense .service-cell[data-wide-flags] .service-first-blood {
+  right: 4px;
+}
+
