@@ -201,6 +201,7 @@ func (a *Application) Run(ctx context.Context) (runErr error) {
 	a.metrics.Drain()
 	a.broker.Drain()
 	stopScheduler()
+	stopBackground()
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.config.ShutdownTimeout)
 
 	defer cancel()
@@ -214,8 +215,6 @@ func (a *Application) Run(ctx context.Context) (runErr error) {
 	if !waitGroups(shutdownCtx, jobs, shutdown) {
 		forceStop()
 	}
-
-	stopBackground()
 
 	if !waitGroups(shutdownCtx, background, httpServers) {
 		forceStop()
