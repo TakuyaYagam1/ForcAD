@@ -917,8 +917,14 @@
   height: var(--first-blood-size);
   color: #ff4554;
 }
+.service-cell--first-blood {
+  justify-content: flex-start;
+}
+
 .service-cell--first-blood .service-metrics {
-  margin-top: var(--first-blood-size);
+  box-sizing: border-box;
+  margin-top: calc(var(--first-blood-size) + 4px);
+  padding-top: 0;
   transform: none;
 }
 
@@ -1628,7 +1634,8 @@
 .checker-round-list .checker-round-metric {
   width: 4.5rem;
   min-width: 4.5rem;
-  text-align: center;
+  padding-inline: 0;
+  text-align: center !important;
 }
 .checker-round-list:focus-visible {
   outline: 2px solid var(--brand-primary);
