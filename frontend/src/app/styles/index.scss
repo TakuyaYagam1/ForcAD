@@ -1161,13 +1161,19 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.announcement-events h2,
 .first-blood-events h2 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: #ff899c;
   font-size: 1rem;
+}
+.announcement-events h2 {
+  color: var(--brand-primary);
+}
+.first-blood-events h2 {
+  color: #ff899c;
 }
 .first-blood-events .events-list {
   margin-block-start: 10px;

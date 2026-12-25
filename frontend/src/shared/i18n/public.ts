@@ -111,6 +111,7 @@ export const publicRu = {
   liveScoreboard: {
     title: "События захвата флагов",
     subtitle: "Каждый захват флага меняет расстановку сил.",
+    announcements: "Объявления",
     recentCompetitionEvents: "Последние события соревнования",
     reconnecting: "Ожидаем восстановления соединения с лентой событий.",
     searchLabel: "Найти событие по команде или сервису",
@@ -334,6 +335,7 @@ export const publicEn: typeof publicRu = {
   liveScoreboard: {
     title: "Flag capture events",
     subtitle: "Every flag capture shifts the standings.",
+    announcements: "Announcements",
     recentCompetitionEvents: "Recent competition events",
     reconnecting: "Waiting for the event stream to reconnect.",
     searchLabel: "Find events by team or service",

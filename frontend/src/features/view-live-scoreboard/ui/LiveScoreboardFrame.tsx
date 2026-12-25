@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Droplet, Search, WifiOff } from "lucide-react";
+import { Droplet, Megaphone, Search, WifiOff } from "lucide-react";
 import { useFirstBlood } from "@/entities/live-scoreboard/api";
 import type { LiveEvent } from "@/entities/live-scoreboard/model/events";
 import { useLiveScoreboardStore } from "@/entities/live-scoreboard/model/store";
@@ -67,7 +67,11 @@ export function LiveScoreboardFrame() {
         </label>
       </div>
       {!!announcements.length && (
-        <section className="announcement-events" aria-label="Announcements">
+        <section className="announcement-events" aria-labelledby="announcements-title">
+          <h2 id="announcements-title">
+            <Megaphone size={17} aria-hidden="true" />
+            {t("liveScoreboard.announcements")}
+          </h2>
           <ul className="events-list">
             {announcements.map((event) => {
               return <EventItem key={event.id} event={event} />;

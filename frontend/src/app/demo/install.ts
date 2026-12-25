@@ -434,7 +434,17 @@ export function resetDemoData() {
   demoFirstBlood.clear();
   rememberDemoFirstBlood(seededEvents);
   useLiveScoreboardStore.setState({
-    events: seededEvents,
+    events: [
+      {
+        id: demoUuid(400_000),
+        ts: now * 1000,
+        kind: "admin_message",
+        author: "admin",
+        title: "Service checks are back online",
+        markdown: "If you still see a failed check, send the service name and round number to the jury.",
+      },
+      ...seededEvents,
+    ],
     error: null
   });
 }
